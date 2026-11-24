@@ -1,0 +1,10 @@
+{
+  "name": "@processwire/navigation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite build --watch",
+    "typecheck": "tsc --noEmit"
+  }
+}

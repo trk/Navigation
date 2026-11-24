@@ -1,0 +1,10 @@
+/vendor/
+/node_modules/
+/.turbo/
+/.phpstan.cache/
+/.phpunit.cache/
+/playwright-report/
+/test-results/
+composer.lock
+.phpunit.result.cache
+.DS_Store

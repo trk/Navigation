@@ -1,0 +1,26 @@
+{
+  "label": "Navigation",
+  "siteDirectories": [
+    {
+      "path": "navigation",
+      "label": "Navigation Menus (site/navigation)",
+      "description": "Declarative navigation menu YAML definitions.",
+      "defaultIncluded": true
+    }
+  ],
+  "finishSteps": [
+    {
+      "id": "navigation_clear_cache",
+      "label": "Clear Navigation compiled menu cache",
+      "module": "Navigation",
+      "method": "___clearCache",
+      "defaultEnabled": true
+    }
+  ],
+  "warnings": [
+    {
+      "severity": "info",
+      "message": "Navigation menu definitions are exported with an automatic post-install menu cache clear step."
+    }
+  ]
+}
