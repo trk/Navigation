@@ -1,0 +1,602 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Totoglu\Navigation\Integration\Headless;
+
+use ProcessWire\Page;
+use ProcessWire\Sanitizer;
+use ProcessWire\WireException;
+use ProcessWire\Navigation;
+use Totoglu\Headless\Context\TransformationContext;
+use Totoglu\Headless\Contract\HeadlessSchemaProviderInterface;
+use Totoglu\Headless\Http\HeadlessRequest;
+use Totoglu\Headless\Http\HeadlessResponse;
+use Totoglu\Navigation\Entity\MenuDefinition;
+use Totoglu\Navigation\Security\NavigationSelectorGuard;
+
+/**
+ * Exposes Navigation menus, hierarchical trees, breadcrumbs, and reorder actions
+ * through Headless (`/api/v1/navigation/*`) and OpenAPI 3.1 schema definitions.
+ */
+final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterface
+{
+	public function __construct(
+		private readonly Navigation $navigation,
+		private readonly ?Sanitizer $sanitizer = null,
+	) {
+	}
+
+	public function namespace(): string
+	{
+		return 'navigation';
+	}
+
+	public function handle(
+		string $subPath,
+		HeadlessRequest $request,
+		TransformationContext $context,
+	): HeadlessResponse {
+		$method = strtoupper($request->method);
+		$trimmed = trim($subPath, '/');
+		$segments = $trimmed !== '' ? explode('/', $trimmed) : [];
+
+		// GET /api/v1/navigation -> list all registered menus
+		if ($segments === []) {
+			if ($method !== 'GET') {
+				return HeadlessResponse::error(405, 'method_not_allowed', 'Listing navigation menus supports GET only.');
+			}
+			$readGuard = $this->verifyReadScope($context);
+			if ($readGuard !== null) {
+				return $readGuard;
+			}
+
+			return $this->handleListMenus();
+		}
+
+		// GET /api/v1/navigation/breadcrumbs?path=/... or ?page_id=123
+		if (count($segments) === 1 && strtolower($segments[0]) === 'breadcrumbs') {
+			if ($method !== 'GET') {
+				return HeadlessResponse::error(405, 'method_not_allowed', 'Resolving breadcrumbs supports GET only.');
+			}
+			$readGuard = $this->verifyReadScope($context);
+			if ($readGuard !== null) {
+				return $readGuard;
+			}
+
+			return $this->handleBreadcrumbs(null, $request);
+		}
+
+		$handle = MenuDefinition::normalizeHandle($segments[0]);
+		if ($handle === '') {
+			return HeadlessResponse::error(400, 'invalid_handle', 'Invalid navigation menu handle.');
+		}
+
+		// GET /api/v1/navigation/{handle} -> resolve hierarchical tree
+		if (count($segments) === 1) {
+			if ($method !== 'GET') {
+				return HeadlessResponse::error(405, 'method_not_allowed', 'Resolving a navigation tree supports GET only.');
+			}
+			$readGuard = $this->verifyReadScope($context);
+			if ($readGuard !== null) {
+				return $readGuard;
+			}
+
+			return $this->handleTree($handle, $request);
+		}
+
+		$action = strtolower($segments[1] ?? '');
+
+		if (count($segments) === 2) {
+			// GET /api/v1/navigation/{handle}/breadcrumbs
+			if ($action === 'breadcrumbs') {
+				if ($method !== 'GET') {
+					return HeadlessResponse::error(405, 'method_not_allowed', 'Resolving menu breadcrumbs supports GET only.');
+				}
+				$readGuard = $this->verifyReadScope($context);
+				if ($readGuard !== null) {
+					return $readGuard;
+				}
+
+				return $this->handleBreadcrumbs($handle, $request);
+			}
+
+			// POST /api/v1/navigation/{handle}/reorder
+			if ($action === 'reorder') {
+				if ($method !== 'POST') {
+					return HeadlessResponse::error(405, 'method_not_allowed', 'Reordering a navigation tree requires POST.');
+				}
+				$writeGuard = $this->verifyWriteScope($context);
+				if ($writeGuard !== null) {
+					return $writeGuard;
+				}
+
+				return $this->handleReorder($handle, $request, $context);
+			}
+		}
+
+		return HeadlessResponse::error(404, 'not_found', sprintf('Unknown Navigation endpoint "/navigation/%s".', $trimmed));
+	}
+
+	private function handleListMenus(): HeadlessResponse
+	{
+		$menus = [];
+		foreach ($this->navigation->menus() as $menu) {
+			$menus[] = $menu->toPublicArray();
+		}
+
+		return new HeadlessResponse(200, [
+			'menus' => $menus,
+			'total' => count($menus),
+		]);
+	}
+
+	private function handleTree(string $handle, HeadlessRequest $request): HeadlessResponse
+	{
+		$menu = $this->navigation->menu($handle);
+		if ($menu === null) {
+			return HeadlessResponse::error(404, 'menu_not_found', sprintf('Navigation menu "%s" was not found.', $handle));
+		}
+
+		$targetPage = $this->resolvePageFromQuery($request);
+		$currentUrl = isset($request->query['path']) && is_string($request->query['path'])
+			? trim($request->query['path'])
+			: ($targetPage instanceof Page ? $targetPage->url : '');
+
+		$tree = $this->navigation->tree($handle, [
+			'currentPage' => $targetPage,
+			'currentUrl' => $currentUrl,
+		]);
+
+		return new HeadlessResponse(200, $tree->toPublicArray());
+	}
+
+	private function handleBreadcrumbs(?string $menuHandle, HeadlessRequest $request): HeadlessResponse
+	{
+		if ($menuHandle !== null && $this->navigation->menu($menuHandle) === null) {
+			return HeadlessResponse::error(404, 'menu_not_found', sprintf('Navigation menu "%s" was not found.', $menuHandle));
+		}
+
+		$targetPage = $this->resolvePageFromQuery($request);
+		$options = [];
+		if ($menuHandle !== null && $menuHandle !== '') {
+			$options['menu'] = $menuHandle;
+		}
+		if (isset($request->query['prepend_home'])) {
+			$options['prependHome'] = filter_var($request->query['prepend_home'], FILTER_VALIDATE_BOOLEAN);
+		}
+		if (isset($request->query['include_current'])) {
+			$options['includeCurrent'] = filter_var($request->query['include_current'], FILTER_VALIDATE_BOOLEAN);
+		}
+
+		$breadcrumbs = $this->navigation->breadcrumbs($targetPage, $options);
+
+		return new HeadlessResponse(200, [
+			'breadcrumbs' => $breadcrumbs->toArray(),
+			'schema' => $breadcrumbs->toSchemaOrg(),
+		]);
+	}
+
+	private function handleReorder(string $handle, HeadlessRequest $request, TransformationContext $context): HeadlessResponse
+	{
+		$menu = $this->navigation->menu($handle);
+		if ($menu === null) {
+			return HeadlessResponse::error(404, 'menu_not_found', sprintf('Navigation menu "%s" was not found.', $handle));
+		}
+
+		$user = $context->principal?->user;
+		if ($user === null || !$this->navigation->canEditMenu($menu, $user)) {
+			return HeadlessResponse::error(403, 'forbidden', 'You do not have permission to reorder navigation nodes.');
+		}
+
+		if ((bool) $this->navigation->wire()->config->demo) {
+			return HeadlessResponse::error(403, 'demo_mode', 'State-changing actions are disabled in demo mode.');
+		}
+
+		$body = $request->body;
+		$nodesPayload = isset($body['nodes']) && is_array($body['nodes']) ? $body['nodes'] : null;
+
+		if (!is_array($nodesPayload) || $nodesPayload === []) {
+			return HeadlessResponse::error(422, 'invalid_payload', 'Expected a non-empty "nodes" array in request body.');
+		}
+
+		try {
+			$updated = $this->navigation->reorderTree($handle, array_values($nodesPayload));
+		} catch (WireException $e) {
+			return HeadlessResponse::error(422, 'validation_error', $e->getMessage());
+		}
+
+		if ($updated > 0) {
+			$this->navigation->react()->notifyResourceSaved('navigation:tree:' . $handle);
+		}
+
+		return new HeadlessResponse(200, [
+			'menu' => $handle,
+			'updated' => $updated,
+		]);
+	}
+
+	private function verifyReadScope(TransformationContext $context): ?HeadlessResponse
+	{
+		$principal = $context->principal;
+		if ($principal === null || !$principal->isAuthenticated()) {
+			return null;
+		}
+
+		if (!$this->hasNavigationScope($principal->scopes, 'navigation:read')) {
+			return HeadlessResponse::error(403, 'forbidden', 'Missing required scope "navigation:read".');
+		}
+
+		return null;
+	}
+
+	private function verifyWriteScope(TransformationContext $context): ?HeadlessResponse
+	{
+		$principal = $context->principal;
+		if ($principal === null || !$principal->isAuthenticated()) {
+			return HeadlessResponse::error(401, 'unauthorized', 'Authentication required to reorder navigation nodes.');
+		}
+
+		if (!$this->hasNavigationScope($principal->scopes, 'navigation:write')) {
+			return HeadlessResponse::error(403, 'forbidden', 'Missing required scope "navigation:write".');
+		}
+
+		return null;
+	}
+
+	/**
+	 * @param list<string> $scopes
+	 */
+	private function hasNavigationScope(array $scopes, string $requiredScope): bool
+	{
+		if (
+			in_array('*', $scopes, true)
+			|| in_array('navigation:*', $scopes, true)
+			|| in_array($requiredScope, $scopes, true)
+		) {
+			return true;
+		}
+
+		if ($requiredScope === 'navigation:read' && in_array('navigation:write', $scopes, true)) {
+			return true;
+		}
+
+		return false;
+	}
+
+	private function resolvePageFromQuery(HeadlessRequest $request): ?Page
+	{
+		$pages = $this->navigation->wire()->pages;
+
+		$pageId = isset($request->query['page_id']) ? (int) $request->query['page_id'] : 0;
+		if ($pageId > 0) {
+			return NavigationSelectorGuard::resolveViewablePage($pages, $this->sanitizer, $pageId);
+		}
+
+		$path = isset($request->query['path']) && is_string($request->query['path'])
+			? trim($request->query['path'])
+			: '';
+		if ($path !== '') {
+			return NavigationSelectorGuard::resolveViewablePage($pages, $this->sanitizer, $path);
+		}
+
+		return null;
+	}
+
+	public function schema(): array
+	{
+		return [
+			'/navigation' => [
+				'get' => [
+					'summary' => 'List all registered navigation menus',
+					'tags' => ['Navigation'],
+					'responses' => [
+						'200' => [
+							'description' => 'Public metadata for registered navigation menus',
+						],
+					],
+				],
+			],
+			'/navigation/breadcrumbs' => [
+				'get' => [
+					'summary' => 'Resolve breadcrumbs across all registered navigation menus',
+					'tags' => ['Navigation'],
+					'parameters' => [
+						[
+							'name' => 'path',
+							'in' => 'query',
+							'required' => false,
+							'schema' => ['type' => 'string'],
+						],
+						[
+							'name' => 'page_id',
+							'in' => 'query',
+							'required' => false,
+							'schema' => ['type' => 'integer'],
+						],
+						[
+							'name' => 'prepend_home',
+							'in' => 'query',
+							'required' => false,
+							'schema' => ['type' => 'boolean'],
+						],
+						[
+							'name' => 'include_current',
+							'in' => 'query',
+							'required' => false,
+							'schema' => ['type' => 'boolean'],
+						],
+					],
+					'responses' => [
+						'200' => [
+							'description' => 'Resolved breadcrumbs and Schema.org BreadcrumbList JSON-LD',
+						],
+					],
+				],
+			],
+			'/navigation/{handle}' => [
+				'get' => [
+					'summary' => 'Resolve hierarchical navigation tree for a menu handle',
+					'tags' => ['Navigation'],
+					'parameters' => [
+						[
+							'name' => 'handle',
+							'in' => 'path',
+							'required' => true,
+							'schema' => ['type' => 'string'],
+						],
+						[
+							'name' => 'path',
+							'in' => 'query',
+							'required' => false,
+							'schema' => ['type' => 'string'],
+						],
+						[
+							'name' => 'page_id',
+							'in' => 'query',
+							'required' => false,
+							'schema' => ['type' => 'integer'],
+						],
+					],
+					'responses' => [
+						'200' => [
+							'description' => 'Resolved hierarchical navigation tree',
+						],
+					],
+				],
+			],
+			'/navigation/{handle}/breadcrumbs' => [
+				'get' => [
+					'summary' => 'Resolve breadcrumbs and Schema.org BreadcrumbList for a menu handle',
+					'tags' => ['Navigation'],
+					'parameters' => [
+						[
+							'name' => 'handle',
+							'in' => 'path',
+							'required' => true,
+							'schema' => ['type' => 'string'],
+						],
+						[
+							'name' => 'path',
+							'in' => 'query',
+							'required' => false,
+							'schema' => ['type' => 'string'],
+						],
+						[
+							'name' => 'page_id',
+							'in' => 'query',
+							'required' => false,
+							'schema' => ['type' => 'integer'],
+						],
+						[
+							'name' => 'prepend_home',
+							'in' => 'query',
+							'required' => false,
+							'schema' => ['type' => 'boolean'],
+						],
+						[
+							'name' => 'include_current',
+							'in' => 'query',
+							'required' => false,
+							'schema' => ['type' => 'boolean'],
+						],
+					],
+					'responses' => [
+						'200' => [
+							'description' => 'Resolved breadcrumbs and Schema.org BreadcrumbList JSON-LD',
+						],
+					],
+				],
+			],
+			'/navigation/{handle}/reorder' => [
+				'post' => [
+					'summary' => 'Batch-reorder navigation nodes in a menu',
+					'tags' => ['Navigation'],
+					'parameters' => [
+						[
+							'name' => 'handle',
+							'in' => 'path',
+							'required' => true,
+							'schema' => ['type' => 'string'],
+						],
+					],
+					'requestBody' => [
+						'required' => true,
+						'content' => [
+							'application/json' => [
+								'schema' => [
+									'type' => 'object',
+									'required' => ['nodes'],
+									'properties' => [
+										'nodes' => [
+											'type' => 'array',
+											'minItems' => 1,
+											'items' => [
+												'type' => 'object',
+												'required' => ['id'],
+												'properties' => [
+													'id' => ['type' => 'string'],
+													'parent_id' => ['type' => ['string', 'null']],
+													'sort' => ['type' => 'integer'],
+												],
+											],
+										],
+									],
+								],
+							],
+						],
+					],
+					'responses' => [
+						'200' => [
+							'description' => 'Reorder result',
+						],
+						'401' => [
+							'description' => 'Authentication required',
+						],
+						'403' => [
+							'description' => 'Missing required scope or menu edit permission',
+						],
+						'404' => [
+							'description' => 'Navigation menu not found',
+						],
+						'422' => [
+							'description' => 'Invalid or depth-overflowing reorder payload',
+						],
+					],
+				],
+			],
+		];
+	}
+
+	public function componentSchemas(): array
+	{
+		return [
+			'NavigationNode' => [
+				'type' => 'object',
+				'properties' => [
+					'id' => ['type' => 'string'],
+					'parentId' => ['type' => 'string'],
+					'menuHandle' => ['type' => 'string'],
+					'type' => ['type' => 'string', 'enum' => ['page', 'url', 'entry', 'passive', 'children']],
+					'title' => ['type' => 'string'],
+					'description' => ['type' => 'string'],
+					'panelHandle' => ['type' => 'string'],
+					'icon' => ['type' => 'string'],
+					'url' => ['type' => 'string'],
+					'depth' => ['type' => 'integer'],
+					'sort' => ['type' => 'integer'],
+					'isActive' => ['type' => 'boolean'],
+					'isActiveTrail' => ['type' => 'boolean'],
+					'hasChildren' => ['type' => 'boolean'],
+					'openNewTab' => ['type' => 'boolean'],
+					'isExternal' => ['type' => 'boolean'],
+					'isPassive' => ['type' => 'boolean'],
+					'passiveKind' => ['type' => 'string'],
+					'pageId' => ['type' => 'integer'],
+					'entryId' => ['type' => 'string'],
+					'entryType' => ['type' => 'string'],
+					'visible' => ['type' => 'boolean'],
+					'targetPublished' => ['type' => 'boolean'],
+					'itemClasses' => ['type' => 'array', 'items' => ['type' => 'string']],
+					'linkClasses' => ['type' => 'array', 'items' => ['type' => 'string']],
+					'attributes' => ['type' => 'object'],
+					'customData' => ['type' => 'object'],
+					'children' => [
+						'type' => 'array',
+						'items' => ['$ref' => '#/components/schemas/NavigationNode'],
+					],
+				],
+			],
+			'NavigationTree' => [
+				'type' => 'object',
+				'properties' => [
+					'menu' => [
+						'type' => 'object',
+						'properties' => [
+							'handle' => ['type' => 'string'],
+							'title' => ['type' => 'string'],
+							'description' => ['type' => 'string'],
+							'icon' => ['type' => 'string'],
+							'maxDepth' => ['type' => 'integer'],
+							'customFields' => ['type' => 'array', 'items' => ['type' => 'string']],
+						],
+					],
+					'nodes' => [
+						'type' => 'array',
+						'items' => ['$ref' => '#/components/schemas/NavigationNode'],
+					],
+					'pageIds' => [
+						'type' => 'array',
+						'items' => ['type' => 'integer'],
+					],
+					'totalRootNodes' => ['type' => 'integer'],
+					'totalNodes' => ['type' => 'integer'],
+				],
+			],
+		];
+	}
+
+	public function resourceSchema(string $type): ?array
+	{
+		if ($type === 'navigation') {
+			return $this->componentSchemas()['NavigationTree'];
+		}
+
+		return null;
+	}
+
+	public function typeScript(?string $type = null): ?string
+	{
+		if ($type !== null && $type !== 'navigation') {
+			return null;
+		}
+
+		return implode("\n", [
+			'export interface NavigationNode {',
+			'  id: string;',
+			'  parentId: string;',
+			'  menuHandle: string;',
+			'  type: "page" | "url" | "entry" | "passive" | "children";',
+			'  title: string;',
+			'  description: string;',
+			'  panelHandle: string;',
+			'  icon: string;',
+			'  url: string;',
+			'  depth: number;',
+			'  sort: number;',
+			'  isActive: boolean;',
+			'  isActiveTrail: boolean;',
+			'  hasChildren: boolean;',
+			'  openNewTab: boolean;',
+			'  isExternal: boolean;',
+			'  isPassive: boolean;',
+			'  passiveKind: string;',
+			'  pageId: number;',
+			'  entryId: string;',
+			'  entryType: string;',
+			'  visible: boolean;',
+			'  targetPublished: boolean;',
+			'  itemClasses: string[];',
+			'  linkClasses: string[];',
+			'  attributes: Record<string, string>;',
+			'  customData: Record<string, unknown>;',
+			'  children: NavigationNode[];',
+			'}',
+			'',
+			'export interface NavigationTree {',
+			'  menu: {',
+			'    handle: string;',
+			'    title: string;',
+			'    description: string;',
+			'    icon: string;',
+			'    maxDepth: number;',
+			'    customFields: string[];',
+			'  };',
+			'  nodes: NavigationNode[];',
+			'  pageIds: number[];',
+			'  totalRootNodes: number;',
+			'  totalNodes: number;',
+			'}',
+		]);
+	}
+}

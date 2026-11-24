@@ -1,0 +1,925 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Totoglu\Navigation\Hierarchy;
+
+use ProcessWire\Entries;
+use ProcessWire\Wire;
+use ProcessWire\WireException;
+use Totoglu\Entries\Entity\EntryItem;
+use Totoglu\Entries\Entity\Uuid;
+use Totoglu\Navigation\Entity\MenuDefinition;
+use Totoglu\Navigation\Entity\NodeType;
+use Totoglu\Navigation\Resolution\TreeBuilder;
+use Totoglu\Navigation\Schema\MenuRegistry;
+use Totoglu\Navigation\Schema\NavigationBlueprints;
+use Totoglu\Navigation\Security\NavigationSelectorGuard;
+
+/**
+ * Deep module encapsulating navigation node creation, hierarchy validation
+ * (cycle detection, `maxDepth`, subtree span, and `STATUS_LOCKED` enforcement),
+ * sibling sorting, indent/outdent, flat batch reordering, duplication, and deletion.
+ */
+final class NodeHierarchyManager extends Wire
+{
+	private readonly NodePayloadMapper $mapper;
+
+	public function __construct(
+		private readonly Entries $entries,
+		private readonly MenuRegistry $menuRegistry,
+		private readonly TreeBuilder $treeBuilder,
+	) {
+		parent::__construct();
+		if (!$this->wire()) {
+			$this->entries->wire($this);
+		}
+		$this->mapper = new NodePayloadMapper($this->entries);
+		$this->wire($this->mapper);
+	}
+
+	/**
+	 * Instantiate a new navigation node `EntryItem` for `$menuHandle` (does not persist until `saveNode()`).
+	 *
+	 * @param array<string, mixed> $data
+	 */
+	public function createNode(string $menuHandle, array $data = []): EntryItem
+	{
+		$normalized = MenuDefinition::normalizeHandle($menuHandle);
+		if ($normalized === '') {
+			throw new WireException('Menu handle cannot be empty when creating a navigation node.');
+		}
+
+		$menu = $this->resolveMenu($normalized);
+		$bpName = NavigationBlueprints::registerMenuNodeBlueprint($this->entries, $menu);
+
+		$parentId = isset($data['parent_node_id']) && is_string($data['parent_node_id'])
+			? strtolower(trim($data['parent_node_id']))
+			: '';
+
+		$depth = 0;
+		if ($parentId !== '') {
+			$parentNode = $this->entries->get($parentId);
+			if (
+				!$parentNode instanceof EntryItem
+				|| $parentNode->isNull()
+				|| !NavigationBlueprints::isNodeType($parentNode->type)
+				|| MenuDefinition::normalizeHandle((string) $parentNode->get('menu_handle')) !== $menu->handle
+			) {
+				throw new WireException("Parent navigation node '{$parentId}' does not exist in menu '{$menu->handle}'.");
+			}
+			$depth = ((int) $parentNode->get('node_depth')) + 1;
+			if ($depth >= $menu->maxDepth) {
+				throw new WireException(sprintf(
+					'Cannot add child node at depth %d; menu "%s" allows a maximum depth of %d.',
+					$depth + 1,
+					$menu->handle,
+					$menu->maxDepth
+				));
+			}
+		}
+
+		$safeFields = NavigationSelectorGuard::filterAllowedNodeFields($data, $menu);
+		$payload = array_merge([
+			'menu_handle' => $menu->handle,
+			'parent_node_id' => $parentId,
+			'node_depth' => $depth,
+			'node_type' => NodeType::Page->value,
+			'sync_status' => true,
+			'override_title' => false,
+			'open_new_tab' => false,
+		], $safeFields);
+
+		$payload['menu_handle'] = $menu->handle;
+		$payload['parent_node_id'] = $parentId;
+		$payload['node_depth'] = $depth;
+
+		$node = $this->entries->create($bpName, $payload);
+		if (array_key_exists('target_link', $data)) {
+			$rawExplicitType = strtolower(trim(NavigationSelectorGuard::scalarInput($data['node_type'] ?? 'link')));
+			if (!in_array($rawExplicitType, [NodeType::Passive->value, NodeType::Children->value], true)) {
+				NodePayloadMapper::applyLinkFieldToNode($node, $data['target_link']);
+			}
+		}
+		if (isset($data['sort']) && is_numeric($data['sort'])) {
+			$node->sort = max(0, (int) $data['sort']);
+		} else {
+			$node->sort = $this->nextSortOrder($menu, $parentId);
+		}
+
+		$this->normalizeAndValidateNode($node, $menu, false);
+
+		return $node;
+	}
+
+	/**
+	 * Validate hierarchy constraints (`maxDepth`, parent existence, cycle safety), normalize/sanitize fields, and persist `$node`.
+	 */
+	public function saveNode(EntryItem $node): bool
+	{
+		if (!NavigationBlueprints::isNodeType($node->type)) {
+			throw new WireException('Invalid entry blueprint type for navigation node.');
+		}
+
+		$menuHandle = MenuDefinition::normalizeHandle((string) $node->get('menu_handle'));
+		if ($menuHandle === '') {
+			throw new WireException('Navigation node requires a valid menu_handle.');
+		}
+
+		if ($node->created > 0 && $node->hasStatus(EntryItem::STATUS_LOCKED)) {
+			$persisted = $this->entries->get($node->id);
+			if ($persisted instanceof EntryItem && !$persisted->isNull()) {
+				$this->assertNodeUnlocked($persisted);
+			}
+		}
+
+		$menu = $this->resolveMenu($menuHandle);
+		NavigationBlueprints::registerMenuNodeBlueprint($this->entries, $menu);
+		$this->normalizeAndValidateNode($node, $menu, true);
+
+		$parentId = strtolower(trim((string) $node->get('parent_node_id')));
+		$nodeId = strtolower(trim($node->id));
+		$index = $this->indexNodesByMenu($menu);
+
+		if ($parentId !== '') {
+			if (!Uuid::isValid($parentId) || $parentId === $nodeId) {
+				throw new WireException('A navigation node cannot be its own parent.');
+			}
+
+			$parentNode = $index['byId'][$parentId] ?? $this->entries->get($parentId);
+			if (
+				!$parentNode instanceof EntryItem
+				|| $parentNode->isNull()
+				|| !NavigationBlueprints::isNodeType($parentNode->type)
+				|| MenuDefinition::normalizeHandle((string) $parentNode->get('menu_handle')) !== $menu->handle
+			) {
+				throw new WireException("Parent node '{$parentId}' does not exist in menu '{$menu->handle}'.");
+			}
+
+			$cursor = $parentNode;
+			$hops = 0;
+			while ($cursor instanceof EntryItem && !$cursor->isNull()) {
+				$cursorParentId = strtolower(trim((string) $cursor->get('parent_node_id')));
+				if ($cursorParentId === '') {
+					break;
+				}
+				if ($cursorParentId === $nodeId) {
+					throw new WireException('Circular navigation hierarchy detected: cannot move a node inside its own descendant.');
+				}
+				if (++$hops > 20) {
+					throw new WireException('Maximum navigation nesting hops exceeded.');
+				}
+				$cursor = $index['byId'][$cursorParentId] ?? null;
+			}
+
+			$depth = ((int) $parentNode->get('node_depth')) + 1;
+			$subtreeSpan = $this->measureSubtreeDepthSpan($index['byParent'], $nodeId);
+			if ($depth + $subtreeSpan >= $menu->maxDepth) {
+				throw new WireException(sprintf(
+					'Cannot place node at depth %d (subtree span +%d); menu "%s" allows a maximum depth of %d.',
+					$depth + 1,
+					$subtreeSpan,
+					$menu->handle,
+					$menu->maxDepth
+				));
+			}
+
+			$node->set('parent_node_id', $parentId);
+			$node->set('node_depth', $depth);
+		} else {
+			$node->set('parent_node_id', '');
+			$node->set('node_depth', 0);
+		}
+
+		$node->set('menu_handle', $menu->handle);
+
+		$hasDescendants = $nodeId !== ''
+			&& isset($index['byParent'][$nodeId])
+			&& $index['byParent'][$nodeId] !== [];
+
+		if (!$hasDescendants) {
+			return $this->entries->save($node);
+		}
+
+		return $this->runInTransaction(function () use ($node, $index, $nodeId): bool {
+			$saved = $this->entries->save($node);
+			if ($saved) {
+				$this->recalculateDescendantDepthsFromMap($index['byParent'], $nodeId, (int) $node->get('node_depth'));
+			}
+
+			return $saved;
+		});
+	}
+
+	/**
+	 * Move `$nodeId` to a new parent (`null` or `''` for root) and optional sort position.
+	 *
+	 * @return ?string Normalized menu handle when moved, or `null` on failure.
+	 */
+	public function moveNode(string $nodeId, ?string $newParentId, ?int $newSort = null): ?string
+	{
+		$node = $this->requireNode($nodeId);
+		$this->assertNodeUnlocked($node);
+
+		$menu = $this->resolveMenu((string) $node->get('menu_handle'));
+		$normalizedParentId = strtolower(trim((string) $newParentId));
+		$node->set('parent_node_id', $normalizedParentId);
+		if ($newSort !== null) {
+			$node->sort = max(0, $newSort);
+		} else {
+			$node->sort = $this->nextSortOrder($menu, $normalizedParentId);
+		}
+
+		return $this->runInTransaction(function () use ($menu, $normalizedParentId, $node, $newSort): ?string {
+			$saved = $this->saveNode($node);
+			if ($saved && $newSort !== null) {
+				$this->reindexSiblingsWithInserted($menu, $normalizedParentId, $node, max(0, $newSort));
+			}
+
+			return $saved ? $menu->handle : null;
+		});
+	}
+
+	/**
+	 * Indent `$nodeId` one level deeper by making it the last child of its immediate previous sibling.
+	 *
+	 * @return ?string Normalized menu handle when indented, or `null` when unchanged.
+	 */
+	public function indentNode(string $nodeId): ?string
+	{
+		$node = $this->findNode($nodeId);
+		if ($node === null) {
+			return null;
+		}
+		$this->assertNodeUnlocked($node);
+
+		$menu = $this->resolveMenu((string) $node->get('menu_handle'));
+		$currentParentId = strtolower(trim((string) $node->get('parent_node_id')));
+		$siblings = $this->siblingsOf($menu, $currentParentId);
+		$prevSibling = null;
+		foreach ($siblings as $sib) {
+			if (strtolower($sib->id) === strtolower($node->id)) {
+				break;
+			}
+			$prevSibling = $sib;
+		}
+
+		if (!$prevSibling instanceof EntryItem) {
+			return null;
+		}
+
+		return $this->moveNode($node->id, $prevSibling->id);
+	}
+
+	/**
+	 * Outdent `$nodeId` one level up by making it the next sibling after its current parent.
+	 *
+	 * @return ?string Normalized menu handle when outdented, or `null` when unchanged.
+	 */
+	public function outdentNode(string $nodeId): ?string
+	{
+		$node = $this->findNode($nodeId);
+		if ($node === null) {
+			return null;
+		}
+		$this->assertNodeUnlocked($node);
+
+		$currentParentId = strtolower(trim((string) $node->get('parent_node_id')));
+		if ($currentParentId === '') {
+			return null;
+		}
+
+		$parentNode = $this->findNode($currentParentId);
+		if ($parentNode === null) {
+			return null;
+		}
+
+		$menu = $this->resolveMenu((string) $node->get('menu_handle'));
+		$grandParentId = strtolower(trim((string) $parentNode->get('parent_node_id')));
+		$grandSiblings = $this->siblingsOf($menu, $grandParentId);
+		$parentIndex = $this->findNodeIndex($grandSiblings, $parentNode->id);
+		$insertSort = $parentIndex >= 0 ? $parentIndex + 1 : $parentNode->sort + 1;
+
+		return $this->moveNode($node->id, $grandParentId, $insertSort);
+	}
+
+	/**
+	 * Shift `$nodeId` up (`$direction = -1`) or down (`$direction = 1`) among its siblings.
+	 */
+	public function moveNodeSibling(string $nodeId, int $direction): ?string
+	{
+		$node = $this->findNode($nodeId);
+		if ($node === null) {
+			return null;
+		}
+		$this->assertNodeUnlocked($node);
+
+		$menu = $this->resolveMenu((string) $node->get('menu_handle'));
+		$parentId = strtolower(trim((string) $node->get('parent_node_id')));
+		$siblings = $this->siblingsOf($menu, $parentId);
+		$count = count($siblings);
+		if ($count <= 1) {
+			return null;
+		}
+
+		$currentIndex = $this->findNodeIndex($siblings, $node->id);
+		if ($currentIndex < 0) {
+			return null;
+		}
+
+		$targetIndex = $currentIndex + ($direction < 0 ? -1 : 1);
+		if ($targetIndex < 0 || $targetIndex >= $count) {
+			return null;
+		}
+		$this->assertNodeUnlocked($siblings[$targetIndex]);
+
+		$temp = $siblings[$currentIndex];
+		$siblings[$currentIndex] = $siblings[$targetIndex];
+		$siblings[$targetIndex] = $temp;
+
+		$toSave = [];
+		foreach ($siblings as $sortIdx => $sib) {
+			$sib->sort = $sortIdx;
+			$toSave[] = $sib;
+		}
+
+		$this->entries->saveMany($toSave);
+		return $menu->handle;
+	}
+
+	/**
+	 * Batch-reorder a menu's entire node tree from the canonical flat list `[{'id': '...', 'parent_id': '...', 'sort': 0}]`.
+	 *
+	 * @param list<array<string, mixed>> $treeOrder
+	 */
+	public function reorderTree(string $menuHandle, array $treeOrder): int
+	{
+		$menu = $this->resolveMenu($menuHandle);
+		$rawNodes = $this->treeBuilder->loadRawNodes($menu, true);
+		if ($rawNodes === []) {
+			return 0;
+		}
+
+		/** @var array<string, EntryItem> $nodesById */
+		$nodesById = [];
+		foreach ($rawNodes as $rawNode) {
+			$nodesById[strtolower($rawNode->id)] = $rawNode;
+		}
+
+		$flatSpec = $this->normalizeFlatReorderPayload($treeOrder);
+		if ($flatSpec === []) {
+			return 0;
+		}
+
+		foreach ($flatSpec as $spec) {
+			$id = $spec['id'];
+			if (!isset($nodesById[$id])) {
+				continue;
+			}
+			$existingNode = $nodesById[$id];
+			if (!$existingNode->hasStatus(EntryItem::STATUS_LOCKED)) {
+				continue;
+			}
+			$existingParentId = strtolower(trim((string) $existingNode->get('parent_node_id')));
+			if ($spec['parent_id'] !== $existingParentId || $spec['sort'] !== $existingNode->sort) {
+				throw new WireException($this->_('This record is locked and cannot be modified.'));
+			}
+		}
+
+		/** @var array<string, string> $parentMap */
+		$parentMap = [];
+		foreach ($nodesById as $id => $item) {
+			$parentMap[$id] = strtolower(trim((string) $item->get('parent_node_id')));
+		}
+		foreach ($flatSpec as $spec) {
+			if (isset($nodesById[$spec['id']])) {
+				if ($spec['parent_id'] !== '' && !isset($nodesById[$spec['parent_id']])) {
+					throw new WireException("Invalid parent node '{$spec['parent_id']}' in reorder payload.");
+				}
+				$parentMap[$spec['id']] = $spec['parent_id'];
+			}
+		}
+
+		$computedDepths = $this->resolveHierarchyDepths($parentMap, $menu, true);
+
+		/** @var array<string, EntryItem> $toSaveById */
+		$toSaveById = [];
+		foreach ($flatSpec as $spec) {
+			$id = $spec['id'];
+			if (!isset($nodesById[$id])) {
+				continue;
+			}
+			$node = $nodesById[$id];
+			$existingParentId = strtolower(trim((string) $node->get('parent_node_id')));
+			$existingDepth = (int) $node->get('node_depth');
+			$newDepth = $computedDepths[$id] ?? 0;
+			if ($spec['parent_id'] === $existingParentId && $newDepth === $existingDepth && $spec['sort'] === $node->sort) {
+				continue;
+			}
+			$this->assertNodeUnlocked($node);
+			$node->set('parent_node_id', $spec['parent_id']);
+			$node->set('node_depth', $newDepth);
+			$node->sort = $spec['sort'];
+			$toSaveById[$id] = $node;
+		}
+
+		foreach ($nodesById as $id => $node) {
+			if (isset($toSaveById[$id])) {
+				continue;
+			}
+			$newDepth = $computedDepths[$id] ?? 0;
+			if ((int) $node->get('node_depth') !== $newDepth) {
+				$this->assertNodeUnlocked($node);
+				$node->set('node_depth', $newDepth);
+				$toSaveById[$id] = $node;
+			}
+		}
+
+		if ($toSaveById === []) {
+			return 0;
+		}
+
+		return $this->entries->saveMany(array_values($toSaveById));
+	}
+
+	/**
+	 * Duplicate a navigation node at the same parent level, immediately after the original.
+	 */
+	public function duplicateNode(string $nodeId): ?EntryItem
+	{
+		$node = $this->findNode($nodeId);
+		if ($node === null) {
+			return null;
+		}
+
+		$menu = $this->resolveMenu((string) $node->get('menu_handle'));
+		$parentId = strtolower(trim((string) $node->get('parent_node_id')));
+		$siblings = $this->siblingsOf($menu, $parentId);
+		$origIndex = $this->findNodeIndex($siblings, $node->id);
+		$insertIndex = $origIndex >= 0 ? $origIndex + 1 : $node->sort + 1;
+
+		$cloned = $this->entries->cloneItem($node, [], false);
+		$cloned->sort = $insertIndex;
+
+		return $this->runInTransaction(function () use ($menu, $parentId, $cloned, $insertIndex): EntryItem {
+			if (!$this->saveNode($cloned)) {
+				throw new WireException($this->_('Failed to duplicate navigation item.'));
+			}
+			$this->reindexSiblingsWithInserted($menu, $parentId, $cloned, $insertIndex);
+
+			return $cloned;
+		});
+	}
+
+	/**
+	 * Delete a navigation node and either cascade-delete its descendants or promote them to its parent.
+	 * Rejects deletion whenever the target node or any cascade-deleted descendant is `STATUS_LOCKED`.
+	 *
+	 * @return array{deletedCount: int, menuHandle: string}
+	 */
+	public function deleteNode(string $nodeId, bool $cascadeChildren = true): array
+	{
+		$targetId = strtolower(trim($nodeId));
+		$node = $this->findNode($targetId);
+		if ($node === null) {
+			return ['deletedCount' => 0, 'menuHandle' => ''];
+		}
+
+		$this->assertNodeUnlocked($node);
+
+		$menuHandle = (string) $node->get('menu_handle');
+		$menu = null;
+		try {
+			$menu = $this->resolveMenu($menuHandle);
+		} catch (WireException) {
+			$menu = null;
+		} catch (\Throwable $e) {
+			$this->wire()->log->error(sprintf(
+				"Navigation: Unexpected error resolving menu '%s' during deleteNode: [%s] %s",
+				$menuHandle,
+				$e::class,
+				$e->getMessage()
+			));
+			$menu = null;
+		}
+
+		$index = $menu !== null ? $this->indexNodesByMenu($menu) : $this->indexOrphanedNodes($node);
+		$childrenByParent = $index['byParent'];
+
+		if ($cascadeChildren) {
+			$toDelete = [$node];
+			$collect = static function (string $pid) use (&$collect, &$toDelete, $childrenByParent): void {
+				foreach ($childrenByParent[$pid] ?? [] as $child) {
+					$toDelete[] = $child;
+					$collect(strtolower($child->id));
+				}
+			};
+			$collect($targetId);
+
+			foreach ($toDelete as $deleteCandidate) {
+				$this->assertNodeUnlocked($deleteCandidate);
+			}
+
+			$deletedCount = $this->entries->deleteMany($toDelete);
+		} else {
+			$parentOfTarget = strtolower(trim((string) $node->get('parent_node_id')));
+			$depthOfTarget = $parentOfTarget !== '' && isset($index['byId'][$parentOfTarget])
+				? ((int) $index['byId'][$parentOfTarget]->get('node_depth')) + 1
+				: 0;
+			$directChildren = $childrenByParent[$targetId] ?? [];
+			usort($directChildren, static fn (EntryItem $a, EntryItem $b): int => $a->sort <=> $b->sort);
+
+			$parentSiblings = $childrenByParent[$parentOfTarget] ?? [];
+			usort($parentSiblings, static fn (EntryItem $a, EntryItem $b): int => $a->sort <=> $b->sort);
+
+			$reorderedParentLevel = [];
+			foreach ($parentSiblings as $sib) {
+				if (strtolower($sib->id) === $targetId) {
+					foreach ($directChildren as $child) {
+						$reorderedParentLevel[] = $child;
+					}
+					continue;
+				}
+				$reorderedParentLevel[] = $sib;
+			}
+
+			foreach ($directChildren as $child) {
+				$this->assertNodeUnlocked($child);
+			}
+
+			$toSave = [];
+			foreach ($reorderedParentLevel as $sortIdx => $itemAtLevel) {
+				$isPromotedChild = strtolower(trim((string) $itemAtLevel->get('parent_node_id'))) === $targetId;
+				$sortChanged = $itemAtLevel->sort !== $sortIdx;
+				if ($isPromotedChild || $sortChanged) {
+					$this->assertNodeUnlocked($itemAtLevel);
+					if ($isPromotedChild) {
+						$itemAtLevel->set('parent_node_id', $parentOfTarget);
+						$itemAtLevel->set('node_depth', $depthOfTarget);
+					}
+					$itemAtLevel->sort = $sortIdx;
+					$toSave[] = $itemAtLevel;
+				}
+			}
+
+			$deletedCount = $this->runInTransaction(function () use ($toSave, $directChildren, $childrenByParent, $depthOfTarget, $node): int {
+				if ($toSave !== []) {
+					$this->entries->saveMany($toSave);
+				}
+				foreach ($directChildren as $child) {
+					$this->recalculateDescendantDepthsFromMap($childrenByParent, strtolower($child->id), $depthOfTarget);
+				}
+
+				return $this->entries->delete($node) ? 1 : 0;
+			});
+		}
+
+		return [
+			'deletedCount' => $deletedCount,
+			'menuHandle' => $menu !== null ? $menu->handle : $menuHandle,
+		];
+	}
+
+	/**
+	 * Validate a `$parentMap` (`nodeId => parentId`) for cycles and compute 0-based `node_depth` for each node.
+	 *
+	 * @param array<string, string> $parentMap
+	 * @return array<string, int>
+	 */
+	public function resolveHierarchyDepths(array $parentMap, MenuDefinition $menu, bool $strictMaxDepth = true): array
+	{
+		$depths = [];
+		foreach ($parentMap as $id => $parentId) {
+			$depth = 0;
+			$cursorId = $parentId;
+			$seen = [$id => true];
+
+			while ($cursorId !== '') {
+				if (isset($seen[$cursorId])) {
+					throw new WireException("Circular navigation hierarchy detected in menu '{$menu->handle}'.");
+				}
+				$seen[$cursorId] = true;
+				$depth++;
+				$cursorId = $parentMap[$cursorId] ?? '';
+			}
+
+			if ($strictMaxDepth && $depth >= $menu->maxDepth) {
+				throw new WireException(sprintf(
+					'Cannot place node "%s" at depth %d; menu "%s" allows maxDepth of %d.',
+					$id,
+					$depth + 1,
+					$menu->handle,
+					$menu->maxDepth
+				));
+			}
+
+			$depths[$id] = $strictMaxDepth ? $depth : min($depth, max(0, $menu->maxDepth - 1));
+		}
+
+		return $depths;
+	}
+
+	/**
+	 * Delegate payload normalization and validation to `NodePayloadMapper`.
+	 */
+	public function normalizeAndValidateNode(EntryItem $node, MenuDefinition $menu, bool $applyFallbackTitle = true): void
+	{
+		$this->mapper->normalizeAndValidateNode($node, $menu, $applyFallbackTitle);
+	}
+
+	private function findNode(string $nodeId): ?EntryItem
+	{
+		$cleanId = strtolower(trim($nodeId));
+		if ($cleanId === '' || !Uuid::isValid($cleanId)) {
+			return null;
+		}
+		$node = $this->entries->get($cleanId);
+		if (!$node instanceof EntryItem || $node->isNull() || !NavigationBlueprints::isNodeType($node->type)) {
+			return null;
+		}
+
+		return $node;
+	}
+
+	private function requireNode(string $nodeId): EntryItem
+	{
+		$node = $this->findNode($nodeId);
+		if ($node === null) {
+			throw new WireException("Navigation node '{$nodeId}' not found.");
+		}
+
+		return $node;
+	}
+
+	private function assertNodeUnlocked(EntryItem $node): void
+	{
+		if ($node->hasStatus(EntryItem::STATUS_LOCKED)) {
+			throw new WireException($this->_('This record is locked and cannot be modified.'));
+		}
+	}
+
+	private function resolveMenu(string $menuHandle): MenuDefinition
+	{
+		$normalized = MenuDefinition::normalizeHandle($menuHandle);
+		if ($normalized !== '') {
+			$menu = $this->menuRegistry->get($normalized);
+			if ($menu !== null) {
+				return $menu;
+			}
+		}
+
+		throw new WireException("Menu '{$menuHandle}' does not exist.");
+	}
+
+	/**
+	 * @param list<EntryItem> $siblings
+	 */
+	private function findNodeIndex(array $siblings, string $nodeId): int
+	{
+		$needle = strtolower(trim($nodeId));
+		foreach ($siblings as $idx => $sib) {
+			if (strtolower($sib->id) === $needle) {
+				return $idx;
+			}
+		}
+
+		return -1;
+	}
+
+	/**
+	 * Index nodes when the parent menu definition no longer exists or cannot be resolved.
+	 *
+	 * @return array{byId: array<string, EntryItem>, byParent: array<string, list<EntryItem>>}
+	 */
+	private function indexOrphanedNodes(EntryItem $node): array
+	{
+		$menuHandle = (string) $node->get('menu_handle');
+		$sanitizer = $this->wire()->sanitizer;
+		$safeHandle = $sanitizer->selectorValue($menuHandle);
+
+		$candidateTypes = [NavigationBlueprints::TYPE_NODES];
+		if (NavigationBlueprints::isNodeType($node->type) && !in_array($node->type, $candidateTypes, true)) {
+			$candidateTypes[] = $node->type;
+		}
+
+		$byId = [strtolower($node->id) => $node];
+		$byParent = [];
+
+		foreach ($candidateTypes as $type) {
+			$safeType = $sanitizer->selectorValue($type);
+			$selector = sprintf('type=%s, include=all, status!=%d, limit=5000', $safeType, EntryItem::STATUS_TRASH);
+			if ($safeHandle !== '') {
+				$selector .= ', menu_handle=' . $safeHandle;
+			}
+			try {
+				$found = $this->entries->find($selector);
+				foreach ($found as $item) {
+					if (!$item instanceof EntryItem) {
+						continue;
+					}
+					$id = strtolower($item->id);
+					$pid = strtolower(trim((string) $item->get('parent_node_id')));
+					$byId[$id] = $item;
+					$byParent[$pid][] = $item;
+				}
+			} catch (\Throwable $e) {
+				$this->wire()->log->error(sprintf(
+					"Navigation: Failed to index orphaned nodes for '%s': [%s] %s",
+					$type,
+					$e::class,
+					$e->getMessage()
+				));
+			}
+		}
+
+		return [
+			'byId' => $byId,
+			'byParent' => $byParent,
+		];
+	}
+
+	/**
+	 * Load all raw nodes for `$menu` once and index them by ID and by parent ID.
+	 *
+	 * @return array{byId: array<string, EntryItem>, byParent: array<string, list<EntryItem>>}
+	 */
+	private function indexNodesByMenu(MenuDefinition $menu): array
+	{
+		$all = $this->treeBuilder->loadRawNodes($menu, true);
+		$byId = [];
+		$byParent = [];
+
+		foreach ($all as $item) {
+			$id = strtolower($item->id);
+			$pid = strtolower(trim((string) $item->get('parent_node_id')));
+			$byId[$id] = $item;
+			$byParent[$pid][] = $item;
+		}
+
+		return [
+			'byId' => $byId,
+			'byParent' => $byParent,
+		];
+	}
+
+	/**
+	 * @return list<EntryItem>
+	 */
+	private function siblingsOf(MenuDefinition $menu, string $parentId): array
+	{
+		$index = $this->indexNodesByMenu($menu);
+		$siblings = $index['byParent'][$parentId] ?? [];
+		usort($siblings, static fn (EntryItem $a, EntryItem $b): int => $a->sort <=> $b->sort);
+		return $siblings;
+	}
+
+	private function nextSortOrder(MenuDefinition $menu, string $parentId): int
+	{
+		$siblings = $this->siblingsOf($menu, $parentId);
+		if ($siblings === []) {
+			return 0;
+		}
+		$max = 0;
+		foreach ($siblings as $sib) {
+			if ($sib->sort >= $max) {
+				$max = $sib->sort + 1;
+			}
+		}
+		return $max;
+	}
+
+	private function reindexSiblingsWithInserted(MenuDefinition $menu, string $parentId, EntryItem $insertedNode, int $targetSort): void
+	{
+		$siblings = $this->siblingsOf($menu, $parentId);
+		$insertedId = strtolower($insertedNode->id);
+		$otherSiblings = [];
+		foreach ($siblings as $sib) {
+			if (strtolower($sib->id) !== $insertedId) {
+				$otherSiblings[] = $sib;
+			}
+		}
+
+		$clampedIndex = max(0, min(count($otherSiblings), $targetSort));
+		array_splice($otherSiblings, $clampedIndex, 0, [$insertedNode]);
+
+		$toUpdate = [];
+		foreach ($otherSiblings as $idx => $sib) {
+			if ($sib->sort !== $idx) {
+				$sib->sort = $idx;
+				$toUpdate[] = $sib;
+			}
+		}
+
+		if ($toUpdate !== []) {
+			$this->entries->saveMany($toUpdate);
+		}
+	}
+
+	/**
+	 * @param array<string, list<EntryItem>> $childrenByParent
+	 */
+	private function measureSubtreeDepthSpan(array $childrenByParent, string $nodeId): int
+	{
+		if ($nodeId === '') {
+			return 0;
+		}
+
+		$measure = static function (string $id, array $seen = []) use (&$measure, $childrenByParent): int {
+			if (isset($seen[$id]) || !isset($childrenByParent[$id])) {
+				return 0;
+			}
+			$seen[$id] = true;
+			$maxChild = 0;
+			foreach ($childrenByParent[$id] as $child) {
+				$span = 1 + $measure(strtolower($child->id), $seen);
+				if ($span > $maxChild) {
+					$maxChild = $span;
+				}
+			}
+			return $maxChild;
+		};
+
+		return $measure($nodeId);
+	}
+
+	/**
+	 * @param array<string, list<EntryItem>> $childrenByParent
+	 */
+	private function recalculateDescendantDepthsFromMap(array $childrenByParent, string $parentId, int $parentDepth): void
+	{
+		if ($parentId === '') {
+			return;
+		}
+
+		$toUpdate = [];
+		$walk = static function (string $pid, int $pDepth, array $seen = []) use (&$walk, &$toUpdate, $childrenByParent): void {
+			if (isset($seen[$pid]) || !isset($childrenByParent[$pid])) {
+				return;
+			}
+			$seen[$pid] = true;
+			foreach ($childrenByParent[$pid] as $child) {
+				$expectedDepth = $pDepth + 1;
+				if ((int) $child->get('node_depth') !== $expectedDepth) {
+					$child->set('node_depth', $expectedDepth);
+					$toUpdate[] = $child;
+				}
+				$walk(strtolower($child->id), $expectedDepth, $seen);
+			}
+		};
+
+		$walk($parentId, $parentDepth);
+		if ($toUpdate !== []) {
+			$this->entries->saveMany($toUpdate);
+		}
+	}
+
+	/**
+	 * Execute a multi-step node mutation atomically with deadlock retry delegation.
+	 *
+	 * @template TResult
+	 * @param \Closure(): TResult $callback
+	 * @return TResult
+	 */
+	private function runInTransaction(\Closure $callback): mixed
+	{
+		return $this->entries->transaction($callback);
+	}
+
+	/**
+	 * Normalize a canonical flat reorder list `[{'id': '...', 'parent_id': '...', 'sort': 0}]`.
+	 *
+	 * @param list<array<string, mixed>> $treeOrder
+	 * @return list<array{id: string, parent_id: string, sort: int}>
+	 */
+	private function normalizeFlatReorderPayload(array $treeOrder): array
+	{
+		$flat = [];
+		$seenIds = [];
+		foreach (array_values($treeOrder) as $idx => $entry) {
+			if (!is_array($entry) || !isset($entry['id']) || !is_string($entry['id'])) {
+				throw new WireException('Each reorder row must provide a string UUID "id".');
+			}
+			$id = strtolower(trim($entry['id']));
+			if ($id === '' || !Uuid::isValid($id)) {
+				throw new WireException('Invalid navigation node UUID in reorder payload.');
+			}
+			if (isset($seenIds[$id])) {
+				continue;
+			}
+			$seenIds[$id] = true;
+			$rawParent = $entry['parent_id'] ?? '';
+			$parentId = is_string($rawParent) ? strtolower(trim($rawParent)) : '';
+			if ($parentId !== '' && !Uuid::isValid($parentId)) {
+				throw new WireException("Invalid parent node '{$parentId}' in reorder payload.");
+			}
+			$sort = isset($entry['sort']) && is_numeric($entry['sort']) ? (int) $entry['sort'] : $idx;
+			$flat[] = [
+				'id' => $id,
+				'parent_id' => $parentId,
+				'sort' => $sort,
+			];
+		}
+
+		return $flat;
+	}
+}
