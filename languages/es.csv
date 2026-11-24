@@ -1,0 +1,252 @@
+en,es,description,file,hash
+Breadcrumb,Ruta de navegación,,site/modules/Navigation/MarkupNavigation.module.php,1cdb526d06b363e067a455dacf115db9
+Navigation,Navegación,,site/modules/Navigation/ProcessNavigation.module.php,846495f9ceed11accf8879f555936a7d
+Access Denied,Acceso denegado,,site/modules/Navigation/ProcessNavigation.module.php,095afbf2f1f0e5be678f5dac5c54e717
+Permission denied.,Permiso denegado.,,site/modules/Navigation/ProcessNavigation.module.php,a90e69e0c34a0f5858d7d494e3b713c7
+Max depth {depth},Profundidad máx. {depth},,site/modules/Navigation/ProcessNavigation.module.php,68981c36e97856b7bb4e1cd35898ea15
+Validation Error,Error de validación,,site/modules/Navigation/ProcessNavigation.module.php,598cbc67c2e7761160e04ff47ba96bb2
+Completed,Completado,,site/modules/Navigation/ProcessNavigation.module.php,07ca5050e697392c9ed47e6453f1453f
+No Navigation Menus,No hay menús de navegación,,site/modules/Navigation/ProcessNavigation.module.php,2cfda5076589c76a4136a4f5d49932e5
+"Create your first navigation menu to manage header, footer, or sidebar links.","Cree su primer menú de navegación para gestionar los enlaces de encabezado, pie de página o barra lateral.",,site/modules/Navigation/ProcessNavigation.module.php,274a522891e1e8ca326a77007f9753ae
+Dismiss,Descartar,,site/modules/Navigation/ProcessNavigation.module.php,c8a59e7135a20b362f9c768b09454fdb
+Refresh,Actualizar,,site/modules/Navigation/ProcessNavigation.module.php,63a6a88c066880c5ac42394a22803ca6
+Import,Importar,,site/modules/Navigation/ProcessNavigation.module.php,72d6d7a1885885bb55a565fd1070581a
+Export All,Exportar todo,,site/modules/Navigation/ProcessNavigation.module.php,f2c9f1709c532438b5ff6e0fadcdcacd
+New Menu,Nuevo menú,,site/modules/Navigation/ProcessNavigation.module.php,1541ed34f48aa810e9871cfcd9848615
+Create First Menu,Crear primer menú,,site/modules/Navigation/ProcessNavigation.module.php,ab88cb3cf13a9cc9b30f3c66ca592f61
+Clear Cache,Limpiar caché,,site/modules/Navigation/ProcessNavigation.module.php,06f4f7bd90b1c8a0145d18ee55c265c4
+Export JSON,Exportar JSON,,site/modules/Navigation/ProcessNavigation.module.php,b7b35e678fac8e3ac6493d09e6bf8ec4
+Menu Settings,Ajustes del menú,,site/modules/Navigation/ProcessNavigation.module.php,17ea368fa0aaaa663f860633909daa1c
+Add Item,Añadir elemento,,site/modules/Navigation/ProcessNavigation.module.php,138103c4e1d9c846d0afd000e5b928c8
+Actions,Acciones,,site/modules/Navigation/ProcessNavigation.module.php,06df33001c1d7187fdd81ea1f5b277aa
+Add Link,Añadir enlace,,site/modules/Navigation/ProcessNavigation.module.php,580b21aac58f1b73cece26e272cdfbee
+Add Page Children,Añadir páginas hijas,,site/modules/Navigation/ProcessNavigation.module.php,0f7bb65b539c59ad44f162a12762b9fe
+Add Heading,Añadir encabezado,,site/modules/Navigation/ProcessNavigation.module.php,5be56bc81d8657139edeb0aa4ad78e21
+Add Divider,Añadir separador,,site/modules/Navigation/ProcessNavigation.module.php,8332fd088f165c5c5b0b515359371125
+Add Text,Añadir texto,,site/modules/Navigation/ProcessNavigation.module.php,70bd09c0bb64f38d33a139ac12d9e052
+Add Item to {menu},Añadir elemento a {menu},,site/modules/Navigation/ProcessNavigation.module.php,f8c2fffbcdb63e1c2df7944faf6b6810
+Edit Navigation Item,Editar elemento de navegación,,site/modules/Navigation/ProcessNavigation.module.php,3f38c778c5353c46b60eea2a6f186e19
+Menu: {title} ({handle}),Menú: {title} ({handle}),,site/modules/Navigation/ProcessNavigation.module.php,72a153768b9f09c171774e85402bff77
+No menu items yet,Aún no hay elementos de menú,,site/modules/Navigation/ProcessNavigation.module.php,ed46596b924f783abf4f018dc3286b48
+Click Add Item above to add your first navigation item.,Haga clic arriba en Añadir elemento para crear su primer enlace de navegación.,,site/modules/Navigation/ProcessNavigation.module.php,149c70c744816eb1cbb8d98e47080f57
+{count} item(s),{count} elemento(s),,site/modules/Navigation/ProcessNavigation.module.php,e6396734a11282f165c6f4302f3e49cd
+Edit,Editar,,site/modules/Navigation/ProcessNavigation.module.php,7dce122004969d56ae2e0245cb754d35
+Add Child Item,Añadir subelemento,,site/modules/Navigation/ProcessNavigation.module.php,ccda503d3fdd7b655b1f8cea14a0f983
+Hide Item,Ocultar elemento,,site/modules/Navigation/ProcessNavigation.module.php,2a77b3bf92d028e5fc601b778814871e
+Show Item,Mostrar elemento,,site/modules/Navigation/ProcessNavigation.module.php,279c62ee2679dd058d03a9b71cd08456
+Duplicate,Duplicar,,site/modules/Navigation/ProcessNavigation.module.php,ed75712b0eb1913c28a3872731ffd48d
+Delete,Eliminar,,site/modules/Navigation/ProcessNavigation.module.php,f2a6c498fb90ee345d997f888fce3b18
+"Drag vertically to reorder, horizontally to nest, or press Space + Arrow keys","Arrastre verticalmente para reordenar, horizontalmente para anidar, o pulse Espacio + teclas de flecha",,site/modules/Navigation/ProcessNavigation.module.php,db1e205c4a95513f7e56e0abc3f49dec
+Hidden,Oculto,,site/modules/Navigation/ProcessNavigation.module.php,7acdf85c69cc3c5305456a293524386e
+Locked,Bloqueado,,site/modules/Navigation/ProcessNavigation.module.php,d0f2e5376298c880665077b565ffd7dd
+Target Unpublished,Destino no publicado,,site/modules/Navigation/ProcessNavigation.module.php,72c1b45a9deb532113174196b2a70bdd
+Panel: {handle},Panel: {handle},,site/modules/Navigation/ProcessNavigation.module.php,55e8d936e08120b4eed5a4afe4c80056
+Move out one level,Subir un nivel,,site/modules/Navigation/ProcessNavigation.module.php,66fecad6e039ca7e45adead9ea8f18f8
+Move {title} out one level,Subir {title} un nivel,,site/modules/Navigation/ProcessNavigation.module.php,1c01ef04291b3e909ebaa69941e95c9a
+Move under previous item,Mover debajo del elemento anterior,,site/modules/Navigation/ProcessNavigation.module.php,0e5bb8f5513867cbbb199ed3e7da6106
+Indent {title},Indentar {title},,site/modules/Navigation/ProcessNavigation.module.php,3501bca8141df62ec52ec7f97e6f61a1
+Actions for {title},Acciones para {title},,site/modules/Navigation/ProcessNavigation.module.php,5218e19fc467e176dee0acfde41962b2
+Level {level}: ,Nivel {level}: ,,site/modules/Navigation/ProcessNavigation.module.php,75026d22b08957483809262aaeea3b02
+Page,Página,,site/modules/Navigation/ProcessNavigation.module.php,193cfc9be3b995831c6af2fea6650e60
+URL,URL,,site/modules/Navigation/ProcessNavigation.module.php,e6b391a8d2c4d45902a23a8b6585703d
+Entry,Entrada,,site/modules/Navigation/ProcessNavigation.module.php,b948e8a02a7f8dc9f098c89e8df9892c
+Page Children,Páginas hijas,,site/modules/Navigation/ProcessNavigation.module.php,d7607e71bcedc8a34435cc7c317f23f0
+Heading,Encabezado,,site/modules/Navigation/ProcessNavigation.module.php,0101316665d4f82adaa26d86fbbb2d6e
+Divider,Separador,,site/modules/Navigation/ProcessNavigation.module.php,2908050e771fb91a3afbb7809972e90c
+Text,Texto,,site/modules/Navigation/ProcessNavigation.module.php,9dffbf69ffba8bc38bc4e01abf4b1675
+Delete Navigation Item?,¿Eliminar elemento de navegación?,,site/modules/Navigation/ProcessNavigation.module.php,7209ddbe29540be8b5947ca0db863f7e
+"Delete ""{title}""?","¿Eliminar ""{title}""?",,site/modules/Navigation/ProcessNavigation.module.php,d9fefc4fc2eb6cbf0aaeed8c8f0ebb42
+This will permanently delete this navigation item and any child items nested under it.,Esto eliminará permanentemente este elemento de navegación y todos los subelementos anidados debajo de él.,,site/modules/Navigation/ProcessNavigation.module.php,7739fbc75897c0d23edfba10e26dd08a
+Delete Item,Eliminar elemento,,site/modules/Navigation/ProcessNavigation.module.php,e6cd7b862919189335de64cba2606d0f
+Import Navigation JSON,Importar JSON de navegación,,site/modules/Navigation/ProcessNavigation.module.php,a0e93dc0eb820d0e74486c8d3358e534
+Restore or migrate menu definitions and hierarchical node trees.,Restaure o migre definiciones de menús y árboles jerárquicos de nodos.,,site/modules/Navigation/ProcessNavigation.module.php,bd741af4b18ac31ed868dd276c169cb7
+Import Strategy,Estrategia de importación,,site/modules/Navigation/ProcessNavigation.module.php,296adb884a0494320f63d9a0fd8b1325
+Upsert: Merge and update matching items without deleting existing ones,Combinar (Upsert): Actualizar los elementos coincidentes sin eliminar los existentes,,site/modules/Navigation/ProcessNavigation.module.php,691a2015e1f98fea0860551152590a53
+Replace: Clear existing items in imported menus before importing,Reemplazar (Replace): Vaciar los elementos existentes de los menús importados antes de importar,,site/modules/Navigation/ProcessNavigation.module.php,6360d058993083b882df8d1989d8a722
+"Skip: Import only new menus and items, keeping existing ones unchanged",Omitir (Skip): Importar solo nuevos menús y elementos manteniendo intactos los existentes,,site/modules/Navigation/ProcessNavigation.module.php,b0161a9788e3b30a3b5a0f0b70717429
+Navigation Data (JSON),Datos de navegación (JSON),,site/modules/Navigation/ProcessNavigation.module.php,950b08c0021a6b6335cf24f9fd8f3f50
+Paste exported Navigation JSON or select a .json file from disk.,Pegue el JSON de navegación exportado o seleccione un archivo .json desde el disco.,,site/modules/Navigation/ProcessNavigation.module.php,ce9beb448c437b76fb176aa07105ea57
+"{""version"":1,""menus"":[...]}","{""version"":1,""menus"":[...]}",,site/modules/Navigation/ProcessNavigation.module.php,7bd44f848e89ba059889efac97ab34cc
+Import Navigation,Importar navegación,,site/modules/Navigation/ProcessNavigation.module.php,cfa53f7362e6369a3d13675846aad839
+Please paste a JSON payload to import.,"Por favor, pegue una carga JSON para importar.",,site/modules/Navigation/ProcessNavigation.module.php,3c3e30ef467bdbdcebffd8b03815b4cf
+Cancel,Cancelar,,site/modules/Navigation/ProcessNavigation.module.php,ea4788705e6873b424c65e91c2846b19
+Load JSON File,Cargar archivo JSON,,site/modules/Navigation/ProcessNavigation.module.php,927afc054b5565d9a37501668b2c0c73
+Select an exported .json file to fill the import data automatically.,Seleccione un archivo .json exportado para completar automáticamente los datos de importación.,,site/modules/Navigation/ProcessNavigation.module.php,e19d82d63616b0529cc02fb1b8d3a144
+Selected JSON file exceeds the 10 MB maximum size limit.,El archivo JSON seleccionado supera el límite máximo de 10 MB.,,site/modules/Navigation/ProcessNavigation.module.php,944aa863fb50193da4ceae3eecb4aa7e
+Unable to read the selected JSON file. Please try again.,"No se pudo leer el archivo JSON seleccionado. Por favor, inténtelo de nuevo.",,site/modules/Navigation/ProcessNavigation.module.php,34959104136b5c4b2255f55268139e6e
+You do not have permission to edit this navigation menu.,No tiene permiso para editar este menú de navegación.,,site/modules/Navigation/ProcessNavigation.module.php,4cb7ad4d00399ded9b9dba51bae0029c
+Navigation menu blueprint is not registered.,El esquema de menú de navegación no está registrado.,,site/modules/Navigation/ProcessNavigation.module.php,236fea58560c687b4e1248e83f158f9b
+Requested navigation menu was not found.,No se encontró el menú de navegación solicitado.,,site/modules/Navigation/ProcessNavigation.module.php,7012701e58cf8a2e133387a28a30266d
+Create Navigation Menu,Crear menú de navegación,,site/modules/Navigation/ProcessNavigation.module.php,ef7b95cb5030e9329d06480dae70ece1
+Menu Settings: %s,Ajustes del menú: %s,,site/modules/Navigation/ProcessNavigation.module.php,d88cbb7ae45f4f21b5820c9a61f8447c
+Handle,Identificador,,site/modules/Navigation/ProcessNavigation.module.php,c0eab4629ee23a645d4747074335ba60
+Items,Elementos,,site/modules/Navigation/ProcessNavigation.module.php,9dea4016dbcc290b773ab2fae678aaa8
+Source,Origen,,site/modules/Navigation/ProcessNavigation.module.php,f31bbdd1b3e85bccd652680e16935819
+Defined in site/navigation/ YAML file — saving creates a database override.,Definido en archivo YAML de site/navigation/ — al guardar se crea una sobrescritura en la base de datos.,,site/modules/Navigation/ProcessNavigation.module.php,5f360db09f4889f9216c21b5d6a27e36
+"Configure menu depth, cache duration, hidden page visibility, and edit permission.","Configure la profundidad del menú, la duración de la caché, la visibilidad de páginas ocultas y el permiso de edición.",,site/modules/Navigation/ProcessNavigation.module.php,961f164b8848fade6f0849be7bf6eb64
+Back to Tree,Volver al árbol,,site/modules/Navigation/ProcessNavigation.module.php,82603dd6243946f32c101a4417d9f92d
+Save Menu,Guardar menú,,site/modules/Navigation/ProcessNavigation.module.php,c68caf956130db5c50be10516b6d1e2a
+Menu Configuration,Configuración del menú,,site/modules/Navigation/ProcessNavigation.module.php,375be0580a6f60437a4e20cd0dcbe705
+State-changing actions are disabled in demo mode.,Las acciones que modifican el estado están deshabilitadas en el modo de demostración.,,site/modules/Navigation/ProcessNavigation.module.php,0dc36b32fb6da7b3f218a6bb72bd46bb
+Menu handle is required.,El identificador del menú es obligatorio.,,site/modules/Navigation/ProcessNavigation.module.php,96bef0ffd357fafaf9b9da88c6fd16c2
+File-backed menu handles cannot be renamed here.,Los identificadores de menú respaldados por archivo no se pueden renombrar aquí.,,site/modules/Navigation/ProcessNavigation.module.php,9b4fd679bef4464be1f097f2e8beeff7
+A navigation menu with this handle already exists.,Ya existe un menú de navegación con este identificador.,,site/modules/Navigation/ProcessNavigation.module.php,9e86d8b3e7a123598f4d9cf61fc5dc70
+Overview,Resumen,,site/modules/Navigation/ProcessNavigation.module.php,3b878279a04dc47d60932cb294d96259
+Import JSON payload exceeds the 10 MB maximum size limit.,La carga útil JSON de importación supera el límite máximo de 10 MB.,,site/modules/Navigation/ProcessNavigation.module.php,20ef9b5ec8049a80d4bd4b030fc17a09
+"Imported %d menu(s), %d node(s) (%d skipped).","Se importaron %d menú(s), %d nodo(s) (%d omitido(s)).",,site/modules/Navigation/ProcessNavigation.module.php,89db5de7ec23cccbe6c4680b67c2124c
+No active navigation menu selected.,No hay ningún menú de navegación activo seleccionado.,,site/modules/Navigation/ProcessNavigation.module.php,e57c9aa847c8a89f9346883c757e4936
+Navigation tree refreshed.,Árbol de navegación actualizado.,,site/modules/Navigation/ProcessNavigation.module.php,67870ed5dfb1620fb6633c6d6eb016a0
+Target navigation item was not found in this menu.,El elemento de navegación de destino no se encontró en este menú.,,site/modules/Navigation/ProcessNavigation.module.php,7318cd13acc840e765ea6fb24c5c06ea
+"Cleared cache for ""%s"".","Caché borrada para ""%s"".",,site/modules/Navigation/ProcessNavigation.module.php,20c97bbbadbea993b988b45c5f0f073e
+Invalid tree reorder payload.,Carga útil de reordenación de árbol no válida.,,site/modules/Navigation/ProcessNavigation.module.php,1e317ded9331276e8255c977ceccfbac
+Navigation tree order updated.,Orden del árbol de navegación actualizado.,,site/modules/Navigation/ProcessNavigation.module.php,ffa461372ba72dafcfab0226967f8bbe
+Navigation item indented.,Elemento de navegación sangrado.,,site/modules/Navigation/ProcessNavigation.module.php,ce8b852c9fc0a2288a97be36b2cb1182
+This item cannot be indented further.,Este elemento no se puede sangrar más.,,site/modules/Navigation/ProcessNavigation.module.php,9e4ccd895bdab5164dd48cbfa69f19fd
+Navigation item moved out one level.,Elemento de navegación movido un nivel hacia afuera.,,site/modules/Navigation/ProcessNavigation.module.php,4f570b6604a60f61b93c52854914c0e4
+This item is already at root level.,Este elemento ya está en el nivel raíz.,,site/modules/Navigation/ProcessNavigation.module.php,38d280b8348fa0a54a5e20e16a195998
+Navigation item moved.,Elemento de navegación movido.,,site/modules/Navigation/ProcessNavigation.module.php,7a8e44982b23031acba3eadd87314ae3
+Locked navigation items cannot be modified.,Los elementos de navegación bloqueados no se pueden modificar.,,site/modules/Navigation/ProcessNavigation.module.php,90d4b470b5059fa7187d452a97c87da8
+Failed to update navigation item visibility.,No se pudo actualizar la visibilidad del elemento de navegación.,,site/modules/Navigation/ProcessNavigation.module.php,336c2a521c33e801e61e22aa19f4e884
+Navigation item hidden from frontend menus.,Elemento de navegación ocultado de los menús públicos.,,site/modules/Navigation/ProcessNavigation.module.php,45d4afe62cf87b372ba35ef78a0eac6e
+Navigation item published.,Elemento de navegación publicado.,,site/modules/Navigation/ProcessNavigation.module.php,11836b98e5ac5d48b74fa2232c49dc75
+"Duplicated navigation item ""%s"".","Elemento de navegación ""%s"" duplicado.",,site/modules/Navigation/ProcessNavigation.module.php,dc4891cc313912bb672a195e7e553afa
+Deleted %d navigation item(s).,%d elemento(s) de navegación eliminado(s).,,site/modules/Navigation/ProcessNavigation.module.php,2f5f8e9623b8696759463b7711315342
+Navigation node blueprint is not registered.,El esquema de nodo de navegación no está registrado.,,site/modules/Navigation/ProcessNavigation.module.php,fab937167ef0bd98f6aa82f3a7908ecc
+Please fix the highlighted errors before saving.,Corrija los errores resaltados antes de guardar.,,site/modules/Navigation/ProcessNavigation.module.php,3b189334dce4bc11b49d04550cec52b7
+Add Item to %s,Añadir elemento a %s,,site/modules/Navigation/ProcessNavigation.module.php,31ed5921c3627305e3a99207c55132ff
+Menu: %s (%s),Menú: %s (%s),,site/modules/Navigation/ProcessNavigation.module.php,121ad0804039fd5fdbfdd6f13cebb6b7
+Upload target does not belong to the active navigation menu.,El destino de carga no pertenece al menú de navegación activo.,,site/modules/Navigation/ProcessNavigation.module.php,942dc68b6494c9ccb617588abb7d7cb6
+You do not have permission to view this navigation workspace.,No tiene permiso para ver este espacio de trabajo de navegación.,,site/modules/Navigation/ProcessNavigation.module.php,7a9262761d0fe02f59fa15da707ae150
+You do not have permission to manage navigation schemas.,No tiene permiso para gestionar esquemas de navegación.,,site/modules/Navigation/ProcessNavigation.module.php,94175df1c8ad20a2c9f4cfd536537e05
+This record is locked and cannot be modified.,Este registro está bloqueado y no se puede modificar.,,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,c747db77466d395eb4408b5ff08a6ac6
+Failed to duplicate navigation item.,No se pudo duplicar el elemento de navegación.,,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,1861b5adc6b1216ff07f42540654d7b0
+Navigation Menus,Menús de navegación,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,eba120172df6983accea097877998749
+Icon,Icono,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,817434295a673aed431435658b65d9a7
+Title,Título,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b78a3223503896721cca1303f776159b
+Handle,Identificador,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,c0eab4629ee23a645d4747074335ba60
+Depth,Profundidad,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,675056ad1441b6375b2c5abd48c27ef1
+Cache (s),Caché (s),,site/modules/Navigation/src/Schema/NavigationBlueprints.php,24e6dea7e6c170dca6a2ae07fa6ddc41
+Menu Title,Título del menú,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1a1b33f0159212bf43bcb9272bc25f59
+Display name shown in the admin (e.g. Main Header).,"Nombre visible en el panel de administración (p. ej., Encabezado principal).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,4ac47778610e5109ddd8866f90260de2
+Menu Handle,Identificador del menú,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,588814ed5519624ac8192b718479e06e
+"Short identifier used in templates (e.g. main, footer).","Identificador corto usado en las plantillas (p. ej., main, footer).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,65ddf1b2e0d53da4fbe7cf57a449e636
+Description,Descripción,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b5a7adde1af5c87d7fd797b6245c2a39
+Optional note about where this menu appears on the site.,Nota opcional sobre dónde aparece este menú en el sitio.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,93eb681c94ee8f21e6bb6714c6e36c08
+Optional icon displayed for this menu.,Icono opcional mostrado para este menú.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,e1438b3ba548e38ad523deb22b8e3a7f
+Max Depth,Profundidad máxima,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6ac4d2091ebe9091c93250b6b104d6e5
+"Maximum submenu levels allowed (1 = flat, up to 10).","Niveles máximos de submenú permitidos (1 = plano, hasta 10).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1ce3d31c676214577bd299a30b6af5d2
+Cache (sec),Caché (seg),,site/modules/Navigation/src/Schema/NavigationBlueprints.php,ee6e8b33d81e1ec1dfaf64e15f97c131
+Cache duration in seconds (0 = disabled).,Duración de la caché en segundos (0 = deshabilitado).,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,31ca134cf83e2c835c5450de101db234
+Include Hidden Pages,Incluir páginas ocultas,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,38f3ec4d778fc0dc70e89b861dbd78ba
+Show links to hidden pages in this menu.,Mostrar enlaces a páginas ocultas en este menú.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7302282f8e7fac02f677653ba03627a6
+Edit Permission,Permiso de edición,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,0f1176496d92a80df2fcb3a66a07f136
+Optional permission required to edit items in this menu.,Permiso opcional requerido para editar elementos en este menú.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f9857ae5739b021608f3aae0845c4843
+"Target menu handle this node belongs to (e.g. main, footer).","Identificador del menú de destino al que pertenece este nodo (p. ej., main, footer).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,3c23aba45d04108cde86b8ea6d09fea3
+Parent Item,Elemento superior,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,34e478a97ec7c58de5889491463dae4f
+Parent item for nested links (leave blank for top level).,Elemento superior para enlaces anidados (déjelo vacío para el nivel superior).,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,79b1850db2261359200449c44bd5da15
+Node Depth,Profundidad del nodo,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f8f2ffa4613bae72a3b99eaeddee6c43
+Nesting level calculated automatically from the parent item.,Nivel de anidamiento calculado automáticamente a partir del elemento superior.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7aa6dd75cb33300d6e291cb47d8195c8
+Item Type,Tipo de elemento,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,94f48dce4de437535bd1529a4321dc16
+How this navigation item behaves in the menu.,Define cómo se comporta este elemento en el menú.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,d4f9ff4be891035108cd5cc2fa76af95
+ProcessWire Page,Página de ProcessWire,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6cdbca191f2fd165079d7bd05fcc5afe
+Custom URL,URL personalizada,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,812a48ba719daeda82e4da8e812d426c
+Content Entry,Entrada de contenido,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,9f14aa9bd96d1e4351b75940b7ee7f45
+Page Children,Páginas hijas,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,d7607e71bcedc8a34435cc7c317f23f0
+Passive Item,Elemento pasivo,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5b14ce16de34efba8031474833d2c61b
+Label,Etiqueta,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b021df6aac4654c454f46c77646e745f
+"Leave blank on Page, Entry, or Page Children items to use the target title.","Déjelo vacío en elementos de Página, Entrada o Páginas hijas para usar el título de destino.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,d2f0aea230d30fa655521fa397b2cd00
+Item Icon,Icono del elemento,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,bcf02645268ec3f69035236e6f151230
+Optional icon displayed alongside this menu item.,Icono opcional mostrado junto a este elemento del menú.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,878c91f385cad0a96fe70afb0c7ec619
+Optional short summary displayed in rich menus and directory cards.,Resumen breve opcional que se muestra en menús enriquecidos y tarjetas de directorio.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,9adb378705eee8f82ada7805353f01a3
+Attached Panel,Panel vinculado,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f2dfb1157fb8590497d7d528ffd2dc20
+Optional panel handle attached to a top-level menu item.,Identificador de panel opcional asociado a un elemento de menú de nivel superior.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5eb03d96c4c5d59cfbfb86ccd05ca44e
+Force Custom Title Override,Forzar título personalizado,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,bc395b42e25748cc661fed46bc43771f
+Use the custom node label above instead of the live Page or Entry title.,Usar la etiqueta personalizada anterior en lugar del título actual de la página o entrada.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b0221d3530495febfeb773ff033ba214
+Sync With Target Status,Sincronizar con el estado de destino,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,96f2170f1281c2de29810033986a5fa2
+Automatically hide this node when the linked Page or Entry is unpublished or trashed.,Ocultar automáticamente este nodo cuando la página o entrada vinculada se despublique o envíe a la papelera.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,4e98c0753804760c8b373f6e019b1c47
+Parent Page,Página padre,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,ebe26035add58b6081dadae34d90164d
+Select the page whose child pages will be listed automatically.,Seleccione la página cuyas páginas hijas se listarán automáticamente.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f1406b59fffa343f6520b65a8023e5d9
+Target Blueprint Type,Tipo de esquema de destino,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8ac6f90cab0be19953bb3ac70a059f02
+"Optional entry type (e.g. yachts, articles).","Tipo de entrada opcional (p. ej., yachts, articles).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b09921f0876f2c4f8732c58c591649c8
+Target Entry,Entrada de destino,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b0b3e0364fea6d5654e3cc6737a914b5
+Select or enter the name of the target content entry.,Seleccione o introduzca el nombre de la entrada de contenido de destino.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8a9b87512b4b2442959f873d77b9de89
+"Supports https://, /relative-path, #anchor, mailto:, and tel:.","Admite https://, /relative-path, #anchor, mailto: y tel:.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8fc9f13215bdcae56692240ef25e6aaa
+URL Suffix (Query / Hash),Sufijo de URL (Consulta / Ancla),,site/modules/Navigation/src/Schema/NavigationBlueprints.php,17aed2be836c5a95542d8f22e602182a
+Optional ?query=1#section appended to the resolved Page or Entry URL.,Sufijo opcional ?query=1#section añadido a la URL resuelta de la página o entrada.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,450868257a2a3d2f376f46497e77cd8d
+Passive Style,Estilo pasivo,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5327a9d56e31cc74603de49f1bc420eb
+Choose how non-link items render in the menu.,Elija cómo se muestran los elementos sin enlace en el menú.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,97f934af40661d2e02134c723c717598
+Heading,Encabezado,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,0101316665d4f82adaa26d86fbbb2d6e
+Divider,Separador,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,2908050e771fb91a3afbb7809972e90c
+Text,Texto,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,9dffbf69ffba8bc38bc4e01abf4b1675
+Sort Field,Campo de ordenación,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,dbb78e19c54965940889157589f3dafa
+"Field used to order child pages (e.g. sort, title, created, or modified).","Campo utilizado para ordenar las páginas hijas (p. ej., sort, title, created o modified).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1dac7cb554f84278ad7c4555be7de6a0
+Sort Direction,Dirección de ordenación,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7dee00905112b149c6066230e356fc38
+Order child pages from lowest to highest or highest to lowest.,Ordene las páginas hijas de menor a mayor o de mayor a menor.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,a89852253096918b6adc657d7d7b188d
+Ascending,Ascendente,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,cf3fb1ff52ea1eed3347ac5401ee7f0c
+Descending,Descendente,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,e3cf5ac19407b1a62c6fccaff675a53b
+Max Items,Máximo de elementos,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,a95e944260b92390a8b4e88f148a0949
+Maximum number of child pages to include.,Número máximo de páginas hijas a incluir.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,04c68e495f3406878473b815bdc1b077
+Expand Inline,Expandir en línea,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6396d3406063c5532b9857b16a4f0727
+Insert child pages directly at the current menu level instead of nesting them under the parent page link.,Insertar las páginas hijas directamente en el nivel actual del menú en lugar de anidarlas bajo el enlace de la página padre.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,32856f0650a22af7b39abd814388d629
+Open in New Tab,Abrir en una nueva pestaña,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,297dec11422b2716cbb362e30a8d3ed9
+Open this link in a new browser tab.,Abrir este enlace en una nueva pestaña del navegador.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,48b2e18838dfd881fef50cbb1bb62d2c
+Item CSS Classes,Clases CSS del elemento,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,e40765160c718337920a83ba13c263a4
+Optional space-separated classes on the menu item.,Clases opcionales separadas por espacios en el elemento de menú.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,64fdc5261fb9420a057b7874d9c51719
+Link CSS Classes,Clases CSS del enlace,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,2cae636fc3c41979937c931755dbffa4
+Optional space-separated classes on the link.,Clases opcionales separadas por espacios en el enlace.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,c2abfadec6d92b71d6640c334f5f8603
+Custom HTML Attributes,Atributos HTML personalizados,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1017fc6a77f37ce569cbc76710e2493e
+"Optional key/value attributes on the link (e.g. data-mega, aria-controls).","Atributos opcionales clave/valor en el enlace (p. ej., data-mega, aria-controls).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,387c12c139beb55f64483fa3c2c0b850
+Attribute,Atributo,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f2bbdf9f72c085adc4d0404e370f0f4c
+Value,Valor,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,689202409e48743b914713f96d93947c
+"Only id, class, title, target, rel, lang, hreflang, download, aria-*, and safe data-* attributes are allowed.","Solo se permiten los atributos id, class, title, target, rel, lang, hreflang, download, aria-* y data-* seguros.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b495340134c7a9b0a84f4643e39b8cab
+Navigation Nodes (%s),Nodos de navegación (%s),,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7bfc8d2c571675075181c7fcd1d5275c
+Navigation Nodes,Nodos de navegación,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,df9c7f01df09a20bee0fbcc20b17400d
+Type,Tipo,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,a1fa27779242b4902f7ae3bdd5c6d508
+Menu,Menú,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b61541208db7fa7dba42c85224405911
+Navigation,Navegación,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,846495f9ceed11accf8879f555936a7d
+"Build and organize site menus, hierarchical navigation links, and custom menu items.","Cree y organice menús del sitio, enlaces jerárquicos de navegación y elementos de menú personalizados.",,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,8679042c59ece23a6134fa40d481c560
+Content,Contenido,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,f15c1cae7882448b3fb0404682e17e61
+Menus,Menús,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,06145a21dcec7395085b033e6e169b61
+Items,Elementos,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,9dea4016dbcc290b773ab2fae678aaa8
+Navigation Menus,Menús de navegación,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,eba120172df6983accea097877998749
+Site menus and hierarchical navigation links,Menús del sitio y enlaces de navegación jerárquicos,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,cdeb61094e6aa52f43c46d4e9a3218d3
+Menu handle: %s,Identificador del menú: %s,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,7ace0b58ccf7b0ca1428e56906e290de
+%d links,%d enlaces,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,69a6b8c8fb1b2c84a1fb72cf95c6d572
+Manage Menus,Gestionar menús,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,ea363de76b6f3a942401d5dd1a17da17
+New Menu,Nuevo menú,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,1541ed34f48aa810e9871cfcd9848615
+Total Links,Total de enlaces,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,996b3983621953a2b1f79a1fd57f7dbc
+No navigation menus have been created yet.,Aún no se ha creado ningún menú de navegación.,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,381eadac0cf3c336ab5adb97696d9b51
+Menu,Menú,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,b61541208db7fa7dba42c85224405911
+Item Type,Tipo de elemento,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,94f48dce4de437535bd1529a4321dc16
+"Choose whether this item links to a destination, lists child pages, or displays a static label or divider.","Elija si este elemento enlaza a un destino, muestra páginas hijas o presenta una etiqueta estática o un separador.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,f2c1c537f68ed4ff2af86e4e0e991b64
+Link,Enlace,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,97e7c9a7d06eac006a28bf05467fcc8b
+Page Children,Páginas hijas,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,d7607e71bcedc8a34435cc7c317f23f0
+Heading,Encabezado,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,0101316665d4f82adaa26d86fbbb2d6e
+Divider,Separador,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,2908050e771fb91a3afbb7809972e90c
+Text,Texto,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,9dffbf69ffba8bc38bc4e01abf4b1675
+Link Target,Destino del enlace,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,1f7412ef1f7fdba3cc269af9a0b7a40c
+"Select a page, entry, URL, email, or phone number, and configure link options.","Seleccione una página, entrada, URL, correo electrónico o número de teléfono y configure las opciones del enlace.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,2a6a9498a828a653a1c3730314c3951f
+Display & Icon,Apariencia e icono,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,7b443242108f707b700c39683193d71e
+Custom Fields,Campos personalizados,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,833956a760d996ae61ea8b385e9fb6f0
+Advanced,Avanzado,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,9b6545e4cea9b4ad4979d41bb9170e2b
+"Only id, class, title, target, rel, lang, hreflang, download, aria-*, and safe data-* attributes are allowed.","Solo se permiten los atributos id, class, title, target, rel, lang, hreflang, download, aria-* y data-* seguros.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,b495340134c7a9b0a84f4643e39b8cab
+Menu,Menú,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,b61541208db7fa7dba42c85224405911
+Type,Tipo,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,a1fa27779242b4902f7ae3bdd5c6d508
+Content,Contenido,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,f15c1cae7882448b3fb0404682e17e61
+Save Item,Guardar elemento,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,4253c9bfb853e8ae65ab7aefd042676f
+You do not have permission to delete this record.,No tiene permiso para eliminar este registro.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,e255c7b58194eea864ef91062c5d3f24
+Locked records cannot be deleted.,Los registros bloqueados no se pueden eliminar.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,870167107c9e29f844514cf4beb15fca
+Deleted navigation item.,Elemento de navegación eliminado.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,aca91313202c7ed725d83eb93b8a7bf6
+Failed to save navigation item. Please try again.,"No se pudo guardar el elemento de navegación. Por favor, inténtelo de nuevo.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,68ac154989e16f69aa21a5cedce16837
+Saved navigation item.,Elemento de navegación guardado.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,c197a865dfa3af26ca7cbcd4ac1914ce
+Please enter a label for this heading or text item.,Introduzca una etiqueta para este encabezado o elemento de texto.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,3b43b8d5fecc0d6a805a5ff417f20b96
+Please select a parent page.,"Por favor, seleccione una página padre.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,3ce0a0b965855794521cb9421b1be9ab
+Please select a link target or enter a menu label.,Seleccione un destino de enlace o introduzca una etiqueta de menú.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,80c853a2d77f45a4c9041e9f3ced9846
+— Root Level —,— Nivel raíz —,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,a62ae6745be947ef4e88bf83f1c1b9a9
+Parent Item,Elemento superior,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,34e478a97ec7c58de5889491463dae4f
+Place this item at the top level or nest it under an existing menu item.,Coloque este elemento en el nivel superior o anídelo bajo un elemento de menú existente.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,96bb5322f60f4354cb90a3c06744b433
+— None (Standard Dropdown) —,— Ninguno (desplegable estándar) —,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,69429571d8fb8c4cbce1a6c9c9363164
+Attached Panel,Panel vinculado,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,f2dfb1157fb8590497d7d528ffd2dc20
+Optional panel layout opened by this top-level navigation item.,Diseño de panel opcional que se abre desde este elemento de navegación de nivel superior.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,d294f3dcf871438a11199cbe97ef1966
+%s (Inactive / Missing),%s (Inactivo / Faltante),,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,1c8920c60c6aee5884adc5d4acffb55d
+This record is locked and cannot be modified.,Este registro está bloqueado y no se puede modificar.,,site/modules/Navigation/src/Transfer/NavigationPorter.php,c747db77466d395eb4408b5ff08a6ac6
