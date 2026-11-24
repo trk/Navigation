@@ -1,0 +1,192 @@
+name: "CI"
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: "Lint & Validate (PHP ${{ matrix.php }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.4", "8.5"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Validate PHP syntax
+        run: find . -name "*.php" -not -path "./vendor/*" -not -path "./node_modules/*" -exec php -l {} +
+
+      - name: Validate composer.json
+        if: matrix.php == '8.4'
+        run: |
+          if [ -f "composer.json" ]; then
+            composer validate --strict --no-check-publish --no-check-version
+          fi
+
+      - name: Verify compiled dist assets & hygiene
+        if: matrix.php == '8.4'
+        run: |
+          php <<'PHP'
+          <?php
+          declare(strict_types=1);
+
+          $required = ['dist/ProcessNavigation.js', 'dist/Navigation.css'];
+          foreach ($required as $path) {
+              if (!is_file($path) || filesize($path) === 0) {
+                  fwrite(STDERR, "Missing or empty compiled asset: {$path}\n");
+                  exit(1);
+              }
+          }
+
+          $entries = glob('dist/*') ?: [];
+          foreach ($entries as $entry) {
+              if (!in_array($entry, $required, true)) {
+                  fwrite(STDERR, "Unexpected extra artifact in dist/: {$entry}\n");
+                  exit(1);
+              }
+          }
+
+          echo "Verified isolated dist/ assets (" . implode(', ', $required) . ")\n";
+          PHP
+
+      - name: Verify UI translation parity, icon registration & zero explicit any
+        if: matrix.php == '8.4'
+        run: |
+          php <<'PHP'
+          <?php
+          declare(strict_types=1);
+
+          $processSource = (string) file_get_contents('ProcessNavigation.module.php');
+          $navSource = (string) file_get_contents('Navigation.module.php');
+
+          $it = new RecursiveIteratorIterator(
+              new RecursiveDirectoryIterator('resources/ts', FilesystemIterator::SKIP_DOTS)
+          );
+          $tsFiles = [];
+          foreach ($it as $file) {
+              $ext = strtolower($file->getExtension());
+              if ($ext === 'ts' || $ext === 'tsx') {
+                  $tsFiles[] = $file->getPathname();
+              }
+          }
+          sort($tsFiles);
+
+          $refs = [];
+          foreach ($tsFiles as $path) {
+              $source = (string) file_get_contents($path);
+              if (preg_match('/(?::\s*any\b|\bas\s+any\b|<\s*any\b|\bany\s*\[)/', $source) === 1) {
+                  fwrite(STDERR, "Forbidden explicit any found in {$path}\n");
+                  exit(1);
+              }
+              preg_match_all("/\bt\(\s*['\"]([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+)['\"]/", $source, $m, PREG_SET_ORDER);
+              foreach ($m as $hit) {
+                  $refs[$hit[1] . '.' . $hit[2]] = $hit[2];
+              }
+          }
+
+          foreach ($refs as $fullKey => $subKey) {
+              if (!str_contains($processSource, "'{$subKey}' =>")) {
+                  fwrite(STDERR, "Missing translation key in ProcessNavigation.module.php: {$fullKey}\n");
+                  exit(1);
+              }
+          }
+
+          if (preg_match('/public const array ADMIN_ICONS = \[(.*?)\];/s', $navSource, $adminMatch) !== 1) {
+              fwrite(STDERR, "Missing Navigation::ADMIN_ICONS constant in Navigation.module.php\n");
+              exit(1);
+          }
+          preg_match_all("/'([a-z0-9-]+)'/", $adminMatch[1], $registeredMatches);
+          $registeredIcons = array_flip($registeredMatches[1]);
+
+          $tsx = (string) file_get_contents('resources/ts/entries/ProcessNavigation.tsx');
+          preg_match_all(
+              '/(?:DynamicIcon[^>]*name="([a-z0-9-]+)"|icon:\s*\'([a-z0-9-]+)\'|icon="([a-z0-9-]+)")/',
+              $tsx,
+              $iconMatches
+          );
+          $tsxIcons = array_values(array_unique(array_filter(array_merge(
+              $iconMatches[1],
+              $iconMatches[2],
+              $iconMatches[3]
+          ))));
+          foreach ($tsxIcons as $iconName) {
+              if (!isset($registeredIcons[$iconName])) {
+                  fwrite(STDERR, "Unregistered admin icon '{$iconName}' in Navigation::ADMIN_ICONS\n");
+                  exit(1);
+              }
+          }
+
+          echo 'Verified ' . count($refs) . ' translation keys and ' . count($tsxIcons) . ' admin icons with zero explicit any' . "\n";
+          PHP
+
+      - name: Verify 6-locale CSV translation packs
+        if: matrix.php == '8.4'
+        run: |
+          php <<'PHP'
+          <?php
+          declare(strict_types=1);
+
+          $locales = ['en', 'tr', 'de', 'fr', 'es', 'ru'];
+          $baselineKeys = null;
+
+          foreach ($locales as $locale) {
+              $path = "languages/{$locale}.csv";
+              if (!is_file($path)) {
+                  fwrite(STDERR, "Missing translation CSV pack: {$path}\n");
+                  exit(1);
+              }
+
+              $handle = fopen($path, 'rb');
+              if ($handle === false) {
+                  fwrite(STDERR, "Unable to open {$path}\n");
+                  exit(1);
+              }
+
+              $header = fgetcsv($handle, 0, ',', '"', '\\');
+              if (!is_array($header) || count($header) < 2) {
+                  fwrite(STDERR, "Invalid CSV header in {$path}\n");
+                  exit(1);
+              }
+
+              $keys = [];
+              $rowNum = 1;
+              while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+                  $rowNum++;
+                  if ($row === [null]) {
+                      continue;
+                  }
+                  if (!isset($row[0], $row[1]) || trim((string) $row[0]) === '' || trim((string) $row[1]) === '') {
+                      fwrite(STDERR, "Empty source or translation value in {$path} at row {$rowNum}\n");
+                      exit(1);
+                  }
+                  $keys[] = (string) $row[0];
+              }
+              fclose($handle);
+
+              if ($baselineKeys === null) {
+                  $baselineKeys = $keys;
+              } elseif ($keys !== $baselineKeys) {
+                  fwrite(STDERR, "CSV source-key mismatch between languages/en.csv and {$path}\n");
+                  exit(1);
+              }
+          }
+
+          echo 'Verified ' . count($baselineKeys ?? []) . ' rows across 6 locale CSV packs (en, tr, de, fr, es, ru)' . "\n";
+          PHP
