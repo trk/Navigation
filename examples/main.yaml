@@ -1,0 +1,20 @@
+title: "Main Header Navigation"
+description: "Primary site navigation bar supporting mega-menu badges, icons, and 3-level hierarchy."
+icon: menu-2
+maxDepth: 3
+cacheTtl: 3600
+includeHiddenPages: false
+permission: navigation
+fields:
+  subtitle:
+    type: text
+    label: "Subtitle / Promo Tagline"
+    icon: typography
+    useLanguages: true
+    inheritLanguage: true
+  badge_text:
+    type: text
+    label: "Badge Pill Text"
+    icon: tag
+    useLanguages: true
+    inheritLanguage: true
