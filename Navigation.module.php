@@ -220,12 +220,12 @@ class Navigation extends WireData implements Module
 	{
 		$this->uninstalling = false;
 		$wire = $this->wire();
-		$react = $wire->fuel->get('react');
-		if (!$react instanceof React && $wire->modules->isInstalled('React')) {
-			$react = React::instance($this);
-		}
+		$react = $this->wire('react');
 		if ($react instanceof React && $react->shouldRegisterFieldHooks()) {
 			IconManager::registerAdminIcons(self::ADMIN_ICONS);
+			$registrar = new AdminIntegrationRegistrar($this);
+			$this->wire($registrar);
+			$registrar->registerDeferredIntegrations();
 		}
 
 		$entries = $wire->fuel->get('entries');
@@ -233,9 +233,6 @@ class Navigation extends WireData implements Module
 			$this->registerLazyBlueprints($entries);
 		}
 
-		$registrar = new AdminIntegrationRegistrar($this);
-		$this->wire($registrar);
-		$registrar->registerDeferredIntegrations();
 		$this->pageSyncManager()->registerHooks();
 		$this->bootIntegrations();
 		$this->registerLifecycleHooks();
