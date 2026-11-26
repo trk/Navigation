@@ -13,6 +13,7 @@ use Totoglu\Headless\Contract\HeadlessSchemaProviderInterface;
 use Totoglu\Headless\Http\HeadlessRequest;
 use Totoglu\Headless\Http\HeadlessResponse;
 use Totoglu\Navigation\Entity\MenuDefinition;
+use Totoglu\Navigation\Resolution\ResolutionContext;
 use Totoglu\Navigation\Security\NavigationSelectorGuard;
 
 /**
@@ -64,7 +65,7 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 				return $readGuard;
 			}
 
-			return $this->handleBreadcrumbs(null, $request);
+			return $this->handleBreadcrumbs(null, $request, $context);
 		}
 
 		$handle = MenuDefinition::normalizeHandle($segments[0]);
@@ -82,7 +83,7 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 				return $readGuard;
 			}
 
-			return $this->handleTree($handle, $request);
+			return $this->handleTree($handle, $request, $context);
 		}
 
 		$action = strtolower($segments[1] ?? '');
@@ -98,7 +99,7 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 					return $readGuard;
 				}
 
-				return $this->handleBreadcrumbs($handle, $request);
+				return $this->handleBreadcrumbs($handle, $request, $context);
 			}
 
 			// POST /api/v1/navigation/{handle}/reorder
@@ -131,7 +132,7 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 		]);
 	}
 
-	private function handleTree(string $handle, HeadlessRequest $request): HeadlessResponse
+	private function handleTree(string $handle, HeadlessRequest $request, TransformationContext $context): HeadlessResponse
 	{
 		$menu = $this->navigation->menu($handle);
 		if ($menu === null) {
@@ -139,19 +140,24 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 		}
 
 		$targetPage = $this->resolvePageFromQuery($request);
-		$currentUrl = isset($request->query['path']) && is_string($request->query['path'])
+		$currentUrl = isset($request->query['path']) && is_string($request->query['path']) && trim($request->query['path']) !== ''
 			? trim($request->query['path'])
-			: ($targetPage instanceof Page ? $targetPage->url : '');
+			: ($targetPage instanceof Page ? ResolutionContext::resolvePageUrl($targetPage, $context->language) : '');
 
-		$tree = $this->navigation->tree($handle, [
+		$treeOptions = [
 			'currentPage' => $targetPage,
 			'currentUrl' => $currentUrl,
-		]);
+		];
+		if ($context->language !== null) {
+			$treeOptions['language'] = $context->language;
+		}
+
+		$tree = $this->navigation->tree($handle, $treeOptions);
 
 		return new HeadlessResponse(200, $tree->toPublicArray());
 	}
 
-	private function handleBreadcrumbs(?string $menuHandle, HeadlessRequest $request): HeadlessResponse
+	private function handleBreadcrumbs(?string $menuHandle, HeadlessRequest $request, TransformationContext $context): HeadlessResponse
 	{
 		if ($menuHandle !== null && $this->navigation->menu($menuHandle) === null) {
 			return HeadlessResponse::error(404, 'menu_not_found', sprintf('Navigation menu "%s" was not found.', $menuHandle));
@@ -161,6 +167,9 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 		$options = [];
 		if ($menuHandle !== null && $menuHandle !== '') {
 			$options['menu'] = $menuHandle;
+		}
+		if ($context->language !== null) {
+			$options['language'] = $context->language;
 		}
 		if (isset($request->query['prepend_home'])) {
 			$options['prependHome'] = filter_var($request->query['prepend_home'], FILTER_VALIDATE_BOOLEAN);

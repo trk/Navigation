@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use ProcessWire\Headless;
+use ProcessWire\Language;
 use ProcessWire\Navigation;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Totoglu\Headless\Context\TransformationContext;
 use Totoglu\Headless\Http\HeadlessRequest;
 use Totoglu\Navigation\Commands\MakeNavigationCommand;
 use Totoglu\Navigation\Commands\NavigationClearCommand;
@@ -230,6 +232,92 @@ test('NavigationHeadlessProvider exposes /navigation, /navigation/{handle}, brea
 	}
 });
 
+test('NavigationHeadlessProvider forwards TransformationContext::$language on tree and breadcrumbs requests', function (): void {
+	/** @var Navigation $nav */
+	$nav = wire('navigation');
+	$languages = wire('languages');
+	$user = wire('user');
+	$home = wire('pages')->get(1);
+
+	$secondaryLang = null;
+	if ($languages !== null) {
+		foreach ($languages as $lang) {
+			if ($lang instanceof Language && !$lang->isDefault()) {
+				$secondaryLang = $lang;
+				break;
+			}
+		}
+	}
+	expect($secondaryLang)->toBeInstanceOf(Language::class);
+
+	$prevUserLang = $user->language ?? null;
+	$hookId = null;
+
+	try {
+		if ($languages !== null) {
+			$user->language = $languages->getDefault();
+		}
+
+		$nav->saveMenu([
+			'handle' => 'headless_test',
+			'title' => 'Headless Localized Menu',
+			'maxDepth' => 3,
+		]);
+
+		$node = $nav->createNode('headless_test', [
+			'node_type' => 'page',
+			'target_page' => (int) $home->id,
+			'title' => [
+				'default' => 'Home EN',
+				'values' => [
+					'default' => 'Home EN',
+					$secondaryLang->name => 'Ana Sayfa TR',
+				],
+			],
+			'override_title' => true,
+		]);
+		$nav->saveNode($node);
+
+		$hookId = wire()->addHook('Page::localUrl', static function (\ProcessWire\HookEvent $event) use ($secondaryLang): void {
+			$langArg = $event->arguments(0);
+			$matched = ($langArg instanceof Language && (int) $langArg->id === (int) $secondaryLang->id)
+				|| (is_string($langArg) && $langArg === $secondaryLang->name)
+				|| (is_int($langArg) && $langArg === (int) $secondaryLang->id);
+			if ($matched) {
+				$event->return = '/' . $secondaryLang->name . '/';
+			}
+		});
+
+		$provider = new \Totoglu\Navigation\Integration\Headless\NavigationHeadlessProvider($nav, wire('sanitizer'));
+		$ctx = new TransformationContext(language: $secondaryLang);
+
+		$treeRes = $provider->handle(
+			'headless_test',
+			new HeadlessRequest(method: 'GET', path: '/api/v1/navigation/headless_test', query: ['page_id' => '1']),
+			$ctx
+		);
+		expect($treeRes->status)->toBe(200)
+			->and($treeRes->data['nodes'][0]['title'] ?? '')->toBe('Ana Sayfa TR')
+			->and($treeRes->data['nodes'][0]['url'] ?? '')->toBe('/' . $secondaryLang->name . '/');
+
+		$crumbsRes = $provider->handle(
+			'headless_test/breadcrumbs',
+			new HeadlessRequest(method: 'GET', path: '/api/v1/navigation/headless_test/breadcrumbs', query: ['page_id' => '1']),
+			$ctx
+		);
+		expect($crumbsRes->status)->toBe(200)
+			->and($crumbsRes->data['breadcrumbs'][0]['title'] ?? '')->toBe('Ana Sayfa TR')
+			->and($crumbsRes->data['breadcrumbs'][0]['url'] ?? '')->toBe('/' . $secondaryLang->name . '/');
+	} finally {
+		if ($hookId !== null) {
+			wire()->removeHook($hookId);
+		}
+		if ($prevUserLang instanceof Language) {
+			$user->language = $prevUserLang;
+		}
+	}
+});
+
 test('Navigation CLI commands scaffold, list, clear, export, and import menus cleanly', function (): void {
 	/** @var Navigation $nav */
 	$nav = wire('navigation');
@@ -395,7 +483,7 @@ test('Navigation boots and resolves menus cleanly when Headless is uninstalled',
 
 test('Navigation install and uninstall lifecycle cleans up menus, nodes, blueprints, caches, logs, permissions, and fuel', function (): void {
 	$composer = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/composer.json'), true);
-	expect($composer['version'] ?? null)->toBe('1.0.0')
+	expect(array_key_exists('version', $composer))->toBeFalse()
 		->and($composer['require']['trk/processwire-entries'] ?? null)->toBe('^1.0')
 		->and($composer['require']['trk/processwire-react'] ?? null)->toBe('^1.0 || ^2.0');
 
