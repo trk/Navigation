@@ -37,7 +37,7 @@ jobs:
         if: matrix.php == '8.4'
         run: |
           if [ -f "composer.json" ]; then
-            composer validate --strict --no-check-publish --no-check-version
+            composer validate --strict --no-check-publish
           fi
 
       - name: Verify compiled dist assets & hygiene

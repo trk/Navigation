@@ -1,6 +1,5 @@
 {
 	"name": "trk/processwire-navigation",
-	"version": "1.0.0",
 	"description": "Flexible multi-menu and breadcrumb management module for ProcessWire powered by Entries and React.",
 	"type": "pw-module",
 	"license": "MIT",
