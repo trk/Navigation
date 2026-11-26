@@ -329,34 +329,45 @@ final class PageSyncManager extends Wire
 			$entries = $event->object instanceof Entries ? $event->object : $this->navigation->entries();
 			$typeArg = $event->arguments(0);
 			$cleanType = is_string($typeArg) ? trim($typeArg) : '';
+			$olderThanDaysArg = $event->arguments(1);
+			$olderThanDays = is_int($olderThanDaysArg) && $olderThanDaysArg >= 1 ? $olderThanDaysArg : null;
+			$cutoff = $olderThanDays !== null ? (time() - ($olderThanDays * 86400)) : null;
 			$candidates = [];
 			$clearAll = false;
 			if ($cleanType === '') {
 				NavigationBlueprints::register($entries);
 				foreach ($entries->find('type=' . NavigationBlueprints::TYPE_MENUS . ', include=trash, limit=5000') as $trashedMenu) {
-					$candidates[] = $trashedMenu;
+					if ($cutoff === null || ($trashedMenu instanceof EntryItem && $trashedMenu->modified < $cutoff)) {
+						$candidates[] = $trashedMenu;
+					}
 				}
 				$clearAll = true;
 			} elseif ($cleanType === NavigationBlueprints::TYPE_MENUS) {
 				NavigationBlueprints::register($entries);
 				foreach ($entries->find('type=' . NavigationBlueprints::TYPE_MENUS . ', include=trash, limit=5000') as $trashedMenu) {
-					$candidates[] = $trashedMenu;
+					if ($cutoff === null || ($trashedMenu instanceof EntryItem && $trashedMenu->modified < $cutoff)) {
+						$candidates[] = $trashedMenu;
+					}
 				}
 			} elseif (NavigationBlueprints::isNodeType($cleanType)) {
 				NavigationBlueprints::register($entries);
 				$sanitizer = $event->wire()->sanitizer;
 				$safeNodeType = $sanitizer->selectorValue($cleanType);
 				foreach ($entries->find('type=' . $safeNodeType . ', include=trash, limit=5000') as $trashedNode) {
-					$candidates[] = $trashedNode;
+					if ($cutoff === null || ($trashedNode instanceof EntryItem && $trashedNode->modified < $cutoff)) {
+						$candidates[] = $trashedNode;
+					}
 				}
 			} elseif (!NavigationBlueprints::isInternalSystemType($entries, $cleanType)) {
 				$sanitizer = $event->wire()->sanitizer;
 				$safeType = $sanitizer->selectorValue($cleanType);
 				foreach ($entries->find('type=' . $safeType . ', include=trash, limit=5000') as $trashedEntry) {
-					$candidates[] = $trashedEntry;
+					if ($cutoff === null || ($trashedEntry instanceof EntryItem && $trashedEntry->modified < $cutoff)) {
+						$candidates[] = $trashedEntry;
+					}
 				}
 			}
-			$key = 'emptyTrash:' . strtolower($cleanType);
+			$key = 'emptyTrash:' . strtolower($cleanType) . ':' . ($olderThanDays !== null ? (string) $olderThanDays : 'all');
 			$this->storePendingDelete($key, [
 				...$this->captureDeletingTargets($entries, $candidates),
 				'clearAll' => $clearAll,
@@ -369,7 +380,10 @@ final class PageSyncManager extends Wire
 			}
 			$typeArg = $event->arguments(0);
 			$cleanType = is_string($typeArg) ? trim($typeArg) : '';
-			$captured = $this->pullPendingDelete('emptyTrash:' . strtolower($cleanType));
+			$olderThanDaysArg = $event->arguments(1);
+			$olderThanDays = is_int($olderThanDaysArg) && $olderThanDaysArg >= 1 ? $olderThanDaysArg : null;
+			$key = 'emptyTrash:' . strtolower($cleanType) . ':' . ($olderThanDays !== null ? (string) $olderThanDays : 'all');
+			$captured = $this->pullPendingDelete($key);
 			if ((int) $event->return <= 0) {
 				return;
 			}
@@ -492,8 +506,22 @@ final class PageSyncManager extends Wire
 				if ($menuRegistry->isCascadeSuppressed($handle) || $this->navigation->menu($handle) !== null) {
 					continue;
 				}
-				NavigationBlueprints::registerMenuNodeBlueprint($entries, $menuDef);
+				if ($menuDef->entryId !== '') {
+					$existingById = $entries->get($menuDef->entryId);
+					if ($existingById instanceof EntryItem && !$existingById->isNull()) {
+						continue;
+					}
+				}
 				$safeHandle = $sanitizer->selectorValue($handle);
+				$existingByHandle = $entries->findOne(sprintf(
+					'type=%s, handle=%s, include=all',
+					NavigationBlueprints::TYPE_MENUS,
+					$safeHandle
+				));
+				if ($existingByHandle instanceof EntryItem && !$existingByHandle->isNull()) {
+					continue;
+				}
+				NavigationBlueprints::registerMenuNodeBlueprint($entries, $menuDef);
 				foreach (NavigationBlueprints::registeredNodeTypes($entries, $menuDef) as $nodeType) {
 					while (true) {
 						$nodes = $entries->find(sprintf(

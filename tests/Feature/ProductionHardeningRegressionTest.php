@@ -1514,3 +1514,161 @@ test('17. P1-2 regression: NavigationTreeCache stores reverse dependency indexes
 		$nav->clearCache();
 	}
 });
+
+test('18. P0-1 regression: age-filtered Entries::emptyTrash(null, 30) preserves still-trashed menus and all of their nodes', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$database = $wire->database;
+	$suffix = substr(uniqid('', false), -6);
+	$recentHandle = 'p0_trash_keep_' . $suffix;
+	$contentBp = 'nav_p0_trash_old_' . $suffix;
+
+	try {
+		$recentMenuEntry = $nav->saveMenu([
+			'handle' => $recentHandle,
+			'title' => 'Recent Trashed Menu',
+			'maxDepth' => 3,
+		]);
+		$nodeOne = $nav->createNode($recentHandle, [
+			'node_type' => 'url',
+			'title' => 'First Retained Node',
+			'custom_url' => '/keep-one/',
+		]);
+		$nav->saveNode($nodeOne);
+		$nodeTwo = $nav->createNode($recentHandle, [
+			'node_type' => 'url',
+			'title' => 'Second Retained Node',
+			'custom_url' => '/keep-two/',
+		]);
+		$nav->saveNode($nodeTwo);
+
+		// Trash the recent menu (modified remains current)
+		expect($entries->trash($recentMenuEntry))->toBeTrue();
+
+		// Create an unrelated trashed entry and backdate its modified timestamp by 45 days
+		$entries->register($contentBp, [
+			'title' => 'Old Trash Test',
+			'kind' => 'collection',
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'collection', false);
+		$oldEntry = $entries->create($contentBp, ['title' => 'Expired Trash Item']);
+		$entries->save($oldEntry);
+		expect($entries->trash($oldEntry))->toBeTrue();
+
+		$oldTimestamp = date('Y-m-d H:i:s', time() - (45 * 86400));
+		$stmt = $database->prepare('UPDATE `entries_items` SET `modified` = :old WHERE `id` = :id');
+		$stmt->bindValue(':old', $oldTimestamp, \PDO::PARAM_STR);
+		$stmt->bindValue(':id', strtolower($oldEntry->id), \PDO::PARAM_STR);
+		$database->execute($stmt);
+
+		$deleted = $entries->emptyTrash(null, 30);
+		expect($deleted)->toBeGreaterThanOrEqual(1);
+
+		// Recently trashed menu AND all of its nodes must remain intact
+		$stillTrashedMenu = $entries->get($recentMenuEntry->id);
+		expect($stillTrashedMenu)->toBeInstanceOf(EntryItem::class)
+			->and($stillTrashedMenu?->hasStatus(EntryItem::STATUS_TRASH))->toBeTrue();
+
+		$retainedNodes = $entries->find(sprintf(
+			'type=%s, menu_handle=%s, include=all, limit=50',
+			NavigationBlueprints::TYPE_NODES,
+			$recentHandle
+		));
+		expect($retainedNodes->count())->toBe(2);
+
+		// Restoring the menu recovers all original items intact
+		expect($entries->restore($recentMenuEntry->id))->toBeTrue();
+		$nav->clearCache($recentHandle);
+		$restoredTree = $nav->tree($recentHandle, ['noCache' => true]);
+		expect($restoredTree->nodes())->toHaveCount(2);
+	} finally {
+		$nav->deleteMenu($recentHandle, true);
+		if ($entries->registry()->has($contentBp)) {
+			$entries->purgeTypes([$contentBp]);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('19. P0-1 regression: age-filtered Entries::emptyTrash("navigation-menus", 30) purges expired menus without harming recent trashed menus or their nodes', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$database = $wire->database;
+	$suffix = substr(uniqid('', false), -6);
+	$oldHandle = 'p0_menu_old_' . $suffix;
+	$recentHandle = 'p0_menu_new_' . $suffix;
+
+	try {
+		$oldMenuEntry = $nav->saveMenu([
+			'handle' => $oldHandle,
+			'title' => 'Old Trashed Menu',
+			'maxDepth' => 3,
+		]);
+		$oldNode = $nav->createNode($oldHandle, [
+			'node_type' => 'url',
+			'title' => 'Old Menu Node',
+			'custom_url' => '/old-menu-node/',
+		]);
+		$nav->saveNode($oldNode);
+
+		$recentMenuEntry = $nav->saveMenu([
+			'handle' => $recentHandle,
+			'title' => 'Recent Trashed Menu',
+			'maxDepth' => 3,
+		]);
+		$recentNodeOne = $nav->createNode($recentHandle, [
+			'node_type' => 'url',
+			'title' => 'Recent Node 1',
+			'custom_url' => '/recent-1/',
+		]);
+		$nav->saveNode($recentNodeOne);
+		$recentNodeTwo = $nav->createNode($recentHandle, [
+			'node_type' => 'url',
+			'title' => 'Recent Node 2',
+			'custom_url' => '/recent-2/',
+		]);
+		$nav->saveNode($recentNodeTwo);
+
+		expect($entries->trash($oldMenuEntry))->toBeTrue()
+			->and($entries->trash($recentMenuEntry))->toBeTrue();
+
+		// Backdate only old_menu's modified timestamp by 45 days
+		$oldTimestamp = date('Y-m-d H:i:s', time() - (45 * 86400));
+		$stmt = $database->prepare('UPDATE `entries_items` SET `modified` = :old WHERE `id` = :id');
+		$stmt->bindValue(':old', $oldTimestamp, \PDO::PARAM_STR);
+		$stmt->bindValue(':id', strtolower($oldMenuEntry->id), \PDO::PARAM_STR);
+		$database->execute($stmt);
+
+		$deleted = $entries->emptyTrash(NavigationBlueprints::TYPE_MENUS, 30);
+		expect($deleted)->toBe(1);
+
+		// Old menu and its nodes must be permanently purged
+		expect($entries->get($oldMenuEntry->id))->toBeNull();
+		$oldRemainingNodes = $entries->find(sprintf(
+			'type=%s, menu_handle=%s, include=all, limit=50',
+			NavigationBlueprints::TYPE_NODES,
+			$oldHandle
+		));
+		expect($oldRemainingNodes->count())->toBe(0);
+
+		// Recent trashed menu and its nodes must remain intact in Trash
+		$keptMenu = $entries->get($recentMenuEntry->id);
+		expect($keptMenu)->toBeInstanceOf(EntryItem::class)
+			->and($keptMenu?->hasStatus(EntryItem::STATUS_TRASH))->toBeTrue();
+
+		$recentRemainingNodes = $entries->find(sprintf(
+			'type=%s, menu_handle=%s, include=all, limit=50',
+			NavigationBlueprints::TYPE_NODES,
+			$recentHandle
+		));
+		expect($recentRemainingNodes->count())->toBe(2);
+	} finally {
+		$nav->deleteMenu($oldHandle, true);
+		$nav->deleteMenu($recentHandle, true);
+		$nav->clearCache();
+	}
+});
