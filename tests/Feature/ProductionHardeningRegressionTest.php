@@ -8,6 +8,7 @@ use ProcessWire\Navigation;
 use ProcessWire\Page;
 use ProcessWire\ProcessNavigation;
 use ProcessWire\React;
+use ProcessWire\WireCache;
 use ProcessWire\WireException;
 use ProcessWire\WirePermissionException;
 use Totoglu\Entries\Entity\EntryItem;
@@ -1333,6 +1334,180 @@ test('15. UX alignment: blueprints expose descriptions/icon columns/requiredIf, 
 			$_SERVER['REQUEST_METHOD'] = $prevMethod;
 		}
 		$nav->deleteMenu($handle, true);
+		if ($entries->registry()->has($contentBp)) {
+			$entries->purgeTypes([$contentBp]);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('16. P1-1 regression: ProcessWire::finished flushes transaction-deferred L2 WireCache and MenuRegistry discovery invalidations without reopening tree()', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$cache = $wire->cache;
+	$suffix = substr(uniqid('', false), -6);
+	$handle = 'p1_tx_finish_' . $suffix;
+	$yamlHandle = 'p1_tx_yaml_' . $suffix;
+	$contentBp = 'nav_p1_tx_item_' . $suffix;
+	$tmpDir = sys_get_temp_dir() . '/pw-nav-tx-finish-' . $suffix;
+	@mkdir($tmpDir, 0775, true);
+	$yamlPath = $tmpDir . '/' . $yamlHandle . '.yaml';
+
+	try {
+		file_put_contents($yamlPath, "title: TX YAML Menu\nmaxDepth: 3\n");
+		$nav->addPath($tmpDir);
+
+		$nav->saveMenu([
+			'handle' => $handle,
+			'title' => 'TX Finish Menu',
+			'maxDepth' => 3,
+			'cacheTtl' => 3600,
+		]);
+		$entries->register($contentBp, [
+			'title' => 'TX Content',
+			'kind' => 'collection',
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'collection', false);
+
+		$entryItem = $entries->create($contentBp, ['title' => 'Before TX']);
+		$entries->save($entryItem);
+
+		$node = $nav->createNode($handle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $contentBp,
+			'target_entry_id' => $entryItem->id,
+			'override_title' => false,
+		]);
+		$nav->saveNode($node);
+
+		// Populate L2 WireCache for both the menu tree and MenuRegistry file discovery
+		$nav->menus();
+		$treeBefore = $nav->tree($handle, ['currentUrl' => '/']);
+		expect($treeBefore->nodes()[0]->title ?? '')->toBe('Before TX')
+			->and($cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->not->toBe([])
+			->and($cache->getFor(Navigation::CACHE_NAMESPACE, '__file_discovery:*'))->not->toBe([]);
+
+		// Mutate inside an outer transaction: L2 WireCache clears are deferred until commit
+		$deferredTreeInsideTx = null;
+		$deferredDiscoveryInsideTx = null;
+		$entries->transaction(function () use ($entries, $entryItem, $nav, $handle, $cache, &$deferredTreeInsideTx, &$deferredDiscoveryInsideTx): void {
+			$entryItem->set('title', 'After TX');
+			$entries->save($entryItem);
+			$nav->clearCache($handle);
+			$deferredTreeInsideTx = $cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*');
+			$deferredDiscoveryInsideTx = $cache->getFor(Navigation::CACHE_NAMESPACE, '__file_discovery:*');
+		});
+
+		expect($deferredTreeInsideTx)->not->toBe([])
+			->and($deferredDiscoveryInsideTx)->not->toBe([])
+			->and($cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->not->toBe([])
+			->and($cache->getFor(Navigation::CACHE_NAMESPACE, '__file_discovery:*'))->not->toBe([]);
+
+		// Simulate end-of-request ProcessWire::finished without calling $nav->tree() again in the same request
+		$wire->finished(['maintenance' => false]);
+
+		expect($cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->toBe([])
+			->and($cache->getFor(Navigation::CACHE_NAMESPACE, '__file_discovery:*'))->toBe([]);
+	} finally {
+		$nav->deleteMenu($handle, true);
+		if ($entries->registry()->has($contentBp)) {
+			$entries->purgeTypes([$contentBp]);
+		}
+		if (is_file($yamlPath)) {
+			@unlink($yamlPath);
+		}
+		if (is_dir($tmpDir)) {
+			@rmdir($tmpDir);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('17. P1-2 regression: NavigationTreeCache stores reverse dependency indexes with WireCache::expireNever even across deleteMenuWireCache()', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$database = $wire->database;
+	$suffix = substr(uniqid('', false), -6);
+	$primaryHandle = 'p1_idx_keep_' . $suffix;
+	$secondaryHandle = 'p1_idx_drop_' . $suffix;
+	$contentBp = 'nav_p1_idx_item_' . $suffix;
+
+	try {
+		$nav->saveMenu([
+			'handle' => $primaryHandle,
+			'title' => 'Long TTL Menu',
+			'maxDepth' => 3,
+			'cacheTtl' => 604800,
+		]);
+		$nav->saveMenu([
+			'handle' => $secondaryHandle,
+			'title' => 'Short TTL Menu',
+			'maxDepth' => 3,
+			'cacheTtl' => 3600,
+		]);
+		$entries->register($contentBp, [
+			'title' => 'Index Test Item',
+			'kind' => 'collection',
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'collection', false);
+
+		$entryItem = $entries->create($contentBp, ['title' => 'Tracked Entry']);
+		$entries->save($entryItem);
+
+		$homePage = $wire->pages->get(1);
+		expect($homePage)->toBeInstanceOf(Page::class);
+
+		$nav->saveNode($nav->createNode($primaryHandle, [
+			'node_type' => 'page',
+			'target_page' => 1,
+		]));
+		$nav->saveNode($nav->createNode($primaryHandle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $contentBp,
+			'target_entry_id' => $entryItem->id,
+		]));
+		$nav->saveNode($nav->createNode($secondaryHandle, [
+			'node_type' => 'page',
+			'target_page' => 1,
+		]));
+
+		$nav->tree($primaryHandle, ['currentUrl' => '/']);
+		$nav->tree($secondaryHandle, ['currentUrl' => '/']);
+
+		$readIndexExpirations = static function () use ($database): array {
+			$pageKey = Navigation::CACHE_NAMESPACE . '____menu_page_index';
+			$entryKey = Navigation::CACHE_NAMESPACE . '____menu_entry_index';
+			$stmt = $database->prepare('SELECT `name`, `expires` FROM `caches` WHERE `name` IN (:p, :e)');
+			$stmt->bindValue(':p', $pageKey, \PDO::PARAM_STR);
+			$stmt->bindValue(':e', $entryKey, \PDO::PARAM_STR);
+			$database->execute($stmt);
+			$rows = [];
+			foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+				if (is_array($row) && isset($row['name'], $row['expires'])) {
+					$rows[(string) $row['name']] = (string) $row['expires'];
+				}
+			}
+			$stmt->closeCursor();
+
+			return $rows;
+		};
+
+		$initialExpirations = $readIndexExpirations();
+		expect($initialExpirations)->toHaveKey(Navigation::CACHE_NAMESPACE . '____menu_page_index', WireCache::expireNever)
+			->and($initialExpirations)->toHaveKey(Navigation::CACHE_NAMESPACE . '____menu_entry_index', WireCache::expireNever);
+
+		// Clearing another menu re-writes shared indexes and must also preserve WireCache::expireNever
+		$nav->clearCache($secondaryHandle);
+		$afterDeleteExpirations = $readIndexExpirations();
+		expect($afterDeleteExpirations)->toHaveKey(Navigation::CACHE_NAMESPACE . '____menu_page_index', WireCache::expireNever)
+			->and($afterDeleteExpirations)->toHaveKey(Navigation::CACHE_NAMESPACE . '____menu_entry_index', WireCache::expireNever);
+	} finally {
+		$nav->deleteMenu($primaryHandle, true);
+		$nav->deleteMenu($secondaryHandle, true);
 		if ($entries->registry()->has($contentBp)) {
 			$entries->purgeTypes([$contentBp]);
 		}

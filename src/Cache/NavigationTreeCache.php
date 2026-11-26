@@ -396,12 +396,15 @@ final class NavigationTreeCache extends Wire
 			$index = $cache->getFor(Navigation::CACHE_NAMESPACE, $indexName);
 			if (is_array($index) && array_key_exists($normalizedHandle, $index)) {
 				unset($index[$normalizedHandle]);
-				$cache->saveFor(Navigation::CACHE_NAMESPACE, $indexName, $index, 86400);
+				$cache->save(Navigation::CACHE_NAMESPACE . '__' . $indexName, $index, WireCache::expireNever);
 			}
 		}
 	}
 
-	private function flushPendingWireCache(): void
+	/**
+	 * Flush any deferred L2 `WireCache` invalidations once no database transaction is active.
+	 */
+	public function flushPendingWireCache(): void
 	{
 		if ($this->wire()->database->inTransaction()) {
 			return;
@@ -475,7 +478,7 @@ final class NavigationTreeCache extends Wire
 		$combined = array_values(array_unique(array_merge($prev, $values)));
 		sort($combined);
 		$index[$menuHandle] = $combined;
-		$cache->saveFor(Navigation::CACHE_NAMESPACE, $indexName, $index, 86400);
+		$cache->save(Navigation::CACHE_NAMESPACE . '__' . $indexName, $index, WireCache::expireNever);
 	}
 
 	private function storeL1Tree(string $cacheKey, NavigationTree $tree): void

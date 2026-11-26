@@ -251,6 +251,10 @@ class Navigation extends WireData implements Module
 		$this->hookIds[] = (string) $this->addHookAfter('Modules::uninstall', function (): void {
 			$this->resetPullDiscoveryCache();
 		});
+		$this->hookIds[] = (string) $this->addHookAfter('ProcessWire::finished', function (): void {
+			$this->treeCache?->flushPendingWireCache();
+			$this->menuRegistry?->flushPendingWireCache();
+		});
 	}
 
 	private function registerLazyBlueprints(Entries $entries): void

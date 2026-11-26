@@ -86,6 +86,19 @@ final class MenuRegistry extends Wire
 	}
 
 	/**
+	 * Flush deferred file-discovery L2 `WireCache` invalidation once no database transaction is active.
+	 */
+	public function flushPendingWireCache(): void
+	{
+		if (!$this->pendingWireCacheClear || $this->wire()->database->inTransaction()) {
+			return;
+		}
+
+		$this->pendingWireCacheClear = false;
+		$this->wire()->cache->deleteFor(Navigation::CACHE_NAMESPACE, '__file_discovery:*');
+	}
+
+	/**
 	 * Return all discovered `MenuDefinition` schemas keyed by menu handle.
 	 *
 	 * @return array<string, MenuDefinition>
@@ -163,9 +176,8 @@ final class MenuRegistry extends Wire
 	{
 		$cache = $this->wire()->cache;
 		$inTransaction = $this->wire()->database->inTransaction();
-		if ($this->pendingWireCacheClear && !$inTransaction) {
-			$this->pendingWireCacheClear = false;
-			$cache->deleteFor(Navigation::CACHE_NAMESPACE, '__file_discovery:*');
+		if (!$inTransaction) {
+			$this->flushPendingWireCache();
 		}
 		$cacheKey = '__file_discovery:' . md5(implode('|', $this->paths));
 
