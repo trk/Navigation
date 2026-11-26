@@ -31,38 +31,6 @@ use Totoglu\React\Inertia\ProcessReact;
  */
 class ProcessNavigation extends ProcessReact implements Module
 {
-	/**
-	 * @return array<string, mixed>
-	 */
-	public static function getModuleInfo(): array
-	{
-		return [
-			'title' => 'Navigation',
-			'version' => 10,
-			'summary' => 'Admin interface for managing navigation menus, hierarchical items, and JSON import/export.',
-			'href' => 'https://github.com/trk/Navigation',
-			'author' => 'Iskender TOTOGLU @trk @ukyo',
-			'singular' => true,
-			'autoload' => false,
-			'icon' => 'sitemap',
-			'permission' => 'navigation',
-			'page' => [
-				'name' => 'navigation',
-				'parent' => 'setup',
-				'title' => 'Navigation',
-			],
-			'requires' => [
-				'PHP>=8.4',
-				'ProcessWire>=3.0.271',
-				'Inertia',
-				'Navigation',
-				'Entries',
-				'React',
-			],
-			'useNavJSON' => true,
-		];
-	}
-
 	public function init(): void
 	{
 		parent::init();

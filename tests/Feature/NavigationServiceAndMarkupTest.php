@@ -198,7 +198,18 @@ test('MarkupNavigation renders semantic HTML with presets, ARIA attributes, cust
 		->and($html)->not->toContain('x-html')
 		->and($html)->not->toContain('formaction');
 
-	expect(\ProcessWire\MarkupNavigation::getModuleInfo()['requires'])->toContain('Navigation');
+	$modules = wire('modules');
+	$navInfo = \ProcessWire\Navigation::getModuleInfo();
+	$markupInfo = $modules->getModuleInfoVerbose('MarkupNavigation');
+	$processInfo = $modules->getModuleInfoVerbose('ProcessNavigation');
+	expect($markupInfo['requires'] ?? [])->toContain('Navigation')
+		->and($processInfo['requires'] ?? [])->toContain('Navigation')
+		->and($markupInfo['version'] ?? null)->toBe($navInfo['version'] ?? null)
+		->and($processInfo['version'] ?? null)->toBe($navInfo['version'] ?? null)
+		->and(is_file(dirname(__DIR__, 2) . '/MarkupNavigation.info.php'))->toBeTrue()
+		->and(is_file(dirname(__DIR__, 2) . '/ProcessNavigation.info.php'))->toBeTrue()
+		->and(method_exists(\ProcessWire\MarkupNavigation::class, 'getModuleInfo'))->toBeFalse()
+		->and(method_exists(\ProcessWire\ProcessNavigation::class, 'getModuleInfo'))->toBeFalse();
 
 	// maxDepth: 0 falls back to menu maxDepth (3) so child nodes still render
 	$htmlDefaultDepth = $nav->render('svc_test', ['maxDepth' => 0]);

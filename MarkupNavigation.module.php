@@ -19,28 +19,6 @@ use Totoglu\Navigation\Security\NavigationSelectorGuard;
 class MarkupNavigation extends WireData implements Module
 {
 	/**
-	 * @return array<string, mixed>
-	 */
-	public static function getModuleInfo(): array
-	{
-		return [
-			'title' => 'Navigation Renderer',
-			'version' => 10,
-			'summary' => 'Accessible HTML and Schema.org JSON-LD renderer for navigation menus and breadcrumbs.',
-			'href' => 'https://github.com/trk/Navigation',
-			'author' => 'Iskender TOTOGLU @trk @ukyo',
-			'singular' => true,
-			'autoload' => false,
-			'icon' => 'code',
-			'requires' => [
-				'PHP>=8.4',
-				'ProcessWire>=3.0.271',
-				'Navigation',
-			],
-		];
-	}
-
-	/**
 	 * Render a `NavigationTree` into semantic `<nav>` / `<ul>` / `<li>` HTML markup.
 	 *
 	 * @param array{

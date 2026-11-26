@@ -8,5 +8,7 @@ parameters:
 		- commands
 		- Navigation.module.php
 		- ProcessNavigation.module.php
+		- ProcessNavigation.info.php
 		- MarkupNavigation.module.php
+		- MarkupNavigation.info.php
 	treatPhpDocTypesAsCertain: false
