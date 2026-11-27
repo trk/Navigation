@@ -1,206 +1,251 @@
 en,tr,description,file,hash
-Breadcrumb,İçerik Haritası (Breadcrumb),,site/modules/Navigation/MarkupNavigation.module.php,1cdb526d06b363e067a455dacf115db9
+Breadcrumb,"İçerik Haritası (Breadcrumb)",,site/modules/Navigation/MarkupNavigation.module.php,1cdb526d06b363e067a455dacf115db9
 Navigation,Navigasyon,,site/modules/Navigation/ProcessNavigation.module.php,846495f9ceed11accf8879f555936a7d
-Access Denied,Erişim Reddedildi,,site/modules/Navigation/ProcessNavigation.module.php,095afbf2f1f0e5be678f5dac5c54e717
-Permission denied.,İzin reddedildi.,,site/modules/Navigation/ProcessNavigation.module.php,a90e69e0c34a0f5858d7d494e3b713c7
-Max depth {depth},Maks. derinlik {depth},,site/modules/Navigation/ProcessNavigation.module.php,68981c36e97856b7bb4e1cd35898ea15
-Validation Error,Doğrulama Hatası,,site/modules/Navigation/ProcessNavigation.module.php,598cbc67c2e7761160e04ff47ba96bb2
+"Max depth {depth}","Maks. derinlik {depth}",,site/modules/Navigation/ProcessNavigation.module.php,68981c36e97856b7bb4e1cd35898ea15
+"Validation Error","Doğrulama Hatası",,site/modules/Navigation/ProcessNavigation.module.php,598cbc67c2e7761160e04ff47ba96bb2
 Completed,Tamamlandı,,site/modules/Navigation/ProcessNavigation.module.php,07ca5050e697392c9ed47e6453f1453f
-No Navigation Menus,Navigasyon Menüsü Yok,,site/modules/Navigation/ProcessNavigation.module.php,2cfda5076589c76a4136a4f5d49932e5
+"No Navigation Menus","Navigasyon Menüsü Yok",,site/modules/Navigation/ProcessNavigation.module.php,2cfda5076589c76a4136a4f5d49932e5
 "Create your first navigation menu to manage header, footer, or sidebar links.","Üst bilgi, alt bilgi veya kenar çubuğu bağlantılarını yönetmek için ilk navigasyon menünüzü oluşturun.",,site/modules/Navigation/ProcessNavigation.module.php,274a522891e1e8ca326a77007f9753ae
 Dismiss,Kapat,,site/modules/Navigation/ProcessNavigation.module.php,c8a59e7135a20b362f9c768b09454fdb
 Refresh,Yenile,,site/modules/Navigation/ProcessNavigation.module.php,63a6a88c066880c5ac42394a22803ca6
-Import,İçe Aktar,,site/modules/Navigation/ProcessNavigation.module.php,72d6d7a1885885bb55a565fd1070581a
-Export All,Tümünü Dışa Aktar,,site/modules/Navigation/ProcessNavigation.module.php,f2c9f1709c532438b5ff6e0fadcdcacd
-New Menu,Yeni Menü,,site/modules/Navigation/ProcessNavigation.module.php,1541ed34f48aa810e9871cfcd9848615
-Create First Menu,İlk Menüyü Oluştur,,site/modules/Navigation/ProcessNavigation.module.php,ab88cb3cf13a9cc9b30f3c66ca592f61
-Clear Cache,Önbelleği Temizle,,site/modules/Navigation/ProcessNavigation.module.php,06f4f7bd90b1c8a0145d18ee55c265c4
-Export JSON,JSON Dışa Aktar,,site/modules/Navigation/ProcessNavigation.module.php,b7b35e678fac8e3ac6493d09e6bf8ec4
-Menu Settings,Menü Ayarları,,site/modules/Navigation/ProcessNavigation.module.php,17ea368fa0aaaa663f860633909daa1c
-Add Item,Öğe Ekle,,site/modules/Navigation/ProcessNavigation.module.php,138103c4e1d9c846d0afd000e5b928c8
+Import,"İçe Aktar",,site/modules/Navigation/ProcessNavigation.module.php,72d6d7a1885885bb55a565fd1070581a
+"Export All","Tümünü Dışa Aktar",,site/modules/Navigation/ProcessNavigation.module.php,f2c9f1709c532438b5ff6e0fadcdcacd
+"New Menu","Yeni Menü",,site/modules/Navigation/ProcessNavigation.module.php,1541ed34f48aa810e9871cfcd9848615
+"Create First Menu","İlk Menüyü Oluştur",,site/modules/Navigation/ProcessNavigation.module.php,ab88cb3cf13a9cc9b30f3c66ca592f61
+"Clear Cache","Önbelleği Temizle",,site/modules/Navigation/ProcessNavigation.module.php,06f4f7bd90b1c8a0145d18ee55c265c4
+"Export JSON","JSON Dışa Aktar",,site/modules/Navigation/ProcessNavigation.module.php,b7b35e678fac8e3ac6493d09e6bf8ec4
+"Menu Settings","Menü Ayarları",,site/modules/Navigation/ProcessNavigation.module.php,17ea368fa0aaaa663f860633909daa1c
+"Add Item","Öğe Ekle",,site/modules/Navigation/ProcessNavigation.module.php,138103c4e1d9c846d0afd000e5b928c8
 Actions,Eylemler,,site/modules/Navigation/ProcessNavigation.module.php,06df33001c1d7187fdd81ea1f5b277aa
-Add Link,Bağlantı Ekle,,site/modules/Navigation/ProcessNavigation.module.php,580b21aac58f1b73cece26e272cdfbee
-Add Page Children,Alt Sayfaları Ekle,,site/modules/Navigation/ProcessNavigation.module.php,0f7bb65b539c59ad44f162a12762b9fe
-Add Heading,Başlık Ekle,,site/modules/Navigation/ProcessNavigation.module.php,5be56bc81d8657139edeb0aa4ad78e21
-Add Divider,Ayırıcı Ekle,,site/modules/Navigation/ProcessNavigation.module.php,8332fd088f165c5c5b0b515359371125
-Add Text,Metin Ekle,,site/modules/Navigation/ProcessNavigation.module.php,70bd09c0bb64f38d33a139ac12d9e052
-Add Item to {menu},{menu} Menüsüne Öğe Ekle,,site/modules/Navigation/ProcessNavigation.module.php,f8c2fffbcdb63e1c2df7944faf6b6810
-Edit Navigation Item,Navigasyon Öğesini Düzenle,,site/modules/Navigation/ProcessNavigation.module.php,3f38c778c5353c46b60eea2a6f186e19
-Menu: {title} ({handle}),Menü: {title} ({handle}),,site/modules/Navigation/ProcessNavigation.module.php,72a153768b9f09c171774e85402bff77
-No menu items yet,Henüz menü öğesi yok,,site/modules/Navigation/ProcessNavigation.module.php,ed46596b924f783abf4f018dc3286b48
-Click Add Item above to add your first navigation item.,İlk gezinme öğenizi eklemek için yukarıdaki Öğe Ekle düğmesine tıklayın.,,site/modules/Navigation/ProcessNavigation.module.php,149c70c744816eb1cbb8d98e47080f57
-{count} item(s),{count} öğe,,site/modules/Navigation/ProcessNavigation.module.php,e6396734a11282f165c6f4302f3e49cd
+"Add Link","Bağlantı Ekle",,site/modules/Navigation/ProcessNavigation.module.php,580b21aac58f1b73cece26e272cdfbee
+"Add Page Children","Alt Sayfaları Ekle",,site/modules/Navigation/ProcessNavigation.module.php,0f7bb65b539c59ad44f162a12762b9fe
+"Add Heading","Başlık Ekle",,site/modules/Navigation/ProcessNavigation.module.php,5be56bc81d8657139edeb0aa4ad78e21
+"Add Divider","Ayırıcı Ekle",,site/modules/Navigation/ProcessNavigation.module.php,8332fd088f165c5c5b0b515359371125
+"Add Text","Metin Ekle",,site/modules/Navigation/ProcessNavigation.module.php,70bd09c0bb64f38d33a139ac12d9e052
+"Add Item to {menu}","{menu} Menüsüne Öğe Ekle",,site/modules/Navigation/ProcessNavigation.module.php,f8c2fffbcdb63e1c2df7944faf6b6810
+"Edit Navigation Item","Navigasyon Öğesini Düzenle",,site/modules/Navigation/ProcessNavigation.module.php,3f38c778c5353c46b60eea2a6f186e19
+"Menu: {title} ({handle})","Menü: {title} ({handle})",,site/modules/Navigation/ProcessNavigation.module.php,72a153768b9f09c171774e85402bff77
+"No menu items yet","Henüz menü öğesi yok",,site/modules/Navigation/ProcessNavigation.module.php,ed46596b924f783abf4f018dc3286b48
+"Click Add Item above to add your first navigation item.","İlk gezinme öğenizi eklemek için yukarıdaki Öğe Ekle düğmesine tıklayın.",,site/modules/Navigation/ProcessNavigation.module.php,149c70c744816eb1cbb8d98e47080f57
+"{count} item(s)","{count} öğe",,site/modules/Navigation/ProcessNavigation.module.php,e6396734a11282f165c6f4302f3e49cd
 Edit,Düzenle,,site/modules/Navigation/ProcessNavigation.module.php,7dce122004969d56ae2e0245cb754d35
-Add Child Item,Alt Öğe Ekle,,site/modules/Navigation/ProcessNavigation.module.php,ccda503d3fdd7b655b1f8cea14a0f983
-Hide Item,Öğeyi Gizle,,site/modules/Navigation/ProcessNavigation.module.php,2a77b3bf92d028e5fc601b778814871e
-Show Item,Öğeyi Göster,,site/modules/Navigation/ProcessNavigation.module.php,279c62ee2679dd058d03a9b71cd08456
+"Add Child Item","Alt Öğe Ekle",,site/modules/Navigation/ProcessNavigation.module.php,ccda503d3fdd7b655b1f8cea14a0f983
+"Hide Item","Öğeyi Gizle",,site/modules/Navigation/ProcessNavigation.module.php,2a77b3bf92d028e5fc601b778814871e
+"Show Item","Öğeyi Göster",,site/modules/Navigation/ProcessNavigation.module.php,279c62ee2679dd058d03a9b71cd08456
 Duplicate,Çoğalt,,site/modules/Navigation/ProcessNavigation.module.php,ed75712b0eb1913c28a3872731ffd48d
 Delete,Sil,,site/modules/Navigation/ProcessNavigation.module.php,f2a6c498fb90ee345d997f888fce3b18
 "Drag vertically to reorder, horizontally to nest, or press Space + Arrow keys","Sıralamak için dikey, iç içe yerleştirmek için yatay sürükleyin veya Boşluk + Ok tuşlarına basın",,site/modules/Navigation/ProcessNavigation.module.php,db1e205c4a95513f7e56e0abc3f49dec
 Hidden,Gizli,,site/modules/Navigation/ProcessNavigation.module.php,7acdf85c69cc3c5305456a293524386e
 Locked,Kilitli,,site/modules/Navigation/ProcessNavigation.module.php,d0f2e5376298c880665077b565ffd7dd
-Target Unpublished,Hedef Yayında Değil,,site/modules/Navigation/ProcessNavigation.module.php,72c1b45a9deb532113174196b2a70bdd
-Panel: {handle},Panel: {handle},,site/modules/Navigation/ProcessNavigation.module.php,55e8d936e08120b4eed5a4afe4c80056
-Move out one level,Bir seviye dışarı taşı,,site/modules/Navigation/ProcessNavigation.module.php,66fecad6e039ca7e45adead9ea8f18f8
-Move {title} out one level,{title} öğesini bir seviye dışarı taşı,,site/modules/Navigation/ProcessNavigation.module.php,1c01ef04291b3e909ebaa69941e95c9a
-Move under previous item,Önceki öğenin altına taşı,,site/modules/Navigation/ProcessNavigation.module.php,0e5bb8f5513867cbbb199ed3e7da6106
-Indent {title},{title} öğesini girintile,,site/modules/Navigation/ProcessNavigation.module.php,3501bca8141df62ec52ec7f97e6f61a1
-Actions for {title},{title} için işlemler,,site/modules/Navigation/ProcessNavigation.module.php,5218e19fc467e176dee0acfde41962b2
-Level {level}: ,Seviye {level}: ,,site/modules/Navigation/ProcessNavigation.module.php,75026d22b08957483809262aaeea3b02
+"Target Unpublished","Hedef Yayında Değil",,site/modules/Navigation/ProcessNavigation.module.php,72c1b45a9deb532113174196b2a70bdd
+"Panel: {handle}","Panel: {handle}",,site/modules/Navigation/ProcessNavigation.module.php,55e8d936e08120b4eed5a4afe4c80056
+"Move out one level","Bir seviye dışarı taşı",,site/modules/Navigation/ProcessNavigation.module.php,66fecad6e039ca7e45adead9ea8f18f8
+"Move {title} out one level","{title} öğesini bir seviye dışarı taşı",,site/modules/Navigation/ProcessNavigation.module.php,1c01ef04291b3e909ebaa69941e95c9a
+"Move under previous item","Önceki öğenin altına taşı",,site/modules/Navigation/ProcessNavigation.module.php,0e5bb8f5513867cbbb199ed3e7da6106
+"Indent {title}","{title} öğesini girintile",,site/modules/Navigation/ProcessNavigation.module.php,3501bca8141df62ec52ec7f97e6f61a1
+"Actions for {title}","{title} için işlemler",,site/modules/Navigation/ProcessNavigation.module.php,5218e19fc467e176dee0acfde41962b2
+"Level {level}: ","Seviye {level}: ",,site/modules/Navigation/ProcessNavigation.module.php,75026d22b08957483809262aaeea3b02
 Page,Sayfa,,site/modules/Navigation/ProcessNavigation.module.php,193cfc9be3b995831c6af2fea6650e60
 URL,URL,,site/modules/Navigation/ProcessNavigation.module.php,e6b391a8d2c4d45902a23a8b6585703d
 Entry,Kayıt,,site/modules/Navigation/ProcessNavigation.module.php,b948e8a02a7f8dc9f098c89e8df9892c
-Page Children,Alt Sayfalar,,site/modules/Navigation/ProcessNavigation.module.php,d7607e71bcedc8a34435cc7c317f23f0
+"Page Children","Alt Sayfalar",,site/modules/Navigation/ProcessNavigation.module.php,d7607e71bcedc8a34435cc7c317f23f0
 Heading,Başlık,,site/modules/Navigation/ProcessNavigation.module.php,0101316665d4f82adaa26d86fbbb2d6e
 Divider,Ayırıcı,,site/modules/Navigation/ProcessNavigation.module.php,2908050e771fb91a3afbb7809972e90c
 Text,Metin,,site/modules/Navigation/ProcessNavigation.module.php,9dffbf69ffba8bc38bc4e01abf4b1675
-Delete Navigation Item?,Navigasyon Öğesi Silinsin mi?,,site/modules/Navigation/ProcessNavigation.module.php,7209ddbe29540be8b5947ca0db863f7e
+"Delete Navigation Item?","Navigasyon Öğesi Silinsin mi?",,site/modules/Navigation/ProcessNavigation.module.php,7209ddbe29540be8b5947ca0db863f7e
 "Delete ""{title}""?","""{title}"" silinsin mi?",,site/modules/Navigation/ProcessNavigation.module.php,d9fefc4fc2eb6cbf0aaeed8c8f0ebb42
-This will permanently delete this navigation item and any child items nested under it.,"Bu işlem, bu navigasyon öğesini ve altındaki tüm iç içe alt öğeleri kalıcı olarak silecektir.",,site/modules/Navigation/ProcessNavigation.module.php,7739fbc75897c0d23edfba10e26dd08a
-Delete Item,Öğeyi Sil,,site/modules/Navigation/ProcessNavigation.module.php,e6cd7b862919189335de64cba2606d0f
-Import Navigation JSON,Navigasyon JSON İçe Aktar,,site/modules/Navigation/ProcessNavigation.module.php,a0e93dc0eb820d0e74486c8d3358e534
-Restore or migrate menu definitions and hierarchical node trees.,Menü tanımlarını ve hiyerarşik düğüm ağaçlarını geri yükleyin veya taşıyın.,,site/modules/Navigation/ProcessNavigation.module.php,bd741af4b18ac31ed868dd276c169cb7
-Import Strategy,İçe Aktarma Stratejisi,,site/modules/Navigation/ProcessNavigation.module.php,296adb884a0494320f63d9a0fd8b1325
-Upsert: Merge and update matching items without deleting existing ones,Birleştir (Upsert): Mevcut öğeleri silmeden eşleşenleri güncelle ve yenilerini ekle,,site/modules/Navigation/ProcessNavigation.module.php,691a2015e1f98fea0860551152590a53
-Replace: Clear existing items in imported menus before importing,Değiştir (Replace): İçe aktarmadan önce içe aktarılan menülerdeki mevcut öğeleri temizle,,site/modules/Navigation/ProcessNavigation.module.php,6360d058993083b882df8d1989d8a722
-"Skip: Import only new menus and items, keeping existing ones unchanged",Atla (Skip): Mevcutları değiştirmeden yalnızca yeni menüleri ve öğeleri içe aktar,,site/modules/Navigation/ProcessNavigation.module.php,b0161a9788e3b30a3b5a0f0b70717429
-Navigation Data (JSON),Navigasyon Verisi (JSON),,site/modules/Navigation/ProcessNavigation.module.php,950b08c0021a6b6335cf24f9fd8f3f50
-Paste exported Navigation JSON or select a .json file from disk.,Dışa aktarılan Navigation JSON verisini yapıştırın veya diskten bir .json dosyası seçin.,,site/modules/Navigation/ProcessNavigation.module.php,ce9beb448c437b76fb176aa07105ea57
+"This will permanently delete this navigation item and any child items nested under it.","Bu işlem, bu navigasyon öğesini ve altındaki tüm iç içe alt öğeleri kalıcı olarak silecektir.",,site/modules/Navigation/ProcessNavigation.module.php,7739fbc75897c0d23edfba10e26dd08a
+"Delete Item","Öğeyi Sil",,site/modules/Navigation/ProcessNavigation.module.php,e6cd7b862919189335de64cba2606d0f
+"Import Navigation JSON","Navigasyon JSON İçe Aktar",,site/modules/Navigation/ProcessNavigation.module.php,a0e93dc0eb820d0e74486c8d3358e534
+"Restore or migrate menu definitions and hierarchical node trees.","Menü tanımlarını ve hiyerarşik düğüm ağaçlarını geri yükleyin veya taşıyın.",,site/modules/Navigation/ProcessNavigation.module.php,bd741af4b18ac31ed868dd276c169cb7
+"Import Strategy","İçe Aktarma Stratejisi",,site/modules/Navigation/ProcessNavigation.module.php,296adb884a0494320f63d9a0fd8b1325
+"Upsert: Merge and update matching items without deleting existing ones","Birleştir (Upsert): Mevcut öğeleri silmeden eşleşenleri güncelle ve yenilerini ekle",,site/modules/Navigation/ProcessNavigation.module.php,691a2015e1f98fea0860551152590a53
+"Replace: Clear existing items in imported menus before importing","Değiştir (Replace): İçe aktarmadan önce içe aktarılan menülerdeki mevcut öğeleri temizle",,site/modules/Navigation/ProcessNavigation.module.php,6360d058993083b882df8d1989d8a722
+"Skip: Import only new menus and items, keeping existing ones unchanged","Atla (Skip): Mevcutları değiştirmeden yalnızca yeni menüleri ve öğeleri içe aktar",,site/modules/Navigation/ProcessNavigation.module.php,b0161a9788e3b30a3b5a0f0b70717429
+"Navigation Data (JSON)","Navigasyon Verisi (JSON)",,site/modules/Navigation/ProcessNavigation.module.php,950b08c0021a6b6335cf24f9fd8f3f50
+"Paste exported Navigation JSON or select a .json file from disk.","Dışa aktarılan Navigation JSON verisini yapıştırın veya diskten bir .json dosyası seçin.",,site/modules/Navigation/ProcessNavigation.module.php,ce9beb448c437b76fb176aa07105ea57
 "{""version"":1,""menus"":[...]}","{""version"":1,""menus"":[...]}",,site/modules/Navigation/ProcessNavigation.module.php,7bd44f848e89ba059889efac97ab34cc
-Import Navigation,Navigasyonu İçe Aktar,,site/modules/Navigation/ProcessNavigation.module.php,cfa53f7362e6369a3d13675846aad839
-Please paste a JSON payload to import.,Lütfen içe aktarmak için bir JSON verisi yapıştırın.,,site/modules/Navigation/ProcessNavigation.module.php,3c3e30ef467bdbdcebffd8b03815b4cf
+"Import Navigation","Navigasyonu İçe Aktar",,site/modules/Navigation/ProcessNavigation.module.php,cfa53f7362e6369a3d13675846aad839
+"Please paste a JSON payload to import.","Lütfen içe aktarmak için bir JSON verisi yapıştırın.",,site/modules/Navigation/ProcessNavigation.module.php,3c3e30ef467bdbdcebffd8b03815b4cf
 Cancel,İptal,,site/modules/Navigation/ProcessNavigation.module.php,ea4788705e6873b424c65e91c2846b19
-Load JSON File,JSON Dosyası Yükle,,site/modules/Navigation/ProcessNavigation.module.php,927afc054b5565d9a37501668b2c0c73
-Select an exported .json file to fill the import data automatically.,İçe aktarma verilerini otomatik doldurmak için dışa aktarılmış bir .json dosyası seçin.,,site/modules/Navigation/ProcessNavigation.module.php,e19d82d63616b0529cc02fb1b8d3a144
-Selected JSON file exceeds the 10 MB maximum size limit.,Seçilen JSON dosyası 10 MB maksimum boyut sınırını aşıyor.,,site/modules/Navigation/ProcessNavigation.module.php,944aa863fb50193da4ceae3eecb4aa7e
-Unable to read the selected JSON file. Please try again.,Seçilen JSON dosyası okunamadı. Lütfen tekrar deneyin.,,site/modules/Navigation/ProcessNavigation.module.php,34959104136b5c4b2255f55268139e6e
-You do not have permission to edit this navigation menu.,Bu navigasyon menüsünü düzenleme izniniz yok.,,site/modules/Navigation/ProcessNavigation.module.php,4cb7ad4d00399ded9b9dba51bae0029c
-Navigation menu blueprint is not registered.,Navigasyon menüsü şeması kayıtlı değil.,,site/modules/Navigation/ProcessNavigation.module.php,236fea58560c687b4e1248e83f158f9b
-Requested navigation menu was not found.,İstenen navigasyon menüsü bulunamadı.,,site/modules/Navigation/ProcessNavigation.module.php,7012701e58cf8a2e133387a28a30266d
-Create Navigation Menu,Navigasyon Menüsü Oluştur,,site/modules/Navigation/ProcessNavigation.module.php,ef7b95cb5030e9329d06480dae70ece1
-Menu Settings: %s,Menü Ayarları: %s,,site/modules/Navigation/ProcessNavigation.module.php,d88cbb7ae45f4f21b5820c9a61f8447c
-Handle,Tanımlayıcı (Handle),,site/modules/Navigation/ProcessNavigation.module.php,c0eab4629ee23a645d4747074335ba60
+"Discard unsaved changes?","Kaydedilmemiş değişiklikler silinsin mi?",,site/modules/Navigation/ProcessNavigation.module.php,bd5fc3df794db673568abbc31a678d94
+"You have unsaved changes in this navigation item. Closing now will discard them.","Bu gezinme öğesinde kaydedilmemiş değişiklikleriniz var. Şimdi kapatırsanız silineceklerdir.",,site/modules/Navigation/ProcessNavigation.module.php,d61abf65acd79db177127e2a0d71782c
+"Discard Changes","Değişiklikleri Sil",,site/modules/Navigation/ProcessNavigation.module.php,4b0cf762c3ea866548fa781d2616752d
+"Load JSON File","JSON Dosyası Yükle",,site/modules/Navigation/ProcessNavigation.module.php,927afc054b5565d9a37501668b2c0c73
+"Select an exported .json file to fill the import data automatically.","İçe aktarma verilerini otomatik doldurmak için dışa aktarılmış bir .json dosyası seçin.",,site/modules/Navigation/ProcessNavigation.module.php,e19d82d63616b0529cc02fb1b8d3a144
+"Selected JSON file exceeds the 10 MB maximum size limit.","Seçilen JSON dosyası 10 MB maksimum boyut sınırını aşıyor.",,site/modules/Navigation/ProcessNavigation.module.php,944aa863fb50193da4ceae3eecb4aa7e
+"Unable to read the selected JSON file. Please try again.","Seçilen JSON dosyası okunamadı. Lütfen tekrar deneyin.",,site/modules/Navigation/ProcessNavigation.module.php,34959104136b5c4b2255f55268139e6e
+"You do not have permission to edit this navigation menu.","Bu navigasyon menüsünü düzenleme izniniz yok.",,site/modules/Navigation/ProcessNavigation.module.php,4cb7ad4d00399ded9b9dba51bae0029c
+"Navigation menu blueprint is not registered.","Navigasyon menüsü şeması kayıtlı değil.",,site/modules/Navigation/ProcessNavigation.module.php,236fea58560c687b4e1248e83f158f9b
+"Requested navigation menu was not found.","İstenen navigasyon menüsü bulunamadı.",,site/modules/Navigation/ProcessNavigation.module.php,7012701e58cf8a2e133387a28a30266d
+"Create Navigation Menu","Navigasyon Menüsü Oluştur",,site/modules/Navigation/ProcessNavigation.module.php,ef7b95cb5030e9329d06480dae70ece1
+"Menu Settings: %s","Menü Ayarları: %s",,site/modules/Navigation/ProcessNavigation.module.php,d88cbb7ae45f4f21b5820c9a61f8447c
+Handle,"Tanımlayıcı (Handle)",,site/modules/Navigation/ProcessNavigation.module.php,c0eab4629ee23a645d4747074335ba60
 Items,Öğeler,,site/modules/Navigation/ProcessNavigation.module.php,9dea4016dbcc290b773ab2fae678aaa8
 Source,Kaynak,,site/modules/Navigation/ProcessNavigation.module.php,f31bbdd1b3e85bccd652680e16935819
-Defined in site/navigation/ YAML file — saving creates a database override.,site/navigation/ YAML dosyasında tanımlı — kaydetmek veritabanında geçersiz kılma kaydı oluşturur.,,site/modules/Navigation/ProcessNavigation.module.php,5f360db09f4889f9216c21b5d6a27e36
+"Defined in site/navigation/ YAML file — saving creates a database override.","site/navigation/ YAML dosyasında tanımlı — kaydetmek veritabanında geçersiz kılma kaydı oluşturur.",,site/modules/Navigation/ProcessNavigation.module.php,5f360db09f4889f9216c21b5d6a27e36
 "Configure menu depth, cache duration, hidden page visibility, and edit permission.","Menü derinliğini, önbellek süresini, gizli sayfa görünürlüğünü ve düzenleme iznini yapılandırın.",,site/modules/Navigation/ProcessNavigation.module.php,961f164b8848fade6f0849be7bf6eb64
-Back to Tree,Ağaca Dön,,site/modules/Navigation/ProcessNavigation.module.php,82603dd6243946f32c101a4417d9f92d
-Save Menu,Menüyü Kaydet,,site/modules/Navigation/ProcessNavigation.module.php,c68caf956130db5c50be10516b6d1e2a
-Menu Configuration,Menü Yapılandırması,,site/modules/Navigation/ProcessNavigation.module.php,375be0580a6f60437a4e20cd0dcbe705
-State-changing actions are disabled in demo mode.,Durum değiştiren işlemler demo modunda devre dışıdır.,,site/modules/Navigation/ProcessNavigation.module.php,0dc36b32fb6da7b3f218a6bb72bd46bb
-Menu handle is required.,Menü tanımlayıcısı (handle) zorunludur.,,site/modules/Navigation/ProcessNavigation.module.php,96bef0ffd357fafaf9b9da88c6fd16c2
-File-backed menu handles cannot be renamed here.,Dosya tabanlı menü tanımlayıcıları buradan yeniden adlandırılamaz.,,site/modules/Navigation/ProcessNavigation.module.php,9b4fd679bef4464be1f097f2e8beeff7
-A navigation menu with this handle already exists.,Bu tanımlayıcıya sahip bir navigasyon menüsü zaten mevcut.,,site/modules/Navigation/ProcessNavigation.module.php,9e86d8b3e7a123598f4d9cf61fc5dc70
-Overview,Genel Bakış,,site/modules/Navigation/ProcessNavigation.module.php,3b878279a04dc47d60932cb294d96259
-Import JSON payload exceeds the 10 MB maximum size limit.,İçe aktarılan JSON verisi maksimum 10 MB boyut sınırını aşıyor.,,site/modules/Navigation/ProcessNavigation.module.php,20ef9b5ec8049a80d4bd4b030fc17a09
+"Back to Tree","Ağaca Dön",,site/modules/Navigation/ProcessNavigation.module.php,82603dd6243946f32c101a4417d9f92d
+"Save Menu","Menüyü Kaydet",,site/modules/Navigation/ProcessNavigation.module.php,c68caf956130db5c50be10516b6d1e2a
+"Menu Configuration","Menü Yapılandırması",,site/modules/Navigation/ProcessNavigation.module.php,375be0580a6f60437a4e20cd0dcbe705
+"State-changing actions are disabled in demo mode.","Durum değiştiren işlemler demo modunda devre dışıdır.",,site/modules/Navigation/ProcessNavigation.module.php,0dc36b32fb6da7b3f218a6bb72bd46bb
+"Menu handle is required.","Menü tanımlayıcısı (handle) zorunludur.",,site/modules/Navigation/ProcessNavigation.module.php,96bef0ffd357fafaf9b9da88c6fd16c2
+"File-backed menu handles cannot be renamed here.","Dosya tabanlı menü tanımlayıcıları buradan yeniden adlandırılamaz.",,site/modules/Navigation/ProcessNavigation.module.php,9b4fd679bef4464be1f097f2e8beeff7
+"A navigation menu with this handle already exists.","Bu tanımlayıcıya sahip bir navigasyon menüsü zaten mevcut.",,site/modules/Navigation/ProcessNavigation.module.php,9e86d8b3e7a123598f4d9cf61fc5dc70
+Overview,"Genel Bakış",,site/modules/Navigation/ProcessNavigation.module.php,3b878279a04dc47d60932cb294d96259
+"Import JSON payload exceeds the 10 MB maximum size limit.","İçe aktarılan JSON verisi maksimum 10 MB boyut sınırını aşıyor.",,site/modules/Navigation/ProcessNavigation.module.php,20ef9b5ec8049a80d4bd4b030fc17a09
 "Imported %d menu(s), %d node(s) (%d skipped).","%d menü, %d düğüm içe aktarıldı (%d atlandı).",,site/modules/Navigation/ProcessNavigation.module.php,89db5de7ec23cccbe6c4680b67c2124c
-No active navigation menu selected.,Aktif navigasyon menüsü seçilmedi.,,site/modules/Navigation/ProcessNavigation.module.php,e57c9aa847c8a89f9346883c757e4936
-Navigation tree refreshed.,Navigasyon ağacı yenilendi.,,site/modules/Navigation/ProcessNavigation.module.php,67870ed5dfb1620fb6633c6d6eb016a0
-Target navigation item was not found in this menu.,Hedef navigasyon öğesi bu menüde bulunamadı.,,site/modules/Navigation/ProcessNavigation.module.php,7318cd13acc840e765ea6fb24c5c06ea
+"No active navigation menu selected.","Aktif navigasyon menüsü seçilmedi.",,site/modules/Navigation/ProcessNavigation.module.php,e57c9aa847c8a89f9346883c757e4936
+"Navigation tree refreshed.","Navigasyon ağacı yenilendi.",,site/modules/Navigation/ProcessNavigation.module.php,67870ed5dfb1620fb6633c6d6eb016a0
+"Target navigation item was not found in this menu.","Hedef navigasyon öğesi bu menüde bulunamadı.",,site/modules/Navigation/ProcessNavigation.module.php,7318cd13acc840e765ea6fb24c5c06ea
 "Cleared cache for ""%s"".","""%s"" için önbellek temizlendi.",,site/modules/Navigation/ProcessNavigation.module.php,20c97bbbadbea993b988b45c5f0f073e
-Invalid tree reorder payload.,Geçersiz ağaç sıralama verisi.,,site/modules/Navigation/ProcessNavigation.module.php,1e317ded9331276e8255c977ceccfbac
-Navigation tree order updated.,Navigasyon ağacı sırası güncellendi.,,site/modules/Navigation/ProcessNavigation.module.php,ffa461372ba72dafcfab0226967f8bbe
-Navigation item indented.,Navigasyon öğesi girintilendi.,,site/modules/Navigation/ProcessNavigation.module.php,ce8b852c9fc0a2288a97be36b2cb1182
-This item cannot be indented further.,Bu öğe daha fazla girintilenemez.,,site/modules/Navigation/ProcessNavigation.module.php,9e4ccd895bdab5164dd48cbfa69f19fd
-Navigation item moved out one level.,Navigasyon öğesi bir üst seviyeye taşındı.,,site/modules/Navigation/ProcessNavigation.module.php,4f570b6604a60f61b93c52854914c0e4
-This item is already at root level.,Bu öğe zaten kök seviyede.,,site/modules/Navigation/ProcessNavigation.module.php,38d280b8348fa0a54a5e20e16a195998
-Navigation item moved.,Navigasyon öğesi taşındı.,,site/modules/Navigation/ProcessNavigation.module.php,7a8e44982b23031acba3eadd87314ae3
-Locked navigation items cannot be modified.,Kilitli navigasyon öğeleri değiştirilemez.,,site/modules/Navigation/ProcessNavigation.module.php,90d4b470b5059fa7187d452a97c87da8
-Failed to update navigation item visibility.,Navigasyon öğesinin görünürlüğü güncellenemedi.,,site/modules/Navigation/ProcessNavigation.module.php,336c2a521c33e801e61e22aa19f4e884
-Navigation item hidden from frontend menus.,Navigasyon öğesi ön yüz menülerinden gizlendi.,,site/modules/Navigation/ProcessNavigation.module.php,45d4afe62cf87b372ba35ef78a0eac6e
-Navigation item published.,Navigasyon öğesi yayımlandı.,,site/modules/Navigation/ProcessNavigation.module.php,11836b98e5ac5d48b74fa2232c49dc75
+"Invalid tree reorder payload.","Geçersiz ağaç sıralama verisi.",,site/modules/Navigation/ProcessNavigation.module.php,1e317ded9331276e8255c977ceccfbac
+"Navigation tree order updated.","Navigasyon ağacı sırası güncellendi.",,site/modules/Navigation/ProcessNavigation.module.php,ffa461372ba72dafcfab0226967f8bbe
+"Navigation item indented.","Navigasyon öğesi girintilendi.",,site/modules/Navigation/ProcessNavigation.module.php,ce8b852c9fc0a2288a97be36b2cb1182
+"This item cannot be indented further.","Bu öğe daha fazla girintilenemez.",,site/modules/Navigation/ProcessNavigation.module.php,9e4ccd895bdab5164dd48cbfa69f19fd
+"Navigation item moved out one level.","Navigasyon öğesi bir üst seviyeye taşındı.",,site/modules/Navigation/ProcessNavigation.module.php,4f570b6604a60f61b93c52854914c0e4
+"This item is already at root level.","Bu öğe zaten kök seviyede.",,site/modules/Navigation/ProcessNavigation.module.php,38d280b8348fa0a54a5e20e16a195998
+"Navigation item moved.","Navigasyon öğesi taşındı.",,site/modules/Navigation/ProcessNavigation.module.php,7a8e44982b23031acba3eadd87314ae3
+"Locked navigation items cannot be modified.","Kilitli navigasyon öğeleri değiştirilemez.",,site/modules/Navigation/ProcessNavigation.module.php,90d4b470b5059fa7187d452a97c87da8
+"Failed to update navigation item visibility.","Navigasyon öğesinin görünürlüğü güncellenemedi.",,site/modules/Navigation/ProcessNavigation.module.php,336c2a521c33e801e61e22aa19f4e884
+"Navigation item hidden from frontend menus.","Navigasyon öğesi ön yüz menülerinden gizlendi.",,site/modules/Navigation/ProcessNavigation.module.php,45d4afe62cf87b372ba35ef78a0eac6e
+"Navigation item published.","Navigasyon öğesi yayımlandı.",,site/modules/Navigation/ProcessNavigation.module.php,11836b98e5ac5d48b74fa2232c49dc75
 "Duplicated navigation item ""%s"".","""%s"" navigasyon öğesi çoğaltıldı.",,site/modules/Navigation/ProcessNavigation.module.php,dc4891cc313912bb672a195e7e553afa
-Deleted %d navigation item(s).,%d navigasyon öğesi silindi.,,site/modules/Navigation/ProcessNavigation.module.php,2f5f8e9623b8696759463b7711315342
-Navigation node blueprint is not registered.,Navigasyon düğümü şeması kayıtlı değil.,,site/modules/Navigation/ProcessNavigation.module.php,fab937167ef0bd98f6aa82f3a7908ecc
-Please fix the highlighted errors before saving.,Lütfen kaydetmeden önce vurgulanan hataları düzeltin.,,site/modules/Navigation/ProcessNavigation.module.php,3b189334dce4bc11b49d04550cec52b7
-Add Item to %s,%s Menüsüne Öğe Ekle,,site/modules/Navigation/ProcessNavigation.module.php,31ed5921c3627305e3a99207c55132ff
-Menu: %s (%s),Menü: %s (%s),,site/modules/Navigation/ProcessNavigation.module.php,121ad0804039fd5fdbfdd6f13cebb6b7
-Upload target does not belong to the active navigation menu.,Yükleme hedefi etkin gezinme menüsüne ait değil.,,site/modules/Navigation/ProcessNavigation.module.php,942dc68b6494c9ccb617588abb7d7cb6
-You do not have permission to view this navigation workspace.,Bu navigasyon çalışma alanını görüntüleme izniniz yok.,,site/modules/Navigation/ProcessNavigation.module.php,7a9262761d0fe02f59fa15da707ae150
-You do not have permission to manage navigation schemas.,Navigasyon şemalarını yönetme izniniz yok.,,site/modules/Navigation/ProcessNavigation.module.php,94175df1c8ad20a2c9f4cfd536537e05
-This record is locked and cannot be modified.,Bu kayıt kilitlidir ve değiştirilemez.,,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,c747db77466d395eb4408b5ff08a6ac6
-Failed to duplicate navigation item.,Navigasyon öğesi çoğaltılamadı.,,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,1861b5adc6b1216ff07f42540654d7b0
-Navigation Menus,Navigasyon Menüleri,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,eba120172df6983accea097877998749
+"Deleted %d navigation item(s).","%d navigasyon öğesi silindi.",,site/modules/Navigation/ProcessNavigation.module.php,2f5f8e9623b8696759463b7711315342
+"Navigation node blueprint is not registered.","Navigasyon düğümü şeması kayıtlı değil.",,site/modules/Navigation/ProcessNavigation.module.php,fab937167ef0bd98f6aa82f3a7908ecc
+"Please fix the highlighted errors before saving.","Lütfen kaydetmeden önce vurgulanan hataları düzeltin.",,site/modules/Navigation/ProcessNavigation.module.php,3b189334dce4bc11b49d04550cec52b7
+"Add Item to %s","%s Menüsüne Öğe Ekle",,site/modules/Navigation/ProcessNavigation.module.php,31ed5921c3627305e3a99207c55132ff
+"Menu: %s (%s)","Menü: %s (%s)",,site/modules/Navigation/ProcessNavigation.module.php,121ad0804039fd5fdbfdd6f13cebb6b7
+"Upload target does not belong to the active navigation menu.","Yükleme hedefi etkin gezinme menüsüne ait değil.",,site/modules/Navigation/ProcessNavigation.module.php,942dc68b6494c9ccb617588abb7d7cb6
+"You do not have permission to view this navigation workspace.","Bu navigasyon çalışma alanını görüntüleme izniniz yok.",,site/modules/Navigation/ProcessNavigation.module.php,7a9262761d0fe02f59fa15da707ae150
+"You do not have permission to manage navigation schemas.","Navigasyon şemalarını yönetme izniniz yok.",,site/modules/Navigation/ProcessNavigation.module.php,94175df1c8ad20a2c9f4cfd536537e05
+"Menu handle cannot be empty when creating a navigation node.","Gezinme düğümü oluşturulurken menü tanımlayıcısı boş olamaz.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,4a32540ce4fd15749b15fe0d00fc63a9
+"Parent navigation node '%s' does not exist in menu '%s'.","Üst gezinme düğümü '%s', '%s' menüsünde mevcut değil.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,7d010dcbb7dc673d14d4d5ec1c2a511a
+"Cannot add child node at depth %d; menu ""%s"" allows a maximum depth of %d.","Alt düğüm %d derinliğine eklenemez; ""%s"" menüsü en fazla %d derinliğe izin verir.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,bf9b8fe20966452eb913896f6c8105b2
+"Invalid entry blueprint type for navigation node.","Gezinme düğümü için geçersiz kayıt şablonu türü.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,2872135d014cc473b85c72d74a1c24cb
+"Navigation node requires a valid menu_handle.","Gezinme düğümü geçerli bir menu_handle gerektirir.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,869bf6f2d038f8c1bea1743ab0274f39
+"A navigation node cannot be its own parent.","Bir gezinme düğümü kendisinin üst öğesi olamaz.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,dbcb1eeef24d974087461133114de17e
+"Parent node '%s' does not exist in menu '%s'.","Üst düğüm '%s', '%s' menüsünde mevcut değil.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,554cdbece94b9380ed9a4645cc53ed65
+"Circular navigation hierarchy detected: cannot move a node inside its own descendant.","Döngüsel gezinme hiyerarşisi algılandı: bir düğüm kendi alt öğesinin içine taşınamaz.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,670e6d3736bc11a5f570e1deb84faa31
+"Maximum navigation nesting hops exceeded.","Maksimum gezinme iç içe geçme sınırı aşıldı.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,4b7ff121bb9ca8bb912473bc1e25ae70
+"Cannot place node at depth %d (subtree span +%d); menu ""%s"" allows a maximum depth of %d.","Düğüm %d derinliğine (alt ağaç derinliği +%d) yerleştirilemez; ""%s"" menüsü en fazla %d derinliğe izin verir.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,687e50dcd11e44c98f98c5ecea3cfc16
+"This record is locked and cannot be modified.","Bu kayıt kilitlidir ve değiştirilemez.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,c747db77466d395eb4408b5ff08a6ac6
+"Invalid parent node '%s' in reorder payload.","Sıralama verisinde geçersiz üst düğüm '%s'.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,bcab57983b66a6b7ac1300f0d3eeba1b
+"Failed to duplicate navigation item.","Navigasyon öğesi çoğaltılamadı.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,1861b5adc6b1216ff07f42540654d7b0
+"Circular navigation hierarchy detected in menu '%s'.","'%s' menüsünde döngüsel gezinme hiyerarşisi algılandı.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,67660ed1025a53f9f845a67bf25739db
+"Cannot place node ""%s"" at depth %d; menu ""%s"" allows maxDepth of %d.","""%s"" düğümü %d derinliğine yerleştirilemez; ""%s"" menüsü en fazla %d derinliğe izin verir.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,5cd7be5e73df0b0dd47a13b194a17224
+"Navigation node '%s' not found.","Gezinme düğümü '%s' bulunamadı.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,9355f577cc0f3baab7651922139dfaf9
+"Menu '%s' does not exist.","'%s' menüsü mevcut değil.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,0143c2493a9c4b132a1be7df17a2bd3f
+"Each reorder row must provide a string UUID ""id"".","Her sıralama satırı metin türünde bir UUID ""id"" sağlamalıdır.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,0a1763b5e5131b581115bea3b09bf1a8
+"Invalid navigation node UUID in reorder payload.","Sıralama verisinde geçersiz gezinme düğümü UUID'si.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,e2e734a84b693fb34ebc29550702fe00
+"Target page does not exist or is not viewable.","Hedef sayfa mevcut değil veya görüntülenemiyor.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,b088dc9f3061c0f05174364b2560f6a7
+"Internal system blueprints cannot be linked as navigation items.","Dahili sistem şablonları gezinme öğesi olarak bağlanamaz.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,8ef3564e47efab9202d979bc54070dab
+"Invalid target entry identifier.","Geçersiz hedef kayıt tanımlayıcısı.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,386af1eeefc34bc009fedfed19532d86
+"Target entry does not match target entry type.","Hedef kayıt, hedef kayıt türüyle eşleşmiyor.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,c863d5687dea557f8a4dcb2f7a6437c8
+"Page Children","Alt Sayfalar",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,d7607e71bcedc8a34435cc7c317f23f0
+"(Unlinked Page)","(Bağlantısız Sayfa)",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,9e3482ee80d6afc1edaf92fa7c3be94f
+Link,Bağlantı,,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,97e7c9a7d06eac006a28bf05467fcc8b
+Home,"Ana Sayfa",,site/modules/Navigation/src/Resolution/BreadcrumbBuilder.php,8cf04a9734132302f96da8e113e80ce5
+"(Unlinked Entry)","(Bağlantısız Kayıt)",,site/modules/Navigation/src/Resolution/EntryTargetAdapter.php,2c7fb441721f9093d8585678e80e2b4f
+"(Restricted Entry)","(Kısıtlı Kayıt)",,site/modules/Navigation/src/Resolution/EntryTargetAdapter.php,b5d223fa8727b9ec5dd95d13ac433cef
+"(Invalid Entry Target)","(Geçersiz Kayıt Hedefi)",,site/modules/Navigation/src/Resolution/EntryTargetAdapter.php,d2df972490b57298608f8b7d1067117f
+"(Deleted Entry)","(Silinmiş Kayıt)",,site/modules/Navigation/src/Resolution/EntryTargetAdapter.php,1c222300d738572cc060e3ed9af9dcdf
+"(Missing Entry: %s)","(Eksik Kayıt: %s)",,site/modules/Navigation/src/Resolution/EntryTargetAdapter.php,0c2f664bf1e43ba8b1a188e5bb35500e
+"(Untitled Entry)","(Adsız Kayıt)",,site/modules/Navigation/src/Resolution/EntryTargetAdapter.php,193b2f63bf65f2544016673a9d343365
+"(Unlinked Page)","(Bağlantısız Sayfa)",,site/modules/Navigation/src/Resolution/PageChildrenTargetAdapter.php,9e3482ee80d6afc1edaf92fa7c3be94f
+"(Missing Page #%d)","(Eksik Sayfa #%d)",,site/modules/Navigation/src/Resolution/PageChildrenTargetAdapter.php,b384a249a783283241b3ea05a1709a84
+"(Restricted Page #%d)","(Kısıtlı Sayfa #%d)",,site/modules/Navigation/src/Resolution/PageChildrenTargetAdapter.php,b5391b80aca9c45444eb3fc58904196e
+"(Unlinked Page)","(Bağlantısız Sayfa)",,site/modules/Navigation/src/Resolution/PageTargetAdapter.php,9e3482ee80d6afc1edaf92fa7c3be94f
+"(Missing Page #%d)","(Eksik Sayfa #%d)",,site/modules/Navigation/src/Resolution/PageTargetAdapter.php,b384a249a783283241b3ea05a1709a84
+"(Restricted Page #%d)","(Kısıtlı Sayfa #%d)",,site/modules/Navigation/src/Resolution/PageTargetAdapter.php,b5391b80aca9c45444eb3fc58904196e
+Link,Bağlantı,,site/modules/Navigation/src/Resolution/UrlTargetAdapter.php,97e7c9a7d06eac006a28bf05467fcc8b
+"Menu handle cannot be empty.","Menü anahtarı boş bırakılamaz.",,site/modules/Navigation/src/Schema/MenuRegistry.php,2b7adfb80442a278ca672b4e5c47e990
+"A navigation menu with handle ""%s"" already exists.","""%s"" anahtarına sahip bir gezinme menüsü zaten mevcut.",,site/modules/Navigation/src/Schema/MenuRegistry.php,499e5c8b2b3c75ec0e3fcd84b094e9dd
+"This navigation menu is locked and cannot be modified.","Bu gezinme menüsü kilitlidir ve değiştirilemez.",,site/modules/Navigation/src/Schema/MenuRegistry.php,eff419a36006d9eb3d86b3eb6efd9fec
+"Cannot rename a navigation menu that contains locked items.","Kilitli öğeler içeren bir gezinme menüsü yeniden adlandırılamaz.",,site/modules/Navigation/src/Schema/MenuRegistry.php,cde5fc22dcc7e382f34dae9153317fda
+"This navigation menu is locked and cannot be deleted.","Bu gezinme menüsü kilitlidir ve silinemez.",,site/modules/Navigation/src/Schema/MenuRegistry.php,0a96fb7193f074ef78ac01caff1dd696
+"Cannot delete a navigation menu that contains locked items.","Kilitli öğeler içeren bir gezinme menüsü silinemez.",,site/modules/Navigation/src/Schema/MenuRegistry.php,586a3a466fffe8f121f4ae16a9a20332
+"Navigation Menus","Navigasyon Menüleri",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,eba120172df6983accea097877998749
 Icon,Simge,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,817434295a673aed431435658b65d9a7
 Title,Başlık,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b78a3223503896721cca1303f776159b
-Handle,Tanımlayıcı (Handle),,site/modules/Navigation/src/Schema/NavigationBlueprints.php,c0eab4629ee23a645d4747074335ba60
+Handle,"Tanımlayıcı (Handle)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,c0eab4629ee23a645d4747074335ba60
 Depth,Derinlik,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,675056ad1441b6375b2c5abd48c27ef1
-Cache (s),Önbellek (sn),,site/modules/Navigation/src/Schema/NavigationBlueprints.php,24e6dea7e6c170dca6a2ae07fa6ddc41
-Menu Title,Menü Başlığı,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1a1b33f0159212bf43bcb9272bc25f59
-Display name shown in the admin (e.g. Main Header).,Yönetim panelinde gösterilen ad (örn. Ana Üst Menü).,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,4ac47778610e5109ddd8866f90260de2
-Menu Handle,Menü Tanımlayıcısı,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,588814ed5519624ac8192b718479e06e
+"Cache (s)","Önbellek (sn)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,24e6dea7e6c170dca6a2ae07fa6ddc41
+"Menu Title","Menü Başlığı",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1a1b33f0159212bf43bcb9272bc25f59
+"Display name shown in the admin (e.g. Main Header).","Yönetim panelinde gösterilen ad (örn. Ana Üst Menü).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,4ac47778610e5109ddd8866f90260de2
+"Menu Handle","Menü Tanımlayıcısı",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,588814ed5519624ac8192b718479e06e
 "Short identifier used in templates (e.g. main, footer).","Şablonlarda kullanılan kısa tanımlayıcı (örn. main, footer).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,65ddf1b2e0d53da4fbe7cf57a449e636
 Description,Açıklama,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b5a7adde1af5c87d7fd797b6245c2a39
-Optional note about where this menu appears on the site.,Bu menünün sitede nerede göründüğüne dair isteğe bağlı not.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,93eb681c94ee8f21e6bb6714c6e36c08
-Optional icon displayed for this menu.,Bu menü için görüntülenen isteğe bağlı simge.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,e1438b3ba548e38ad523deb22b8e3a7f
-Max Depth,Maksimum Derinlik,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6ac4d2091ebe9091c93250b6b104d6e5
+"Optional note about where this menu appears on the site.","Bu menünün sitede nerede göründüğüne dair isteğe bağlı not.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,93eb681c94ee8f21e6bb6714c6e36c08
+"Optional icon displayed for this menu.","Bu menü için görüntülenen isteğe bağlı simge.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,e1438b3ba548e38ad523deb22b8e3a7f
+"Max Depth","Maksimum Derinlik",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6ac4d2091ebe9091c93250b6b104d6e5
 "Maximum submenu levels allowed (1 = flat, up to 10).","İzin verilen maksimum alt menü seviyesi (1 = düz, en fazla 10).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1ce3d31c676214577bd299a30b6af5d2
-Cache (sec),Önbellek (sn),,site/modules/Navigation/src/Schema/NavigationBlueprints.php,ee6e8b33d81e1ec1dfaf64e15f97c131
-Cache duration in seconds (0 = disabled).,Saniye cinsinden önbellek süresi (0 = devre dışı).,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,31ca134cf83e2c835c5450de101db234
-Include Hidden Pages,Gizli Sayfaları Dahil Et,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,38f3ec4d778fc0dc70e89b861dbd78ba
-Show links to hidden pages in this menu.,Bu menüde gizli sayfalara giden bağlantıları göster.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7302282f8e7fac02f677653ba03627a6
-Edit Permission,Düzenleme İzni,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,0f1176496d92a80df2fcb3a66a07f136
-Optional permission required to edit items in this menu.,Bu menüdeki öğeleri düzenlemek için gereken isteğe bağlı izin.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f9857ae5739b021608f3aae0845c4843
+"Cache (sec)","Önbellek (sn)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,ee6e8b33d81e1ec1dfaf64e15f97c131
+"Cache duration in seconds (0 = disabled).","Saniye cinsinden önbellek süresi (0 = devre dışı).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,31ca134cf83e2c835c5450de101db234
+"Include Hidden Pages","Gizli Sayfaları Dahil Et",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,38f3ec4d778fc0dc70e89b861dbd78ba
+"Show links to hidden pages in this menu.","Bu menüde gizli sayfalara giden bağlantıları göster.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7302282f8e7fac02f677653ba03627a6
+"Edit Permission","Düzenleme İzni",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,0f1176496d92a80df2fcb3a66a07f136
+"Optional permission required to edit items in this menu.","Bu menüdeki öğeleri düzenlemek için gereken isteğe bağlı izin.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f9857ae5739b021608f3aae0845c4843
 "Target menu handle this node belongs to (e.g. main, footer).","Bu düğümün ait olduğu hedef menü tanımlayıcısı (örn. main, footer).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,3c23aba45d04108cde86b8ea6d09fea3
-Parent Item,Üst Öğe,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,34e478a97ec7c58de5889491463dae4f
-Parent item for nested links (leave blank for top level).,İç içe bağlantılar için üst öğe (en üst seviye için boş bırakın).,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,79b1850db2261359200449c44bd5da15
-Node Depth,Düğüm Derinliği,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f8f2ffa4613bae72a3b99eaeddee6c43
-Nesting level calculated automatically from the parent item.,Üst öğeden otomatik olarak hesaplanan iç içe geçme seviyesi.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7aa6dd75cb33300d6e291cb47d8195c8
-Item Type,Öğe Türü,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,94f48dce4de437535bd1529a4321dc16
-How this navigation item behaves in the menu.,Bu gezinme öğesinin menüde nasıl davranacağını belirler.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,d4f9ff4be891035108cd5cc2fa76af95
-ProcessWire Page,ProcessWire Sayfası,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6cdbca191f2fd165079d7bd05fcc5afe
-Custom URL,Özel URL,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,812a48ba719daeda82e4da8e812d426c
-Content Entry,İçerik Kaydı,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,9f14aa9bd96d1e4351b75940b7ee7f45
-Page Children,Alt Sayfalar,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,d7607e71bcedc8a34435cc7c317f23f0
-Passive Item,Pasif Öğe,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5b14ce16de34efba8031474833d2c61b
+"Parent Item","Üst Öğe",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,34e478a97ec7c58de5889491463dae4f
+"Parent item for nested links (leave blank for top level).","İç içe bağlantılar için üst öğe (en üst seviye için boş bırakın).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,79b1850db2261359200449c44bd5da15
+"Node Depth","Düğüm Derinliği",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f8f2ffa4613bae72a3b99eaeddee6c43
+"Nesting level calculated automatically from the parent item.","Üst öğeden otomatik olarak hesaplanan iç içe geçme seviyesi.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7aa6dd75cb33300d6e291cb47d8195c8
+"Item Type","Öğe Türü",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,94f48dce4de437535bd1529a4321dc16
+"How this navigation item behaves in the menu.","Bu gezinme öğesinin menüde nasıl davranacağını belirler.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,d4f9ff4be891035108cd5cc2fa76af95
+"ProcessWire Page","ProcessWire Sayfası",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6cdbca191f2fd165079d7bd05fcc5afe
+"Custom URL","Özel URL",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,812a48ba719daeda82e4da8e812d426c
+"Content Entry","İçerik Kaydı",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,9f14aa9bd96d1e4351b75940b7ee7f45
+"Page Children","Alt Sayfalar",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,d7607e71bcedc8a34435cc7c317f23f0
+"Passive Item","Pasif Öğe",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5b14ce16de34efba8031474833d2c61b
 Label,Etiket,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b021df6aac4654c454f46c77646e745f
 "Leave blank on Page, Entry, or Page Children items to use the target title.","Hedef başlığı kullanmak için Sayfa, Kayıt veya Alt Sayfalar öğelerinde boş bırakın.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,d2f0aea230d30fa655521fa397b2cd00
-Item Icon,Öğe İkonu,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,bcf02645268ec3f69035236e6f151230
-Optional icon displayed alongside this menu item.,Bu menü öğesinin yanında görüntülenen isteğe bağlı simge.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,878c91f385cad0a96fe70afb0c7ec619
-Optional short summary displayed in rich menus and directory cards.,Zengin menülerde ve dizin kartlarında gösterilen isteğe bağlı kısa özet.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,9adb378705eee8f82ada7805353f01a3
-Attached Panel,Bağlı Panel,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f2dfb1157fb8590497d7d528ffd2dc20
-Optional panel handle attached to a top-level menu item.,Üst düzey menü öğesine bağlanan isteğe bağlı panel anahtarı.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5eb03d96c4c5d59cfbfb86ccd05ca44e
-Force Custom Title Override,Özel Başlığı Zorla Kullan,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,bc395b42e25748cc661fed46bc43771f
-Use the custom node label above instead of the live Page or Entry title.,Canlı Sayfa veya Kayıt başlığı yerine yukarıdaki özel düğüm etiketini kullanın.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b0221d3530495febfeb773ff033ba214
-Sync With Target Status,Hedef Durumuyla Eşitle,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,96f2170f1281c2de29810033986a5fa2
-Automatically hide this node when the linked Page or Entry is unpublished or trashed.,Bağlı Sayfa veya Kayıt yayından kaldırıldığında ya da çöpe taşındığında bu düğümü otomatik olarak gizle.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,4e98c0753804760c8b373f6e019b1c47
-Parent Page,Üst Sayfa,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,ebe26035add58b6081dadae34d90164d
-Select the page whose child pages will be listed automatically.,Alt sayfaları otomatik olarak listelenecek sayfayı seçin.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f1406b59fffa343f6520b65a8023e5d9
-Target Blueprint Type,Hedef Şema Türü,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8ac6f90cab0be19953bb3ac70a059f02
+"Item Icon","Öğe İkonu",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,bcf02645268ec3f69035236e6f151230
+"Optional icon displayed alongside this menu item.","Bu menü öğesinin yanında görüntülenen isteğe bağlı simge.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,878c91f385cad0a96fe70afb0c7ec619
+"Optional short summary displayed in rich menus and directory cards.","Zengin menülerde ve dizin kartlarında gösterilen isteğe bağlı kısa özet.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,9adb378705eee8f82ada7805353f01a3
+"Attached Panel","Bağlı Panel",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f2dfb1157fb8590497d7d528ffd2dc20
+"Optional panel handle attached to a top-level menu item.","Üst düzey menü öğesine bağlanan isteğe bağlı panel anahtarı.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5eb03d96c4c5d59cfbfb86ccd05ca44e
+"Force Custom Title Override","Özel Başlığı Zorla Kullan",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,bc395b42e25748cc661fed46bc43771f
+"Use the custom node label above instead of the live Page or Entry title.","Canlı Sayfa veya Kayıt başlığı yerine yukarıdaki özel düğüm etiketini kullanın.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b0221d3530495febfeb773ff033ba214
+"Sync With Target Status","Hedef Durumuyla Eşitle",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,96f2170f1281c2de29810033986a5fa2
+"Automatically hide this node when the linked Page or Entry is unpublished or trashed.","Bağlı Sayfa veya Kayıt yayından kaldırıldığında ya da çöpe taşındığında bu düğümü otomatik olarak gizle.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,4e98c0753804760c8b373f6e019b1c47
+"Parent Page","Üst Sayfa",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,ebe26035add58b6081dadae34d90164d
+"Select the page whose child pages will be listed automatically.","Alt sayfaları otomatik olarak listelenecek sayfayı seçin.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f1406b59fffa343f6520b65a8023e5d9
+"Target Blueprint Type","Hedef Şema Türü",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8ac6f90cab0be19953bb3ac70a059f02
 "Optional entry type (e.g. yachts, articles).","İsteğe bağlı kayıt türü (ör. yachts, articles).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b09921f0876f2c4f8732c58c591649c8
-Target Entry,Hedef Kayıt,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b0b3e0364fea6d5654e3cc6737a914b5
-Select or enter the name of the target content entry.,Hedef içerik kaydının adını seçin veya girin.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8a9b87512b4b2442959f873d77b9de89
+"Target Entry","Hedef Kayıt",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b0b3e0364fea6d5654e3cc6737a914b5
+"Select or enter the name of the target content entry.","Hedef içerik kaydının adını seçin veya girin.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8a9b87512b4b2442959f873d77b9de89
 "Supports https://, /relative-path, #anchor, mailto:, and tel:.","https://, /goreceli-yol, #capa, mailto: ve tel: biçimlerini destekler.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8fc9f13215bdcae56692240ef25e6aaa
-URL Suffix (Query / Hash),URL Son Eki (Sorgu / Çapa),,site/modules/Navigation/src/Schema/NavigationBlueprints.php,17aed2be836c5a95542d8f22e602182a
-Optional ?query=1#section appended to the resolved Page or Entry URL.,Çözümlenen Sayfa veya Kayıt URL adresinin sonuna eklenecek isteğe bağlı ?query=1#section ifadesi.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,450868257a2a3d2f376f46497e77cd8d
-Passive Style,Pasif Stil,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5327a9d56e31cc74603de49f1bc420eb
-Choose how non-link items render in the menu.,Bağlantı olmayan öğelerin menüde nasıl görüneceğini seçin.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,97f934af40661d2e02134c723c717598
+"URL Suffix (Query / Hash)","URL Son Eki (Sorgu / Çapa)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,17aed2be836c5a95542d8f22e602182a
+"Optional ?query=1#section appended to the resolved Page or Entry URL.","Çözümlenen Sayfa veya Kayıt URL adresinin sonuna eklenecek isteğe bağlı ?query=1#section ifadesi.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,450868257a2a3d2f376f46497e77cd8d
+"Passive Style","Pasif Stil",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5327a9d56e31cc74603de49f1bc420eb
+"Choose how non-link items render in the menu.","Bağlantı olmayan öğelerin menüde nasıl görüneceğini seçin.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,97f934af40661d2e02134c723c717598
 Heading,Başlık,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,0101316665d4f82adaa26d86fbbb2d6e
 Divider,Ayırıcı,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,2908050e771fb91a3afbb7809972e90c
 Text,Metin,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,9dffbf69ffba8bc38bc4e01abf4b1675
-Sort Field,Sıralama Alanı,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,dbb78e19c54965940889157589f3dafa
+"Sort Field","Sıralama Alanı",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,dbb78e19c54965940889157589f3dafa
 "Field used to order child pages (e.g. sort, title, created, or modified).","Alt sayfaları sıralamak için kullanılan alan (ör. sort, title, created veya modified).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1dac7cb554f84278ad7c4555be7de6a0
-Sort Direction,Sıralama Yönü,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7dee00905112b149c6066230e356fc38
-Order child pages from lowest to highest or highest to lowest.,Alt sayfaları küçükten büyüğe veya büyükten küçüğe sıralayın.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,a89852253096918b6adc657d7d7b188d
+"Sort Direction","Sıralama Yönü",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7dee00905112b149c6066230e356fc38
+"Order child pages from lowest to highest or highest to lowest.","Alt sayfaları küçükten büyüğe veya büyükten küçüğe sıralayın.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,a89852253096918b6adc657d7d7b188d
 Ascending,Artan,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,cf3fb1ff52ea1eed3347ac5401ee7f0c
 Descending,Azalan,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,e3cf5ac19407b1a62c6fccaff675a53b
-Max Items,Maksimum Öğe,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,a95e944260b92390a8b4e88f148a0949
-Maximum number of child pages to include.,Dahil edilecek maksimum alt sayfa sayısı.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,04c68e495f3406878473b815bdc1b077
-Expand Inline,Satır İçi Genişlet,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6396d3406063c5532b9857b16a4f0727
-Insert child pages directly at the current menu level instead of nesting them under the parent page link.,Alt sayfaları üst sayfa bağlantısının altına yerleştirmek yerine doğrudan mevcut menü düzeyine ekler.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,32856f0650a22af7b39abd814388d629
-Open in New Tab,Yeni Sekmede Aç,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,297dec11422b2716cbb362e30a8d3ed9
-Open this link in a new browser tab.,Bu bağlantıyı yeni bir tarayıcı sekmesinde aç.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,48b2e18838dfd881fef50cbb1bb62d2c
-Item CSS Classes,Öğe CSS Sınıfları,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,e40765160c718337920a83ba13c263a4
-Optional space-separated classes on the menu item.,Menü öğesi üzerinde boşlukla ayrılmış isteğe bağlı sınıflar.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,64fdc5261fb9420a057b7874d9c51719
-Link CSS Classes,Bağlantı CSS Sınıfları,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,2cae636fc3c41979937c931755dbffa4
-Optional space-separated classes on the link.,Bağlantı etiketi üzerinde boşlukla ayrılmış isteğe bağlı sınıflar.,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,c2abfadec6d92b71d6640c334f5f8603
-Custom HTML Attributes,Özel HTML Öznitelikleri,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1017fc6a77f37ce569cbc76710e2493e
+"Max Items","Maksimum Öğe",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,a95e944260b92390a8b4e88f148a0949
+"Maximum number of child pages to include.","Dahil edilecek maksimum alt sayfa sayısı.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,04c68e495f3406878473b815bdc1b077
+"Expand Inline","Satır İçi Genişlet",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6396d3406063c5532b9857b16a4f0727
+"Insert child pages directly at the current menu level instead of nesting them under the parent page link.","Alt sayfaları üst sayfa bağlantısının altına yerleştirmek yerine doğrudan mevcut menü düzeyine ekler.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,32856f0650a22af7b39abd814388d629
+"Open in New Tab","Yeni Sekmede Aç",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,297dec11422b2716cbb362e30a8d3ed9
+"Open this link in a new browser tab.","Bu bağlantıyı yeni bir tarayıcı sekmesinde aç.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,48b2e18838dfd881fef50cbb1bb62d2c
+"Item CSS Classes","Öğe CSS Sınıfları",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,e40765160c718337920a83ba13c263a4
+"Optional space-separated classes on the menu item.","Menü öğesi üzerinde boşlukla ayrılmış isteğe bağlı sınıflar.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,64fdc5261fb9420a057b7874d9c51719
+"Link CSS Classes","Bağlantı CSS Sınıfları",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,2cae636fc3c41979937c931755dbffa4
+"Optional space-separated classes on the link.","Bağlantı etiketi üzerinde boşlukla ayrılmış isteğe bağlı sınıflar.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,c2abfadec6d92b71d6640c334f5f8603
+"Custom HTML Attributes","Özel HTML Öznitelikleri",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1017fc6a77f37ce569cbc76710e2493e
 "Optional key/value attributes on the link (e.g. data-mega, aria-controls).","Bağlantı üzerinde isteğe bağlı anahtar/değer öznitelikleri (örn. data-mega, aria-controls).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,387c12c139beb55f64483fa3c2c0b850
 Attribute,Öznitelik,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,f2bbdf9f72c085adc4d0404e370f0f4c
 Value,Değer,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,689202409e48743b914713f96d93947c
 "Only id, class, title, target, rel, lang, hreflang, download, aria-*, and safe data-* attributes are allowed.","Yalnızca id, class, title, target, rel, lang, hreflang, download, aria-* ve güvenli data-* özniteliklerine izin verilir.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b495340134c7a9b0a84f4643e39b8cab
-Navigation Nodes (%s),Navigasyon Düğümleri (%s),,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7bfc8d2c571675075181c7fcd1d5275c
-Navigation Nodes,Navigasyon Düğümleri,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,df9c7f01df09a20bee0fbcc20b17400d
+"Navigation Nodes (%s)","Navigasyon Düğümleri (%s)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7bfc8d2c571675075181c7fcd1d5275c
+"Navigation Nodes","Navigasyon Düğümleri",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,df9c7f01df09a20bee0fbcc20b17400d
 Type,Tür,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,a1fa27779242b4902f7ae3bdd5c6d508
 Menu,Menü,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b61541208db7fa7dba42c85224405911
 Navigation,Navigasyon,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,846495f9ceed11accf8879f555936a7d
@@ -208,45 +253,56 @@ Navigation,Navigasyon,,site/modules/Navigation/src/Support/AdminIntegrationRegis
 Content,İçerik,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,f15c1cae7882448b3fb0404682e17e61
 Menus,Menüler,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,06145a21dcec7395085b033e6e169b61
 Items,Öğeler,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,9dea4016dbcc290b773ab2fae678aaa8
-Navigation Menus,Navigasyon Menüleri,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,eba120172df6983accea097877998749
-Site menus and hierarchical navigation links,Site menüleri ve hiyerarşik navigasyon bağlantıları,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,cdeb61094e6aa52f43c46d4e9a3218d3
-Menu handle: %s,Menü tanımlayıcısı: %s,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,7ace0b58ccf7b0ca1428e56906e290de
-%d links,%d bağlantı,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,69a6b8c8fb1b2c84a1fb72cf95c6d572
-Manage Menus,Menüleri Yönet,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,ea363de76b6f3a942401d5dd1a17da17
-New Menu,Yeni Menü,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,1541ed34f48aa810e9871cfcd9848615
-Total Links,Toplam Bağlantı,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,996b3983621953a2b1f79a1fd57f7dbc
-No navigation menus have been created yet.,Henüz herhangi bir navigasyon menüsü oluşturulmadı.,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,381eadac0cf3c336ab5adb97696d9b51
+"Navigation Menus","Navigasyon Menüleri",,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,eba120172df6983accea097877998749
+"Site menus and hierarchical navigation links","Site menüleri ve hiyerarşik navigasyon bağlantıları",,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,cdeb61094e6aa52f43c46d4e9a3218d3
+"Menu handle: %s","Menü tanımlayıcısı: %s",,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,7ace0b58ccf7b0ca1428e56906e290de
+"%d links","%d bağlantı",,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,69a6b8c8fb1b2c84a1fb72cf95c6d572
+"Manage Menus","Menüleri Yönet",,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,ea363de76b6f3a942401d5dd1a17da17
+"New Menu","Yeni Menü",,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,1541ed34f48aa810e9871cfcd9848615
+"Total Links","Toplam Bağlantı",,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,996b3983621953a2b1f79a1fd57f7dbc
+"No navigation menus have been created yet.","Henüz herhangi bir navigasyon menüsü oluşturulmadı.",,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,381eadac0cf3c336ab5adb97696d9b51
 Menu,Menü,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,b61541208db7fa7dba42c85224405911
-Item Type,Öğe Türü,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,94f48dce4de437535bd1529a4321dc16
+"New Menu","Yeni Menü",,site/modules/Navigation/src/Support/NavigationTreePresenter.php,1541ed34f48aa810e9871cfcd9848615
+"Import JSON","JSON İçe Aktar",,site/modules/Navigation/src/Support/NavigationTreePresenter.php,786df2cec47f9e9c005483f4c7ec9632
+"Item Type","Öğe Türü",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,94f48dce4de437535bd1529a4321dc16
 "Choose whether this item links to a destination, lists child pages, or displays a static label or divider.","Bu öğenin bir hedefe mi bağlanacağını, alt sayfaları mı listeleyeceğini yoksa sabit bir etiket veya ayırıcı mı göstereceğini seçin.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,f2c1c537f68ed4ff2af86e4e0e991b64
 Link,Bağlantı,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,97e7c9a7d06eac006a28bf05467fcc8b
-Page Children,Alt Sayfalar,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,d7607e71bcedc8a34435cc7c317f23f0
+"Page Children","Alt Sayfalar",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,d7607e71bcedc8a34435cc7c317f23f0
 Heading,Başlık,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,0101316665d4f82adaa26d86fbbb2d6e
 Divider,Ayırıcı,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,2908050e771fb91a3afbb7809972e90c
 Text,Metin,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,9dffbf69ffba8bc38bc4e01abf4b1675
-Link Target,Bağlantı Hedefi,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,1f7412ef1f7fdba3cc269af9a0b7a40c
+"Link Target","Bağlantı Hedefi",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,1f7412ef1f7fdba3cc269af9a0b7a40c
 "Select a page, entry, URL, email, or phone number, and configure link options.","Bir sayfa, kayıt, URL, e-posta veya telefon numarası seçin ve bağlantı seçeneklerini yapılandırın.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,2a6a9498a828a653a1c3730314c3951f
-Display & Icon,Görünüm ve İkon,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,7b443242108f707b700c39683193d71e
-Custom Fields,Özel Alanlar,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,833956a760d996ae61ea8b385e9fb6f0
+"Display & Icon","Görünüm ve İkon",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,7b443242108f707b700c39683193d71e
+"Custom Fields","Özel Alanlar",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,833956a760d996ae61ea8b385e9fb6f0
 Advanced,Gelişmiş,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,9b6545e4cea9b4ad4979d41bb9170e2b
 "Only id, class, title, target, rel, lang, hreflang, download, aria-*, and safe data-* attributes are allowed.","Yalnızca id, class, title, target, rel, lang, hreflang, download, aria-* ve güvenli data-* özniteliklerine izin verilir.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,b495340134c7a9b0a84f4643e39b8cab
 Menu,Menü,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,b61541208db7fa7dba42c85224405911
 Type,Tür,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,a1fa27779242b4902f7ae3bdd5c6d508
 Content,İçerik,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,f15c1cae7882448b3fb0404682e17e61
-Save Item,Öğeyi Kaydet,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,4253c9bfb853e8ae65ab7aefd042676f
-You do not have permission to delete this record.,Bu kaydı silme izniniz yok.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,e255c7b58194eea864ef91062c5d3f24
-Locked records cannot be deleted.,Kilitli kayıtlar silinemez.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,870167107c9e29f844514cf4beb15fca
-Deleted navigation item.,Navigasyon öğesi silindi.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,aca91313202c7ed725d83eb93b8a7bf6
-Failed to save navigation item. Please try again.,Navigasyon öğesi kaydedilemedi. Lütfen tekrar deneyin.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,68ac154989e16f69aa21a5cedce16837
-Saved navigation item.,Navigasyon öğesi kaydedildi.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,c197a865dfa3af26ca7cbcd4ac1914ce
-Please enter a label for this heading or text item.,Lütfen bu başlık veya metin öğesi için bir etiket girin.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,3b43b8d5fecc0d6a805a5ff417f20b96
-Please select a parent page.,Lütfen bir üst sayfa seçin.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,3ce0a0b965855794521cb9421b1be9ab
-Please select a link target or enter a menu label.,Lütfen bir bağlantı hedefi seçin veya bir menü etiketi girin.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,80c853a2d77f45a4c9041e9f3ced9846
-— Root Level —,— Kök Seviye —,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,a62ae6745be947ef4e88bf83f1c1b9a9
-Parent Item,Üst Öğe,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,34e478a97ec7c58de5889491463dae4f
-Place this item at the top level or nest it under an existing menu item.,Bu öğeyi en üst seviyeye yerleştirin veya mevcut bir menü öğesinin altına ekleyin.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,96bb5322f60f4354cb90a3c06744b433
-— None (Standard Dropdown) —,— Yok (Standart Açılır Menü) —,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,69429571d8fb8c4cbce1a6c9c9363164
-Attached Panel,Bağlı Panel,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,f2dfb1157fb8590497d7d528ffd2dc20
-Optional panel layout opened by this top-level navigation item.,Bu üst düzey gezinme öğesinin açacağı isteğe bağlı panel yerleşimi.,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,d294f3dcf871438a11199cbe97ef1966
-%s (Inactive / Missing),%s (Pasif / Eksik),,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,1c8920c60c6aee5884adc5d4acffb55d
-This record is locked and cannot be modified.,Bu kayıt kilitlidir ve değiştirilemez.,,site/modules/Navigation/src/Transfer/NavigationPorter.php,c747db77466d395eb4408b5ff08a6ac6
+"Save Item","Öğeyi Kaydet",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,4253c9bfb853e8ae65ab7aefd042676f
+"You do not have permission to delete this record.","Bu kaydı silme izniniz yok.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,e255c7b58194eea864ef91062c5d3f24
+"Locked records cannot be deleted.","Kilitli kayıtlar silinemez.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,870167107c9e29f844514cf4beb15fca
+"Deleted navigation item.","Navigasyon öğesi silindi.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,aca91313202c7ed725d83eb93b8a7bf6
+"Failed to save navigation item. Please try again.","Navigasyon öğesi kaydedilemedi. Lütfen tekrar deneyin.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,68ac154989e16f69aa21a5cedce16837
+"Saved navigation item.","Navigasyon öğesi kaydedildi.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,c197a865dfa3af26ca7cbcd4ac1914ce
+"Please enter a label for this heading or text item.","Lütfen bu başlık veya metin öğesi için bir etiket girin.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,3b43b8d5fecc0d6a805a5ff417f20b96
+"Please select a parent page.","Lütfen bir üst sayfa seçin.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,3ce0a0b965855794521cb9421b1be9ab
+"Please select a link target or enter a menu label.","Lütfen bir bağlantı hedefi seçin veya bir menü etiketi girin.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,80c853a2d77f45a4c9041e9f3ced9846
+"— Root Level —","— Kök Seviye —",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,a62ae6745be947ef4e88bf83f1c1b9a9
+"Parent Item","Üst Öğe",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,34e478a97ec7c58de5889491463dae4f
+"Place this item at the top level or nest it under an existing menu item.","Bu öğeyi en üst seviyeye yerleştirin veya mevcut bir menü öğesinin altına ekleyin.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,96bb5322f60f4354cb90a3c06744b433
+"— None (Standard Dropdown) —","— Yok (Standart Açılır Menü) —",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,69429571d8fb8c4cbce1a6c9c9363164
+"Attached Panel","Bağlı Panel",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,f2dfb1157fb8590497d7d528ffd2dc20
+"Optional panel layout opened by this top-level navigation item.","Bu üst düzey gezinme öğesinin açacağı isteğe bağlı panel yerleşimi.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,d294f3dcf871438a11199cbe97ef1966
+"%s (Inactive / Missing)","%s (Pasif / Eksik)",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,1c8920c60c6aee5884adc5d4acffb55d
+"Import JSON payload exceeds the 10 MB maximum size limit.","İçe aktarılan JSON verisi 10 MB azami boyut sınırını aşıyor.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,20ef9b5ec8049a80d4bd4b030fc17a09
+"Invalid JSON payload for Navigation import: %s","Gezinme içe aktarma için geçersiz JSON verisi: %s",,site/modules/Navigation/src/Transfer/NavigationPorter.php,074d5c782fa10a19870379d6444fa251
+"Invalid JSON payload for Navigation import.","Gezinme içe aktarma için geçersiz JSON verisi.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,9f7ef5c11e03e3f1ed44f77a9b586cd7
+"Invalid import mode '%s'. Allowed modes: upsert, replace, skip.","Geçersiz içe aktarma modu '%s'. İzin verilen modlar: upsert, replace, skip.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,2d58f7979caba8bdbb27de9c0a314d22
+"Invalid Navigation JSON payload: missing ""menus"" array.","Geçersiz Gezinme JSON verisi: ""menus"" dizisi eksik.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,023f020b2cdf1394bb3168e149caf880
+"Navigation import exceeds maximum allowed menu count (%d).","Gezinme içe aktarımı izin verilen maksimum menü sayısını (%d) aşıyor.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,3607840386ca8f14049ebbab34e5c9ad
+"Navigation menu import exceeds maximum allowed nodes per menu (%d).","Gezinme menüsü içe aktarımı menü başına izin verilen maksimum düğüm sayısını (%d) aşıyor.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,be494e5959d19aca05111b34575b8432
+"Navigation import exceeds maximum total nodes (%d).","Gezinme içe aktarımı izin verilen toplam maksimum düğüm sayısını (%d) aşıyor.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,d348572543566104365ddd301641b083
+"This record is locked and cannot be modified.","Bu kayıt kilitlidir ve değiştirilemez.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,c747db77466d395eb4408b5ff08a6ac6
+"Invalid node entry classification during Navigation import.","Gezinme içe aktarımı sırasında geçersiz düğüm kaydı sınıflandırması.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,97dd8288476c7b677f316b978c1a8f95
