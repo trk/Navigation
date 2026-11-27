@@ -105,7 +105,7 @@ test('2. P0-2: Saving Link nodes via NodeEditorFormBuilder persists override_tit
 		$targets = [
 			['type' => 'page', 'pageId' => 1],
 			['type' => 'url', 'url' => '/custom-path/'],
-			['type' => 'entry', 'entryType' => $contentBp, 'entryId' => $contentItem->id],
+			['type' => 'entry', 'resourceType' => $contentBp, 'resourceId' => $contentItem->id],
 		];
 
 		foreach ($targets as $idx => $linkSpec) {

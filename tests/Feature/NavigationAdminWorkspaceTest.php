@@ -141,8 +141,8 @@ test('ProcessNavigation workspace renders Inertia props and executes tree action
 			'target_link_present' => '1',
 			'target_link' => json_encode([
 				'type' => 'entry',
-				'entryType' => 'yachts',
-				'entryId' => 'aegean-star',
+				'resourceType' => 'yachts',
+				'resourceId' => 'aegean-star',
 			], JSON_THROW_ON_ERROR),
 		]);
 		expect($entrySaveProps['flashError'] ?? '')->toBe('')

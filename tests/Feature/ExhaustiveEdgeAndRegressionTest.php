@@ -1513,6 +1513,110 @@ test('InputfieldReactLink target_link round-trip, NodeEditorFormBuilder, and Wor
 		]);
 		expect((string) $emptyPaNode->get('parent_node_id'))->toBe('')
 			->and((string) $emptyPaNode->get('custom_url'))->toBe('/safe-empty-pa/');
+
+		// Canonical InputfieldReactLink entry round-trip (hydrate -> FormSchemaSerializer -> LinkField JSON submission)
+		$entryTargetBp = 'nav_link_target_' . substr(bin2hex(random_bytes(4)), 0, 8);
+		$targetEntry = null;
+		$entryNode = null;
+		$entries->register($entryTargetBp, [
+			'title' => 'Nav Target Guides',
+			'kind' => 'collection',
+			'hidden' => false,
+			'fields' => [
+				'title' => ['type' => 'text', 'label' => 'Title'],
+			],
+		]);
+		try {
+			$targetEntry = $entries->create($entryTargetBp, [
+				'title' => 'Caribbean Guide',
+				'name' => 'caribbean-guide',
+			]);
+			$entries->save($targetEntry);
+
+			$entryNode = $nav->createNode('edge_test', [
+				'title' => '',
+				'target_link' => [
+					'type' => 'entry',
+					'resourceType' => $entryTargetBp,
+					'resourceId' => $targetEntry->id,
+					'query' => 'utm=hero',
+					'anchor' => 'overview',
+				],
+			]);
+			$nav->saveNode($entryNode);
+
+			$hydratedEntryLink = NodePayloadMapper::hydrateLinkFieldFromNode($entryNode);
+			expect($hydratedEntryLink['type'])->toBe('entry')
+				->and($hydratedEntryLink['resourceType'])->toBe($entryTargetBp)
+				->and($hydratedEntryLink['resourceId'])->toBe($targetEntry->id)
+				->and($hydratedEntryLink['query'])->toBe('utm=hero')
+				->and($hydratedEntryLink['anchor'])->toBe('overview');
+
+			$entryForm = $formBuilder->buildForm($entryNode, $blueprint, $menu, false, '', [
+				'actionUrl' => '/processwire/setup/navigation/',
+			]);
+			$serializedEntryForm = $formBuilder->serializeForm($entryForm, $blueprint, $entryNode, false);
+			$targetLinkField = null;
+			$allSerializedFields = is_array($serializedEntryForm['fields'] ?? null) ? $serializedEntryForm['fields'] : [];
+			foreach ($serializedEntryForm['tabs'] ?? [] as $serializedTab) {
+				if (is_array($serializedTab) && is_array($serializedTab['fields'] ?? null)) {
+					$allSerializedFields = array_merge($allSerializedFields, $serializedTab['fields']);
+				}
+			}
+			foreach ($allSerializedFields as $serializedField) {
+				if (is_array($serializedField) && ($serializedField['name'] ?? '') === 'target_link') {
+					$targetLinkField = $serializedField;
+					break;
+				}
+			}
+			expect($serializedEntryForm['values']['target_link']['type'] ?? null)->toBe('entry')
+				->and($serializedEntryForm['values']['target_link']['resourceType'] ?? null)->toBe($entryTargetBp)
+				->and($serializedEntryForm['values']['target_link']['resourceId'] ?? null)->toBe($targetEntry->id)
+				->and($targetLinkField)->toBeArray()
+				->and((string) ($targetLinkField['linkConfig']['relationTokens']['entry'] ?? ''))->not->toBe('')
+				->and($targetLinkField['linkConfig']['typeLabels']['entry'] ?? null)->toBe('Content Entry')
+				->and($targetLinkField['linkConfig']['selectedTarget']['value'] ?? null)->toBe($targetEntry->id);
+
+			$submitPost = new \ProcessWire\WireInputData();
+			$submitPost->set($csrfName, $csrfValue);
+			$submitPost->set('node_type', 'link');
+			$submitPost->set('title', 'Caribbean Guide Updated');
+			$submitPost->set('target_link_present', '1');
+			$submitPost->set('target_link', (string) json_encode([
+				'type' => 'entry',
+				'resourceType' => $entryTargetBp,
+				'resourceId' => $targetEntry->id,
+				'query' => 'utm=nav',
+				'anchor' => 'details',
+				'target' => '_blank',
+				'rel' => 'noopener',
+			], JSON_THROW_ON_ERROR));
+
+			$submissionForm = $formBuilder->buildForm($entryNode, $blueprint, $menu, false, '', [
+				'actionUrl' => '/processwire/setup/navigation/',
+			]);
+			$submissionResult = $formBuilder->processSubmission($entryNode, $blueprint, $submissionForm, $menu, $submitPost, false);
+			$reloadedEntryNode = $entries->get($entryNode->id);
+			$reloadedAttrs = \Totoglu\Navigation\Security\NavigationSelectorGuard::sanitizeAttributes(
+				$reloadedEntryNode?->getUnformatted('custom_attributes')
+			);
+			expect($submissionResult['action'])->toBe('saved')
+				->and($reloadedEntryNode)->not->toBeNull()
+				->and((string) $reloadedEntryNode?->get('node_type'))->toBe('entry')
+				->and((string) $reloadedEntryNode?->get('target_entry_type'))->toBe($entryTargetBp)
+				->and((string) $reloadedEntryNode?->get('target_entry_id'))->toBe($targetEntry->id)
+				->and((string) $reloadedEntryNode?->get('url_suffix'))->toBe('?utm=nav#details')
+				->and((bool) $reloadedEntryNode?->get('open_new_tab'))->toBeTrue()
+				->and($reloadedAttrs['rel'] ?? null)->toBe('noopener');
+		} finally {
+			if ($entryNode instanceof EntryItem && $entryNode->id !== '') {
+				$nav->deleteNode($entryNode->id, true);
+			}
+			if ($targetEntry instanceof EntryItem && $targetEntry->id !== '') {
+				$entries->delete($targetEntry);
+			}
+			$entries->registry()->unregister($entryTargetBp);
+		}
 	} finally {
 		unset($_POST[$csrfName]);
 		$input->post->removeAll();
