@@ -6,6 +6,7 @@ namespace Totoglu\Navigation\Integration\Headless;
 
 use ProcessWire\Page;
 use ProcessWire\Sanitizer;
+use ProcessWire\User;
 use ProcessWire\WireException;
 use ProcessWire\Navigation;
 use Totoglu\Headless\Context\TransformationContext;
@@ -134,56 +135,60 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 
 	private function handleTree(string $handle, HeadlessRequest $request, TransformationContext $context): HeadlessResponse
 	{
-		$menu = $this->navigation->menu($handle);
-		if ($menu === null) {
-			return HeadlessResponse::error(404, 'menu_not_found', sprintf('Navigation menu "%s" was not found.', $handle));
-		}
+		return $this->runAsPrincipal($context, function () use ($handle, $request, $context): HeadlessResponse {
+			$menu = $this->navigation->menu($handle);
+			if ($menu === null) {
+				return HeadlessResponse::error(404, 'menu_not_found', sprintf('Navigation menu "%s" was not found.', $handle));
+			}
 
-		$targetPage = $this->resolvePageFromQuery($request);
-		$currentUrl = isset($request->query['path']) && is_string($request->query['path']) && trim($request->query['path']) !== ''
-			? trim($request->query['path'])
-			: ($targetPage instanceof Page ? ResolutionContext::resolvePageUrl($targetPage, $context->language) : '');
+			$targetPage = $this->resolvePageFromQuery($request);
+			$currentUrl = isset($request->query['path']) && is_string($request->query['path']) && trim($request->query['path']) !== ''
+				? trim($request->query['path'])
+				: ($targetPage instanceof Page ? ResolutionContext::resolvePageUrl($targetPage, $context->language) : '');
 
-		$treeOptions = [
-			'currentPage' => $targetPage,
-			'currentUrl' => $currentUrl,
-		];
-		if ($context->language !== null) {
-			$treeOptions['language'] = $context->language;
-		}
+			$treeOptions = [
+				'currentPage' => $targetPage,
+				'currentUrl' => $currentUrl,
+			];
+			if ($context->language !== null) {
+				$treeOptions['language'] = $context->language;
+			}
 
-		$tree = $this->navigation->tree($handle, $treeOptions);
+			$tree = $this->navigation->tree($handle, $treeOptions);
 
-		return new HeadlessResponse(200, $tree->toPublicArray());
+			return new HeadlessResponse(200, $tree->toPublicArray());
+		});
 	}
 
 	private function handleBreadcrumbs(?string $menuHandle, HeadlessRequest $request, TransformationContext $context): HeadlessResponse
 	{
-		if ($menuHandle !== null && $this->navigation->menu($menuHandle) === null) {
-			return HeadlessResponse::error(404, 'menu_not_found', sprintf('Navigation menu "%s" was not found.', $menuHandle));
-		}
+		return $this->runAsPrincipal($context, function () use ($menuHandle, $request, $context): HeadlessResponse {
+			if ($menuHandle !== null && $this->navigation->menu($menuHandle) === null) {
+				return HeadlessResponse::error(404, 'menu_not_found', sprintf('Navigation menu "%s" was not found.', $menuHandle));
+			}
 
-		$targetPage = $this->resolvePageFromQuery($request);
-		$options = [];
-		if ($menuHandle !== null && $menuHandle !== '') {
-			$options['menu'] = $menuHandle;
-		}
-		if ($context->language !== null) {
-			$options['language'] = $context->language;
-		}
-		if (isset($request->query['prepend_home'])) {
-			$options['prependHome'] = filter_var($request->query['prepend_home'], FILTER_VALIDATE_BOOLEAN);
-		}
-		if (isset($request->query['include_current'])) {
-			$options['includeCurrent'] = filter_var($request->query['include_current'], FILTER_VALIDATE_BOOLEAN);
-		}
+			$targetPage = $this->resolvePageFromQuery($request);
+			$options = [];
+			if ($menuHandle !== null && $menuHandle !== '') {
+				$options['menu'] = $menuHandle;
+			}
+			if ($context->language !== null) {
+				$options['language'] = $context->language;
+			}
+			if (isset($request->query['prepend_home'])) {
+				$options['prependHome'] = filter_var($request->query['prepend_home'], FILTER_VALIDATE_BOOLEAN);
+			}
+			if (isset($request->query['include_current'])) {
+				$options['includeCurrent'] = filter_var($request->query['include_current'], FILTER_VALIDATE_BOOLEAN);
+			}
 
-		$breadcrumbs = $this->navigation->breadcrumbs($targetPage, $options);
+			$breadcrumbs = $this->navigation->breadcrumbs($targetPage, $options);
 
-		return new HeadlessResponse(200, [
-			'breadcrumbs' => $breadcrumbs->toArray(),
-			'schema' => $breadcrumbs->toSchemaOrg(),
-		]);
+			return new HeadlessResponse(200, [
+				'breadcrumbs' => $breadcrumbs->toArray(),
+				'schema' => $breadcrumbs->toSchemaOrg(),
+			]);
+		});
 	}
 
 	private function handleReorder(string $handle, HeadlessRequest $request, TransformationContext $context): HeadlessResponse
@@ -210,13 +215,15 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 		}
 
 		try {
-			$updated = $this->navigation->reorderTree($handle, array_values($nodesPayload));
+			$updated = $this->runAsPrincipal($context, function () use ($handle, $nodesPayload): int {
+				return $this->navigation->reorderTree($handle, array_values($nodesPayload));
+			});
 		} catch (WireException $e) {
 			return HeadlessResponse::error(422, 'validation_error', $e->getMessage());
 		}
 
 		if ($updated > 0) {
-			$this->navigation->react()->notifyResourceSaved('navigation:tree:' . $handle);
+			$this->navigation->react()->notifyResourceSaved('navigation:tree:' . $handle, $user);
 		}
 
 		return new HeadlessResponse(200, [
@@ -290,6 +297,35 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 		}
 
 		return null;
+	}
+
+	/**
+	 * @template T
+	 * @param callable(): T $callback
+	 * @return T
+	 */
+	private function runAsPrincipal(TransformationContext $context, callable $callback): mixed
+	{
+		$wire = $this->navigation->wire();
+		$users = $wire->users;
+		$prevUser = $users->getCurrentUser();
+		$targetUser = $context->principal?->user;
+		if (!$targetUser instanceof User || !$targetUser->id) {
+			$targetUser = $users->getGuestUser();
+		}
+
+		$switched = $targetUser->id !== $prevUser->id;
+		if ($switched) {
+			$users->setCurrentUser($targetUser);
+		}
+
+		try {
+			return $callback();
+		} finally {
+			if ($switched && $prevUser->id) {
+				$users->setCurrentUser($prevUser);
+			}
+		}
 	}
 
 	public function schema(): array
