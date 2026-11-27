@@ -22,12 +22,14 @@ use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
 use Totoglu\Entries\Language\EntryLanguageValue;
 use Totoglu\Entries\Schema\Blueprint;
+use Totoglu\Entries\Support\EntriesAccessPolicy;
 use Totoglu\Navigation\Entity\MenuDefinition;
 use Totoglu\Navigation\Entity\NavigationTree;
 use Totoglu\Navigation\Entity\NodeType;
 use Totoglu\Navigation\Entity\PassiveKind;
 use Totoglu\Navigation\Hierarchy\NodePayloadMapper;
 use Totoglu\Navigation\Resolution\PageTargetAdapter;
+use Totoglu\Navigation\Schema\NavigationBlueprints;
 use Totoglu\Navigation\Security\NavigationSelectorGuard;
 
 /**
@@ -96,7 +98,10 @@ final class NodeEditorFormBuilder extends Wire
 		$preloadedTree = ($options['tree'] ?? null) instanceof NavigationTree ? $options['tree'] : null;
 
 		$uiMode = self::resolveUiMode($item);
-		$normLink = NodePayloadMapper::hydrateLinkFieldFromNode($item);
+		$normLink = $this->resolveHydratedEntryLinkValue(
+			NodePayloadMapper::hydrateLinkFieldFromNode($item),
+			$entries
+		);
 
 		/** @var InputfieldForm $form */
 		$form = $modules->get('InputfieldForm');
@@ -848,5 +853,71 @@ final class NodeEditorFormBuilder extends Wire
 		}
 
 		return !is_scalar($raw) || trim((string) $raw) === '';
+	}
+
+	/**
+	 * Resolve slug-based `entry` targets to their canonical UUID before `InputfieldReactLink` hydration
+	 * so `FormSchemaSerializer` can populate `linkConfig.selectedTarget` on initial render.
+	 *
+	 * @param array<string, mixed> $normLink
+	 * @return array<string, mixed>
+	 */
+	private function resolveHydratedEntryLinkValue(array $normLink, \ProcessWire\Entries $entries): array
+	{
+		$type = isset($normLink['type']) && is_string($normLink['type']) ? strtolower(trim($normLink['type'])) : '';
+		$resourceType = isset($normLink['resourceType']) && is_string($normLink['resourceType']) ? trim($normLink['resourceType']) : '';
+		$resourceId = isset($normLink['resourceId']) && is_string($normLink['resourceId']) ? trim($normLink['resourceId']) : '';
+
+		if ($type !== 'entry' || $resourceType === '' || $resourceId === '' || Uuid::isValid($resourceId)) {
+			return $normLink;
+		}
+		if (strpbrk($resourceId, '=<>%*^$~|,') !== false || NavigationBlueprints::isInternalSystemType($entries, $resourceType)) {
+			return $normLink;
+		}
+
+		$sanitizer = $this->wire()->sanitizer;
+		$cleanType = $sanitizer->name($resourceType);
+		if ($cleanType === '' || NavigationBlueprints::isInternalSystemType($entries, $cleanType)) {
+			return $normLink;
+		}
+
+		$safeType = $sanitizer->selectorValue($cleanType);
+		$safeSlug = $sanitizer->selectorValue($resourceId);
+		try {
+			$resolved = $entries->findOne("type={$safeType}, name={$safeSlug}, status=live");
+			if (!$resolved instanceof EntryItem || $resolved->isNull()) {
+				$resolved = $entries->findOne("type={$safeType}, name={$safeSlug}, status!=trash, include=all");
+			}
+		} catch (\Throwable) {
+			return $normLink;
+		}
+
+		if (
+			!$resolved instanceof EntryItem
+			|| $resolved->isNull()
+			|| $resolved->hasStatus(EntryItem::STATUS_TRASH)
+			|| NavigationBlueprints::isInternalSystemType($entries, $resolved->type)
+			|| $resolved->kind !== 'collection'
+			|| (int) $resolved->page_id > 0
+			|| $resolved->depth > 0
+		) {
+			return $normLink;
+		}
+
+		$user = $this->wire()->user;
+		$blueprint = $resolved->getBlueprint() ?? $entries->registry()->get($resolved->type);
+		$canViewBlueprint = $blueprint === null
+			|| EntriesAccessPolicy::canAccessEmbeddedBlueprint($blueprint, $user, 'view', $entries);
+		if (!$canViewBlueprint) {
+			return $normLink;
+		}
+		if (!$resolved->isLive() && ($user->id <= 0 || $user->isGuest() || !$entries->can($resolved->type, 'view', $user))) {
+			return $normLink;
+		}
+
+		$normLink['resourceType'] = $resolved->type;
+		$normLink['resourceId'] = $resolved->id;
+
+		return $normLink;
 	}
 }
