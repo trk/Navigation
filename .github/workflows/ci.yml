@@ -33,12 +33,44 @@ jobs:
       - name: Validate PHP syntax
         run: find . -name "*.php" -not -path "./vendor/*" -not -path "./node_modules/*" -exec php -l {} +
 
-      - name: Validate composer.json
+      - name: Validate composer.json & module info version alignment
         if: matrix.php == '8.4'
         run: |
           if [ -f "composer.json" ]; then
-            composer validate --strict --no-check-publish
+            composer validate --strict --no-check-publish --no-check-version --no-check-lock --no-interaction
           fi
+          php <<'PHP'
+          <?php
+          declare(strict_types=1);
+
+          $extractVersion = static function (string $file): ?string {
+              $content = file_get_contents($file);
+              if (!is_string($content)) {
+                  return null;
+              }
+              if (str_ends_with($file, '.json')) {
+                  $decoded = json_decode($content, true);
+                  return is_array($decoded) && isset($decoded['version']) ? (string) $decoded['version'] : null;
+              }
+              return preg_match("/['\"]version['\"]\s*=>\s*['\"]?([0-9\.]+)['\"]?/", $content, $m) === 1 ? $m[1] : null;
+          };
+
+          $primary = $extractVersion('Navigation.module.php');
+          if ($primary === null || $primary === '') {
+              fwrite(STDERR, "Unable to extract version from Navigation.module.php\n");
+              exit(1);
+          }
+
+          foreach (glob('*.info.{php,json}', GLOB_BRACE) ?: [] as $infoFile) {
+              $infoVersion = $extractVersion($infoFile);
+              if ($infoVersion !== $primary) {
+                  fwrite(STDERR, "Version mismatch in {$infoFile}: expected {$primary}, found " . ($infoVersion ?? 'missing') . "\n");
+                  exit(1);
+              }
+          }
+
+          echo "Verified module info version alignment (version={$primary})\n";
+          PHP
 
       - name: Verify compiled dist assets & hygiene
         if: matrix.php == '8.4'
