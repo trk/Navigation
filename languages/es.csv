@@ -121,6 +121,7 @@ Overview,Resumen,,site/modules/Navigation/ProcessNavigation.module.php,3b878279a
 "You do not have permission to manage navigation schemas.","No tiene permiso para gestionar esquemas de navegación.",,site/modules/Navigation/ProcessNavigation.module.php,94175df1c8ad20a2c9f4cfd536537e05
 "Menu handle cannot be empty when creating a navigation node.","El identificador del menú no puede estar vacío al crear un nodo de navegación.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,4a32540ce4fd15749b15fe0d00fc63a9
 "Parent navigation node '%s' does not exist in menu '%s'.","El nodo de navegación padre '%s' no existe en el menú '%s'.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,7d010dcbb7dc673d14d4d5ec1c2a511a
+"Divider navigation items cannot have child items.","Los elementos de navegación separadores no pueden tener elementos hijos.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,f59f483c99dfeefbbce365da7c7f0f53
 "Cannot add child node at depth %d; menu ""%s"" allows a maximum depth of %d.","No se puede añadir un nodo hijo en la profundidad %d; el menú ""%s"" permite una profundidad máxima de %d.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,bf9b8fe20966452eb913896f6c8105b2
 "Invalid entry blueprint type for navigation node.","Tipo de esquema de entrada no válido para el nodo de navegación.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,2872135d014cc473b85c72d74a1c24cb
 "Navigation node requires a valid menu_handle.","El nodo de navegación requiere un menu_handle válido.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,869bf6f2d038f8c1bea1743ab0274f39
@@ -141,6 +142,7 @@ Overview,Resumen,,site/modules/Navigation/ProcessNavigation.module.php,3b878279a
 "Target page does not exist or is not viewable.","La página de destino no existe o no es visible.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,b088dc9f3061c0f05174364b2560f6a7
 "Internal system blueprints cannot be linked as navigation items.","Los esquemas internos del sistema no pueden vincularse como elementos de navegación.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,8ef3564e47efab9202d979bc54070dab
 "Invalid target entry identifier.","Identificador de entrada de destino no válido.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,386af1eeefc34bc009fedfed19532d86
+"Only standalone collection entries can be linked as navigation items.","Solo las entradas de colección independientes pueden vincularse como elementos de navegación.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,e4ec72d04179af58e0f3f709e4650a8e
 "Target entry does not match target entry type.","La entrada de destino no coincide con el tipo de entrada de destino.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,c863d5687dea557f8a4dcb2f7a6437c8
 "Page Children","Páginas hijas",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,d7607e71bcedc8a34435cc7c317f23f0
 "(Unlinked Page)","(Página sin vincular)",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,9e3482ee80d6afc1edaf92fa7c3be94f

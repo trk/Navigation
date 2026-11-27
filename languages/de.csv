@@ -121,6 +121,7 @@ Overview,Übersicht,,site/modules/Navigation/ProcessNavigation.module.php,3b8782
 "You do not have permission to manage navigation schemas.","Sie haben keine Berechtigung, Navigationsschemata zu verwalten.",,site/modules/Navigation/ProcessNavigation.module.php,94175df1c8ad20a2c9f4cfd536537e05
 "Menu handle cannot be empty when creating a navigation node.","Der Menü-Handle darf beim Erstellen eines Navigationselements nicht leer sein.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,4a32540ce4fd15749b15fe0d00fc63a9
 "Parent navigation node '%s' does not exist in menu '%s'.","Übergeordnetes Navigationselement '%s' existiert im Menü '%s' nicht.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,7d010dcbb7dc673d14d4d5ec1c2a511a
+"Divider navigation items cannot have child items.","Trennlinien-Navigationselemente dürfen keine untergeordneten Elemente haben.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,f59f483c99dfeefbbce365da7c7f0f53
 "Cannot add child node at depth %d; menu ""%s"" allows a maximum depth of %d.","Untergeordnetes Element kann nicht auf Tiefe %d hinzugefügt werden; Menü ""%s"" erlaubt maximal Tiefe %d.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,bf9b8fe20966452eb913896f6c8105b2
 "Invalid entry blueprint type for navigation node.","Ungültiger Eintrags-Blueprint-Typ für Navigationselement.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,2872135d014cc473b85c72d74a1c24cb
 "Navigation node requires a valid menu_handle.","Navigationselement erfordert einen gültigen menu_handle.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,869bf6f2d038f8c1bea1743ab0274f39
@@ -141,6 +142,7 @@ Overview,Übersicht,,site/modules/Navigation/ProcessNavigation.module.php,3b8782
 "Target page does not exist or is not viewable.","Zielseite existiert nicht oder ist nicht sichtbar.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,b088dc9f3061c0f05174364b2560f6a7
 "Internal system blueprints cannot be linked as navigation items.","Interne System-Blueprints können nicht als Navigationselemente verknüpft werden.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,8ef3564e47efab9202d979bc54070dab
 "Invalid target entry identifier.","Ungültige Zieleintrags-Kennung.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,386af1eeefc34bc009fedfed19532d86
+"Only standalone collection entries can be linked as navigation items.","Nur eigenständige Sammlungseinträge können als Navigationselemente verknüpft werden.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,e4ec72d04179af58e0f3f709e4650a8e
 "Target entry does not match target entry type.","Zieleintrag stimmt nicht mit dem Zieleintragstyp überein.",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,c863d5687dea557f8a4dcb2f7a6437c8
 "Page Children",Unterseiten,,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,d7607e71bcedc8a34435cc7c317f23f0
 "(Unlinked Page)","(Nicht verknüpfte Seite)",,site/modules/Navigation/src/Hierarchy/NodePayloadMapper.php,9e3482ee80d6afc1edaf92fa7c3be94f
