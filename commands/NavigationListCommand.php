@@ -39,11 +39,12 @@ final class NavigationListCommand extends Command
 		}
 
 		$menus = $nav->menus();
+		$counts = $nav->countNodesByMenus($menus, true);
 		$rows = [];
 		$jsonMenus = [];
 
 		foreach ($menus as $menu) {
-			$nodeCount = $nav->countNodes($menu->handle, true);
+			$nodeCount = $counts[$menu->handle] ?? 0;
 
 			$rows[] = [
 				$menu->handle,

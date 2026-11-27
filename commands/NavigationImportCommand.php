@@ -109,15 +109,17 @@ final class NavigationImportCommand extends Command
 
 		info($dryRun
 			? sprintf(
-				'[Dry Run] Would import %d menu(s) and %d navigation node(s) using mode "%s".',
+				'[Dry Run] Would import %d menu(s) and %d navigation node(s) (%d skipped) using mode "%s".',
 				$stats['menus'],
 				$stats['nodes'],
+				$stats['skipped'],
 				$mode
 			)
 			: sprintf(
-				'Imported %d menu(s) and %d navigation node(s) using mode "%s".',
+				'Imported %d menu(s) and %d navigation node(s) (%d skipped) using mode "%s".',
 				$stats['menus'],
 				$stats['nodes'],
+				$stats['skipped'],
 				$mode
 			));
 

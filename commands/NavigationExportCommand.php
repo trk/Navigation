@@ -44,22 +44,34 @@ final class NavigationExportCommand extends Command
 		}
 
 		$menuOpt = $input->getOption('menu');
-		$menuHandle = is_string($menuOpt) && trim($menuOpt) !== ''
-			? MenuDefinition::normalizeHandle($menuOpt)
-			: null;
-
-		if ((bool) $input->getOption('stdout')) {
-			if ($asJson) {
-				return $this->outputJsonSuccess($output, [
-					'menu' => $menuHandle ?? 'all',
-					'bundle' => $nav->export($menuHandle),
-				]);
+		$menuHandle = null;
+		if (is_string($menuOpt) && trim($menuOpt) !== '') {
+			$normalizedMenu = MenuDefinition::normalizeHandle($menuOpt);
+			if ($normalizedMenu === '') {
+				return $this->failCommand($output, $asJson, 'invalid_handle', "Invalid menu handle '{$menuOpt}'.");
 			}
-			$output->writeln($nav->exportJson($menuHandle));
-			return Command::SUCCESS;
+			if ($nav->menu($normalizedMenu) === null) {
+				return $this->failCommand($output, $asJson, 'menu_not_found', "Navigation menu '{$normalizedMenu}' was not found.");
+			}
+			$menuHandle = $normalizedMenu;
 		}
 
-		$json = $nav->exportJson($menuHandle);
+		try {
+			if ((bool) $input->getOption('stdout')) {
+				if ($asJson) {
+					return $this->outputJsonSuccess($output, [
+						'menu' => $menuHandle ?? 'all',
+						'bundle' => $nav->export($menuHandle),
+					]);
+				}
+				$output->writeln($nav->exportJson($menuHandle));
+				return Command::SUCCESS;
+			}
+
+			$json = $nav->exportJson($menuHandle);
+		} catch (\Throwable $e) {
+			return $this->failCommand($output, $asJson, 'export_failed', $e->getMessage());
+		}
 
 		$pathArg = $input->getArgument('path');
 		$path = is_string($pathArg) ? trim($pathArg) : '';

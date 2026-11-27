@@ -31,7 +31,7 @@ final class MakeNavigationCommand extends Command
 			->addOption('icon', 'i', InputOption::VALUE_REQUIRED, 'Menu icon identifier', 'menu-2')
 			->addOption('db', null, InputOption::VALUE_NONE, 'Create the menu in the database instead of writing a YAML file')
 			->addOption('dry-run', null, InputOption::VALUE_NONE, 'Preview scaffold output without writing files or database records')
-			->addOption('force', 'f', InputOption::VALUE_NONE, 'Overwrite existing YAML file if present')
+			->addOption('force', 'f', InputOption::VALUE_NONE, 'Overwrite existing YAML file or database menu if present')
 			->addOption('json', null, InputOption::VALUE_NONE, 'Output result as JSON');
 	}
 
@@ -60,7 +60,11 @@ final class MakeNavigationCommand extends Command
 		$title = is_string($titleOpt) && trim($titleOpt) !== ''
 			? trim($titleOpt)
 			: ucwords(str_replace(['-', '_'], ' ', $handle));
-		$maxDepth = max(1, min(10, (int) ($input->getOption('max-depth') ?: 3)));
+		$rawDepthOpt = $input->getOption('max-depth');
+		$parsedDepth = is_scalar($rawDepthOpt) && trim((string) $rawDepthOpt) !== ''
+			? (int) $rawDepthOpt
+			: 3;
+		$maxDepth = max(1, min(10, $parsedDepth));
 		$icon = NavigationSelectorGuard::sanitizeIconName($input->getOption('icon')) ?: 'menu-2';
 		$asDb = (bool) $input->getOption('db');
 		$force = (bool) $input->getOption('force');
@@ -80,12 +84,16 @@ final class MakeNavigationCommand extends Command
 				info("[Dry Run] Would create database navigation menu '{$handle}'.");
 				return Command::SUCCESS;
 			}
-			$item = $nav->saveMenu([
-				'handle' => $handle,
-				'title' => $title,
-				'icon' => $icon,
-				'maxDepth' => $maxDepth,
-			]);
+			try {
+				$item = $nav->saveMenu([
+					'handle' => $handle,
+					'title' => $title,
+					'icon' => $icon,
+					'maxDepth' => $maxDepth,
+				]);
+			} catch (\Throwable $e) {
+				return $this->failCommand($output, $asJson, 'save_failed', $e->getMessage());
+			}
 
 			if ($asJson) {
 				return $this->outputJsonSuccess($output, [

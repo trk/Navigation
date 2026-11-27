@@ -40,9 +40,14 @@ final class NavigationClearCommand extends Command
 		}
 
 		$menuOpt = $input->getOption('menu');
-		$menuHandle = is_string($menuOpt) && trim($menuOpt) !== ''
-			? MenuDefinition::normalizeHandle($menuOpt)
-			: null;
+		$menuHandle = null;
+		if (is_string($menuOpt) && trim($menuOpt) !== '') {
+			$normalizedMenu = MenuDefinition::normalizeHandle($menuOpt);
+			if ($normalizedMenu === '') {
+				return $this->failCommand($output, $asJson, 'invalid_handle', "Invalid menu handle '{$menuOpt}'.");
+			}
+			$menuHandle = $normalizedMenu;
+		}
 
 		$nav->clearCache($menuHandle);
 
