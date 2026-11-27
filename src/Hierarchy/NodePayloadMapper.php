@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Totoglu\Navigation\Hierarchy;
 
 use ProcessWire\Entries;
+use ProcessWire\InputfieldReactLink;
 use ProcessWire\Page;
 use ProcessWire\Wire;
 use ProcessWire\WireException;
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
 use Totoglu\Entries\Language\EntryLanguageValue;
-use Totoglu\Entries\Link\LinkValueResolver;
 use Totoglu\Navigation\Entity\MenuDefinition;
 use Totoglu\Navigation\Entity\NodeType;
 use Totoglu\Navigation\Entity\PassiveKind;
@@ -141,7 +141,7 @@ final class NodePayloadMapper extends Wire
 	}
 
 	/**
-	 * Hydrate a virtual `InputfieldReactLink` (`LinkValueResolver`) payload from canonical node fields.
+	 * Hydrate a virtual `InputfieldReactLink` payload from canonical node fields.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -149,7 +149,7 @@ final class NodePayloadMapper extends Wire
 	{
 		$nodeType = NodeType::tryFromInput($node->get('node_type')) ?? NodeType::Page;
 		if (!$nodeType->isLinkLike()) {
-			return LinkValueResolver::normalizeRaw(null, 'page');
+			return InputfieldReactLink::normalizeValue(null, 'page');
 		}
 
 		$rawSuffix = NavigationSelectorGuard::sanitizeUrlSuffix((string) ($node->get('url_suffix') ?? ''));
@@ -170,7 +170,7 @@ final class NodePayloadMapper extends Wire
 		$rel = $sanitizedAttrs['rel'] ?? '';
 
 		if ($nodeType === NodeType::Page) {
-			return LinkValueResolver::normalizeRaw([
+			return InputfieldReactLink::normalizeValue([
 				'type' => 'page',
 				'pageId' => PageTargetAdapter::extractPageId($node),
 				'query' => $query,
@@ -181,10 +181,10 @@ final class NodePayloadMapper extends Wire
 		}
 
 		if ($nodeType === NodeType::Entry) {
-			return LinkValueResolver::normalizeRaw([
+			return InputfieldReactLink::normalizeValue([
 				'type' => 'entry',
-				'entryType' => trim((string) $node->get('target_entry_type')),
-				'entryId' => trim((string) $node->get('target_entry_id')),
+				'resourceType' => trim((string) $node->get('target_entry_type')),
+				'resourceId' => trim((string) $node->get('target_entry_id')),
 				'query' => $query,
 				'anchor' => $anchor,
 				'target' => $target,
@@ -203,7 +203,7 @@ final class NodePayloadMapper extends Wire
 			if (str_contains($mailBody, '?')) {
 				[$mailBody, $mailQuery] = explode('?', $mailBody, 2);
 			}
-			return LinkValueResolver::normalizeRaw([
+			return InputfieldReactLink::normalizeValue([
 				'type' => 'email',
 				'url' => $mailBody,
 				'query' => $mailQuery,
@@ -213,7 +213,7 @@ final class NodePayloadMapper extends Wire
 		}
 
 		if (stripos($rawUrl, 'tel:') === 0) {
-			return LinkValueResolver::normalizeRaw([
+			return InputfieldReactLink::normalizeValue([
 				'type' => 'tel',
 				'url' => substr($rawUrl, 4),
 				'target' => $target,
@@ -222,7 +222,7 @@ final class NodePayloadMapper extends Wire
 		}
 
 		if ($rawUrl === '' || $rawUrl === '#') {
-			return LinkValueResolver::normalizeRaw([
+			return InputfieldReactLink::normalizeValue([
 				'type' => 'url',
 				'url' => '',
 				'query' => $query,
@@ -254,7 +254,7 @@ final class NodePayloadMapper extends Wire
 			}
 		}
 
-		return LinkValueResolver::normalizeRaw([
+		return InputfieldReactLink::normalizeValue([
 			'type' => 'url',
 			'url' => $baseUrl === '#' ? '' : $baseUrl,
 			'query' => $urlQuery,
@@ -270,7 +270,7 @@ final class NodePayloadMapper extends Wire
 	 */
 	public static function applyLinkFieldToNode(EntryItem $node, mixed $rawLink): void
 	{
-		$norm = LinkValueResolver::normalizeRaw($rawLink, 'page');
+		$norm = InputfieldReactLink::normalizeValue($rawLink, 'page');
 		$suffix = '';
 		if ($norm['query'] !== '') {
 			$suffix .= '?' . ltrim($norm['query'], '?&');
@@ -298,8 +298,8 @@ final class NodePayloadMapper extends Wire
 
 			case 'entry':
 				$node->set('node_type', NodeType::Entry->value);
-				$node->set('target_entry_type', $norm['entryType']);
-				$node->set('target_entry_id', $norm['entryId']);
+				$node->set('target_entry_type', $norm['resourceType']);
+				$node->set('target_entry_id', $norm['resourceId']);
 				$node->set('url_suffix', $suffix);
 				break;
 
@@ -333,7 +333,7 @@ final class NodePayloadMapper extends Wire
 				if ($norm['url'] !== '') {
 					$combined = str_starts_with($norm['url'], '#')
 						? $norm['url']
-						: LinkValueResolver::appendQueryAndAnchor($norm['url'], $norm['query'], $norm['anchor']);
+						: self::appendQueryAndAnchor($norm['url'], $norm['query'], $norm['anchor']);
 				} elseif ($norm['anchor'] !== '') {
 					$combined = '#' . ltrim($norm['anchor'], '#');
 				} else {
@@ -545,5 +545,35 @@ final class NodePayloadMapper extends Wire
 		}
 
 		$node->set('custom_url', $defaultValue);
+	}
+
+	private static function appendQueryAndAnchor(string $baseHref, string $query, string $anchor): string
+	{
+		if ($baseHref === '') {
+			return '';
+		}
+
+		$existingAnchor = '';
+		$baseWithoutHash = $baseHref;
+		if (str_contains($baseHref, '#')) {
+			[$baseWithoutHash, $existingAnchor] = explode('#', $baseHref, 2);
+		}
+
+		$cleanQuery = ltrim(trim($query), '?&');
+		if ($cleanQuery !== '') {
+			$cleanQuery = (string) preg_replace('/[\x00-\x20\x7F]+/', '', $cleanQuery);
+			if ($cleanQuery !== '') {
+				$sep = str_contains($baseWithoutHash, '?') ? '&' : '?';
+				$baseWithoutHash .= $sep . $cleanQuery;
+			}
+		}
+
+		$cleanAnchor = ltrim(trim($anchor), '#');
+		$cleanAnchor = (string) preg_replace('/[^a-zA-Z0-9_\-.:]/', '', $cleanAnchor);
+		$finalAnchor = $cleanAnchor !== '' ? $cleanAnchor : $existingAnchor;
+
+		return $finalAnchor !== ''
+			? $baseWithoutHash . '#' . $finalAnchor
+			: $baseWithoutHash;
 	}
 }

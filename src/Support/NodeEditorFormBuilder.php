@@ -21,7 +21,6 @@ use ProcessWire\WireInputData;
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
 use Totoglu\Entries\Language\EntryLanguageValue;
-use Totoglu\Entries\Link\LinkValueResolver;
 use Totoglu\Entries\Schema\Blueprint;
 use Totoglu\Navigation\Entity\MenuDefinition;
 use Totoglu\Navigation\Entity\NavigationTree;
@@ -209,6 +208,19 @@ final class NodeEditorFormBuilder extends Wire
 		$linkField->readOnly = $isLocked;
 		$linkField->attr('data-rw-control', 'link');
 		$linkField->set('rwControl', 'link');
+		$linkField->set('linkConfig', [
+			'types' => ['page', 'entry', 'url', 'email', 'tel'],
+			'defaultType' => 'page',
+			'enableLabel' => false,
+			'enableAriaLabel' => false,
+			'enableTarget' => true,
+			'enableRel' => true,
+			'enableAnchor' => true,
+			'enableQuery' => true,
+			'typeLabels' => [
+				'entry' => $this->_('Content Entry'),
+			],
+		]);
 		$linkField->set('linkValue', $normLink);
 		$linkField->setAttribute('value', $normLink);
 		$fieldsByName['target_link'] = $linkField;
@@ -646,7 +658,7 @@ final class NodeEditorFormBuilder extends Wire
 		} else {
 			unset($errors['target_link'], $errors['target_page']);
 			$rawLink = $readPost('target_link') ?? NodePayloadMapper::hydrateLinkFieldFromNode($item);
-			$normLink = LinkValueResolver::normalizeRaw($rawLink, 'page');
+			$normLink = InputfieldReactLink::normalizeValue($rawLink, 'page');
 			$postedAttrs = NavigationSelectorGuard::sanitizeAttributes($item->getUnformatted('custom_attributes'));
 			foreach (['rel'] as $attrKey) {
 				$prevVal = $prevAttrs[$attrKey] ?? '';
@@ -658,7 +670,7 @@ final class NodeEditorFormBuilder extends Wire
 			}
 			NodePayloadMapper::applyLinkFieldToNode($item, $normLink);
 
-			if (LinkValueResolver::isEmpty($normLink) && $effectiveTitle === '') {
+			if (InputfieldReactLink::isEmptyValue($normLink) && $effectiveTitle === '') {
 				$errors['target_link'] = $this->_('Please select a link target or enter a menu label.');
 			}
 		}
