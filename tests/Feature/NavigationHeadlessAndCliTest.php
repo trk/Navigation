@@ -208,7 +208,7 @@ test('NavigationHeadlessProvider exposes /navigation, /navigation/{handle}, brea
 		->and($lockedReorderRes->errors[0]['message'] ?? '')->toContain('locked');
 
 	$lockedItem->removeStatus(\Totoglu\Entries\Entity\EntryItem::STATUS_LOCKED);
-	$nav->saveNode($lockedItem);
+	$nav->entries()->save($lockedItem);
 
 	$config = wire('config');
 	$prevDemo = $config->demo;

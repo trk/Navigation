@@ -580,6 +580,8 @@ test('MarkupNavigation presets, wrapper tags, dropdownAria, hybrid ancestor brea
 		'separator' => '/',
 	]);
 	expect($trimmedCrumbsHtml)->toContain('Bespoke Services')
+		->and($trimmedCrumbsHtml)->toContain('<a ')
+		->and($trimmedCrumbsHtml)->not->toContain('aria-current="page"')
 		->and($trimmedCrumbsHtml)->not->toContain('Charter Management')
 		->and($trimmedCrumbsHtml)->not->toContain('nav-breadcrumb-sep');
 

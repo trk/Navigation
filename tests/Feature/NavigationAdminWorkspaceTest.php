@@ -1563,6 +1563,7 @@ test('ProcessNavigation handles custom YAML InputfieldFileAjax uploads with IDOR
 	$yamlDir = rtrim((string) $config->paths->site, '/') . '/navigation';
 	$yamlFile = "{$yamlDir}/{$menuHandle}.yaml";
 	$yamlCreatedDir = false;
+	$menuDef = null;
 	$dispatchedEvents = [];
 	$eventHookId = $wire->addHookAfter('Navigation::dispatchEvent', static function (\ProcessWire\HookEvent $event) use (&$dispatchedEvents): void {
 		$dispatchedEvents[] = [
@@ -1707,8 +1708,10 @@ YAML);
 		$react = \ProcessWire\React::instance($nav);
 		$treePresenceKey = 'navigation:tree:' . $menuHandle;
 		$nodePresenceKey = 'entry:' . $bp->name . ':' . $node->id;
-		$treeInit = $react->handlePresenceAction(['action' => 'heartbeat', 'resourceKey' => $treePresenceKey, 'clientId' => 'nav-test-client']);
-		$nodeInit = $react->handlePresenceAction(['action' => 'heartbeat', 'resourceKey' => $nodePresenceKey, 'clientId' => 'nav-test-client']);
+		$treePresenceToken = $react->issuePresenceToken($treePresenceKey);
+		$nodePresenceToken = $react->issuePresenceToken($nodePresenceKey);
+		$treeInit = $react->handlePresenceAction(['action' => 'heartbeat', 'presenceToken' => $treePresenceToken, 'clientId' => 'nav-test-client']);
+		$nodeInit = $react->handlePresenceAction(['action' => 'heartbeat', 'presenceToken' => $nodePresenceToken, 'clientId' => 'nav-test-client']);
 		expect($treeInit['ok'] ?? false)->toBeTrue()
 			->and($nodeInit['ok'] ?? false)->toBeTrue();
 
@@ -1725,15 +1728,15 @@ YAML);
 		$process->execute();
 		$clearRequest();
 
-		$treePresencePoll = $react->handlePresenceAction(['action' => 'heartbeat', 'resourceKey' => $treePresenceKey, 'clientId' => 'nav-test-client']);
-		$nodePresencePoll = $react->handlePresenceAction(['action' => 'heartbeat', 'resourceKey' => $nodePresenceKey, 'clientId' => 'nav-test-client']);
+		$treePresencePoll = $react->handlePresenceAction(['action' => 'heartbeat', 'presenceToken' => $treePresenceToken, 'clientId' => 'nav-test-client']);
+		$nodePresencePoll = $react->handlePresenceAction(['action' => 'heartbeat', 'presenceToken' => $nodePresenceToken, 'clientId' => 'nav-test-client']);
 		expect((int) ($treePresencePoll['presence']['lastSaved']['version'] ?? 0))->toBeGreaterThan(0)
 			->and((int) ($treePresencePoll['presence']['lastSaved']['savedAt'] ?? 0))->toBeGreaterThan(0)
 			->and((int) ($nodePresencePoll['presence']['lastSaved']['version'] ?? 0))->toBeGreaterThan(0)
 			->and((int) ($nodePresencePoll['presence']['lastSaved']['savedAt'] ?? 0))->toBeGreaterThan(0);
 
-		$react->handlePresenceAction(['action' => 'leave', 'resourceKey' => $treePresenceKey, 'clientId' => 'nav-test-client']);
-		$react->handlePresenceAction(['action' => 'leave', 'resourceKey' => $nodePresenceKey, 'clientId' => 'nav-test-client']);
+		$react->handlePresenceAction(['action' => 'leave', 'presenceToken' => $treePresenceToken, 'clientId' => 'nav-test-client']);
+		$react->handlePresenceAction(['action' => 'leave', 'presenceToken' => $nodePresenceToken, 'clientId' => 'nav-test-client']);
 
 		// 4. serializeTreeBranch exposes locked=true and disables draggable/canIndent/canOutdent for STATUS_LOCKED nodes
 		$unlockedSibling = $nav->createNode($menuHandle, [
@@ -1811,13 +1814,23 @@ YAML);
 		} else {
 			$_SERVER['REQUEST_METHOD'] = $prevMethod;
 		}
-		$nav->deleteMenu($otherHandle, true);
-		$nav->deleteMenu($menuHandle, true);
-		if (is_file($yamlFile)) {
-			@unlink($yamlFile);
-		}
-		if ($yamlCreatedDir && is_dir($yamlDir) && count(@scandir($yamlDir) ?: []) <= 2) {
-			@rmdir($yamlDir);
+		try {
+			$nav->deleteMenu($otherHandle, true);
+			$unlockTypes = implode('|', \Totoglu\Navigation\Schema\NavigationBlueprints::registeredNodeTypes($entries, $menuDef));
+			foreach ($entries->find('type=' . $unlockTypes . ', menu_handle=' . $menuHandle . ', include=all, limit=100') as $n) {
+				if ($n instanceof \Totoglu\Entries\Entity\EntryItem && $n->hasStatus(\Totoglu\Entries\Entity\EntryItem::STATUS_LOCKED)) {
+					$n->removeStatus(\Totoglu\Entries\Entity\EntryItem::STATUS_LOCKED);
+					$entries->save($n);
+				}
+			}
+			$nav->deleteMenu($menuHandle, true);
+		} finally {
+			if (is_file($yamlFile)) {
+				@unlink($yamlFile);
+			}
+			if ($yamlCreatedDir && is_dir($yamlDir) && count(@scandir($yamlDir) ?: []) <= 2) {
+				@rmdir($yamlDir);
+			}
 		}
 		$nav->clearCache();
 		if ($prevUser && $prevUser->id) {

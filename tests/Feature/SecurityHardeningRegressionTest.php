@@ -47,6 +47,7 @@ test('Security hardening: SYSTEM_KEYS containment, FieldSensitivityPolicy export
 	$tempRoles = [];
 	$tempUsers = [];
 	$tempPerms = [];
+	$restrictedBp = null;
 
 	try {
 		// 1. YAML custom field merge blocks all EntryItem::SYSTEM_KEYS (status, parent_id, type, created_users_id)
@@ -211,6 +212,9 @@ YAML);
 		if ($prevUser && $prevUser->id) {
 			$users->setCurrentUser($prevUser);
 		}
+		if (is_string($restrictedBp) && $entries->registry()->has($restrictedBp)) {
+			$entries->purgeTypes([$restrictedBp]);
+		}
 		foreach ($tempUsers as $u) {
 			if ($u && $u->id) {
 				$users->delete($u);
@@ -242,6 +246,10 @@ test('Security hardening: STATUS_LOCKED blocks cascade delete, CLI CSRF/AJAX enf
 
 	$suffix = substr(uniqid('', false), -6);
 	$menuHandle = 'sec_ops_' . $suffix;
+	$tmpDir = '';
+	$targetFile = '';
+	$symlinkFile = '';
+	$oversizeFile = '';
 
 	try {
 		$nav->saveMenu([
@@ -263,7 +271,7 @@ test('Security hardening: STATUS_LOCKED blocks cascade delete, CLI CSRF/AJAX enf
 
 		// Unlocking child lets cascade delete succeed
 		$lockedChild->removeStatus(EntryItem::STATUS_LOCKED);
-		$nav->saveNode($lockedChild);
+		$entries->save($lockedChild);
 		expect($nav->deleteNode($parent->id, true))->toBe(2);
 
 		// 2. CLI POST without CSRF token throws WireCSRFException on execute() and executeEditMenu()
@@ -370,11 +378,19 @@ test('Security hardening: STATUS_LOCKED blocks cascade delete, CLI CSRF/AJAX enf
 		$oversizeJson = json_decode($oversizeOut->fetch(), true);
 		expect($oversizeJson['ok'])->toBeFalse()
 			->and($oversizeJson['error']['code'] ?? '')->toBe('import_failed');
-		@unlink($symlinkFile);
-		@unlink($targetFile);
-		@unlink($oversizeFile);
-		@rmdir($tmpDir);
 	} finally {
+		if ($symlinkFile !== '' && (is_link($symlinkFile) || is_file($symlinkFile))) {
+			@unlink($symlinkFile);
+		}
+		if ($targetFile !== '' && is_file($targetFile)) {
+			@unlink($targetFile);
+		}
+		if ($oversizeFile !== '' && is_file($oversizeFile)) {
+			@unlink($oversizeFile);
+		}
+		if ($tmpDir !== '' && is_dir($tmpDir)) {
+			@rmdir($tmpDir);
+		}
 		$config->protectCSRF = $prevProtectCsrf;
 		$input->post->removeAll();
 		$_POST = [];

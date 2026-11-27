@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use ProcessWire\Entries;
 use ProcessWire\Headless;
+use ProcessWire\Language;
 use ProcessWire\Navigation;
 use ProcessWire\Page;
 use ProcessWire\ProcessNavigation;
@@ -11,19 +12,31 @@ use ProcessWire\React;
 use ProcessWire\WireCache;
 use ProcessWire\WireException;
 use ProcessWire\WirePermissionException;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
+use Totoglu\Entries\Language\EntryLanguageValue;
 use Totoglu\Entries\Media\EntryFilesManager;
 use Totoglu\Entries\Schema\Blueprint;
 use Totoglu\Headless\Auth\HeadlessPrincipal;
 use Totoglu\Headless\Context\TransformationContext;
 use Totoglu\Headless\Http\HeadlessRequest;
+use Totoglu\Navigation\Commands\MakeNavigationCommand;
+use Totoglu\Navigation\Commands\NavigationClearCommand;
+use Totoglu\Navigation\Commands\NavigationExportCommand;
+use Totoglu\Navigation\Commands\NavigationImportCommand;
 use Totoglu\Navigation\Entity\MenuDefinition;
+use Totoglu\Navigation\Entity\NavigationNode;
+use Totoglu\Navigation\Entity\NavigationTree;
 use Totoglu\Navigation\Integration\Headless\Integration as HeadlessIntegration;
 use Totoglu\Navigation\Integration\Headless\NavigationHeadlessProvider;
+use Totoglu\Navigation\Schema\MenuRegistry;
 use Totoglu\Navigation\Schema\NavigationBlueprints;
+use Totoglu\Navigation\Security\NavigationSelectorGuard;
 use Totoglu\Navigation\Support\NavigationTreePresenter;
 use Totoglu\Navigation\Support\NodeEditorFormBuilder;
+use Totoglu\Navigation\Transfer\NavigationPorter;
 use Totoglu\React\Icon\IconManager;
 use function ProcessWire\bootNavigationForTesting;
 use function ProcessWire\wire;
@@ -193,6 +206,7 @@ test('3. P0-3: Unpublishing a parent node hides its published subtree on fronten
 		$nav->clearCache();
 	}
 });
+
 
 test('4. P0-4: TreeBuilder redacts sensitive custom YAML fields and GET /api/v1/navigation/{handle} returns sanitized menu metadata', function (): void {
 	$wire = wire();
@@ -730,20 +744,27 @@ test('9. P1-6/P1-4: STATUS_LOCKED blocks NavigationPorter upsert/replace, NodeHi
 		// 2. moveNodeSibling() attempting to swap adjacent unlocked node past locked neighbor is rejected
 		expect(fn () => $nav->moveNodeSibling($adjacentNode->id, -1))->toThrow(WireException::class);
 
-		// 3. reorderTree() succeeds WITHOUT resaving unchanged locked node (modified stays untouched)
-		$lockedBeforeMod = (int) $entries->get($lockedNode->id)?->modified;
-		sleep(1);
+		// 3. reorderTree() succeeds WITHOUT resaving unchanged locked node
+		$savedIds = [];
+		$saveSpyId = $entries->addHookAfter('saved', static function (\ProcessWire\HookEvent $e) use (&$savedIds): void {
+			$savedItem = $e->arguments(0);
+			if ($savedItem instanceof EntryItem) {
+				$savedIds[] = strtolower($savedItem->id);
+			}
+		});
 		$extraNode = $nav->createNode($handle, ['node_type' => 'url', 'title' => 'Extra Node', 'custom_url' => '/extra/']);
 		$extraNode->sort = 2;
 		$nav->saveNode($extraNode);
+		$savedIds = [];
 
 		$reordered = $nav->reorderTree($handle, [
 			['id' => $lockedNode->id, 'parent_id' => '', 'sort' => 0],
 			['id' => $extraNode->id, 'parent_id' => '', 'sort' => 1],
 			['id' => $adjacentNode->id, 'parent_id' => '', 'sort' => 2],
 		]);
+		$entries->removeHook($saveSpyId);
 		expect($reordered)->toBe(2)
-			->and((int) $entries->get($lockedNode->id)?->modified)->toBe($lockedBeforeMod);
+			->and($savedIds)->not->toContain(strtolower($lockedNode->id));
 
 		// 4. Porter import upsert skips locked node without stripping lock; replace dry-run rejects
 		$upsertRes = $nav->import([
@@ -1478,9 +1499,9 @@ test('17. P1-2 regression: NavigationTreeCache stores reverse dependency indexes
 		$nav->tree($primaryHandle, ['currentUrl' => '/']);
 		$nav->tree($secondaryHandle, ['currentUrl' => '/']);
 
-		$readIndexExpirations = static function () use ($database): array {
-			$pageKey = Navigation::CACHE_NAMESPACE . '____menu_page_index';
-			$entryKey = Navigation::CACHE_NAMESPACE . '____menu_entry_index';
+		$readIndexExpirations = static function (string $handle) use ($database): array {
+			$pageKey = Navigation::CACHE_NAMESPACE . '____menu_page_index:' . $handle;
+			$entryKey = Navigation::CACHE_NAMESPACE . '____menu_entry_index:' . $handle;
 			$stmt = $database->prepare('SELECT `name`, `expires` FROM `caches` WHERE `name` IN (:p, :e)');
 			$stmt->bindValue(':p', $pageKey, \PDO::PARAM_STR);
 			$stmt->bindValue(':e', $entryKey, \PDO::PARAM_STR);
@@ -1496,15 +1517,23 @@ test('17. P1-2 regression: NavigationTreeCache stores reverse dependency indexes
 			return $rows;
 		};
 
-		$initialExpirations = $readIndexExpirations();
-		expect($initialExpirations)->toHaveKey(Navigation::CACHE_NAMESPACE . '____menu_page_index', WireCache::expireNever)
-			->and($initialExpirations)->toHaveKey(Navigation::CACHE_NAMESPACE . '____menu_entry_index', WireCache::expireNever);
+		$primaryPageKey = Navigation::CACHE_NAMESPACE . '____menu_page_index:' . $primaryHandle;
+		$primaryEntryKey = Navigation::CACHE_NAMESPACE . '____menu_entry_index:' . $primaryHandle;
+		$secondaryPageKey = Navigation::CACHE_NAMESPACE . '____menu_page_index:' . $secondaryHandle;
 
-		// Clearing another menu re-writes shared indexes and must also preserve WireCache::expireNever
+		$initialPrimary = $readIndexExpirations($primaryHandle);
+		$initialSecondary = $readIndexExpirations($secondaryHandle);
+		expect($initialPrimary)->toHaveKey($primaryPageKey, WireCache::expireNever)
+			->and($initialPrimary)->toHaveKey($primaryEntryKey, WireCache::expireNever)
+			->and($initialSecondary)->toHaveKey($secondaryPageKey, WireCache::expireNever);
+
+		// Clearing another menu deletes only that menu's per-menu indexes and leaves primary indexes intact with WireCache::expireNever
 		$nav->clearCache($secondaryHandle);
-		$afterDeleteExpirations = $readIndexExpirations();
-		expect($afterDeleteExpirations)->toHaveKey(Navigation::CACHE_NAMESPACE . '____menu_page_index', WireCache::expireNever)
-			->and($afterDeleteExpirations)->toHaveKey(Navigation::CACHE_NAMESPACE . '____menu_entry_index', WireCache::expireNever);
+		$afterDeletePrimary = $readIndexExpirations($primaryHandle);
+		$afterDeleteSecondary = $readIndexExpirations($secondaryHandle);
+		expect($afterDeletePrimary)->toHaveKey($primaryPageKey, WireCache::expireNever)
+			->and($afterDeletePrimary)->toHaveKey($primaryEntryKey, WireCache::expireNever)
+			->and($afterDeleteSecondary)->toBe([]);
 	} finally {
 		$nav->deleteMenu($primaryHandle, true);
 		$nav->deleteMenu($secondaryHandle, true);
@@ -1669,6 +1698,1645 @@ test('19. P0-1 regression: age-filtered Entries::emptyTrash("navigation-menus", 
 	} finally {
 		$nav->deleteMenu($oldHandle, true);
 		$nav->deleteMenu($recentHandle, true);
+		$nav->clearCache();
+	}
+});
+
+test('20. Cycle 1 P1-1 regression: trashed published nodes (STATUS_PUBLISHED | STATUS_TRASH) are excluded from tree, render, export, countNodes(false), and orphan deletion', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$suffix = substr(uniqid('', false), -6);
+	$handle = 'p1_trash_status_' . $suffix;
+
+	try {
+		$nav->saveMenu(['handle' => $handle, 'title' => 'Trash Bitmask Menu', 'maxDepth' => 3]);
+		$liveNode = $nav->createNode($handle, ['node_type' => 'url', 'title' => 'Live Item', 'custom_url' => '/live/']);
+		$nav->saveNode($liveNode);
+
+		$trashedPublished = $nav->createNode($handle, ['node_type' => 'url', 'title' => 'Trashed Published Item', 'custom_url' => '/trashed-pub/']);
+		$nav->saveNode($trashedPublished);
+		expect($entries->trash($trashedPublished))->toBeTrue();
+
+		// Confirm status has both PUBLISHED (1) and TRASH (8) bits
+		$reloadedTrash = $entries->get($trashedPublished->id);
+		expect($reloadedTrash?->isTrash())->toBeTrue()
+			->and($reloadedTrash?->isUnpublished())->toBeFalse();
+
+		expect($nav->countNodes($handle, false))->toBe(1)
+			->and($nav->countNodes($handle, true))->toBe(1);
+
+		$tree = $nav->tree($handle, ['includeHiddenNodes' => true, 'noCache' => true]);
+		expect($tree->totalCount())->toBe(1)
+			->and($nav->render($handle, ['noCache' => true]))->not->toContain('Trashed Published Item');
+
+		$exported = $nav->export($handle);
+		expect($exported['menus'][0]['nodes'] ?? [])->toHaveCount(1);
+
+		// Orphan non-cascade deletion of $liveNode does not promote/touch trashed nodes even when menu is gone
+		$trashedChild = $nav->createNode($handle, [
+			'parent_node_id' => $liveNode->id,
+			'node_type' => 'url',
+			'title' => 'Trashed Child',
+			'custom_url' => '/trashed-child/',
+		]);
+		$nav->saveNode($trashedChild);
+		expect($entries->trash($trashedChild))->toBeTrue();
+
+		// Delete menu row cleanly while preserving nodes to exercise orphan index path via deleteNode(..., false)
+		$menuEntry = $entries->findOne('type=' . NavigationBlueprints::TYPE_MENUS . ', handle=' . $handle . ', include=all');
+		expect($menuEntry)->toBeInstanceOf(EntryItem::class);
+		$nav->deleteMenu($handle, false);
+		$orphanResult = $nav->deleteNode($liveNode->id, false);
+		expect($orphanResult)->toBe(1);
+		$keptTrashedChild = $entries->get($trashedChild->id);
+		expect($keptTrashedChild?->isTrash())->toBeTrue();
+	} finally {
+		foreach ([$liveNode ?? null, $trashedPublished ?? null, $trashedChild ?? null] as $n) {
+			if ($n instanceof EntryItem && $entries->get($n->id) !== null) {
+				$entries->delete($n->id);
+			}
+		}
+		$nav->deleteMenu($handle, true);
+		$nav->clearCache();
+	}
+});
+
+test('21. Cycle 1 P1-2/P1-3/P3-2 regression: blocks target_entry_id selector injection & oracle, strips unviewable/sensitive getCustom, and hides restricted fields in toPublicArray()', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$suffix = substr(uniqid('', false), -6);
+	$handle = 'p1_sec_acl_' . $suffix;
+	$hiddenSysBp = 'nav-sys-secret-' . $suffix;
+	$restrictedBp = 'nav_p1_priv_' . $suffix;
+	$yamlDir = sys_get_temp_dir() . '/pw-nav-sec-' . $suffix;
+	@mkdir($yamlDir, 0775, true);
+	$yamlFile = $yamlDir . '/' . $handle . '.yaml';
+
+	try {
+		file_put_contents($yamlFile, <<<YAML
+title: "Sec ACL Menu"
+fields:
+  badge_text:
+    type: text
+    label: "Public Badge"
+  api_secret:
+    type: secret
+    label: "API Secret"
+  staff_note:
+    type: text
+    label: "Staff Note"
+    viewRoles:
+      - superuser
+YAML);
+		$nav->addPath($yamlDir);
+
+		$entries->register($hiddenSysBp, [
+			'title' => 'Hidden Sys Secret',
+			'kind' => 'collection',
+			'hidden' => true,
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'collection', true);
+		$sysItem = $entries->create($hiddenSysBp, ['title' => 'Top Secret Record']);
+		$entries->save($sysItem);
+
+		$entries->register($restrictedBp, [
+			'title' => 'Draft Collection',
+			'kind' => 'collection',
+			'publishable' => true,
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'collection', false);
+		$unpubItem = $entries->create($restrictedBp, ['title' => 'Unpublished Confidential Title']);
+		$unpubItem->status = EntryItem::STATUS_UNPUBLISHED;
+		$entries->save($unpubItem);
+
+		// 1. P1-2: Selector injection in target_entry_id is rejected before Entries::get() runs
+		expect(fn () => $nav->createNode($handle, [
+			'node_type' => 'entry',
+			'target_entry_type' => '',
+			'target_entry_id' => 'type=' . $hiddenSysBp . ', title^=Top, include=all',
+		]))->toThrow(WireException::class, 'Invalid target entry identifier.');
+
+		$injNode = $nav->createNode($handle, [
+			'node_type' => 'url',
+			'title' => 'Safe Before Tamper',
+			'custom_url' => '/safe/',
+		]);
+		$injNode->set('node_type', 'entry');
+		$injNode->set('target_entry_type', '');
+		$injNode->set('target_entry_id', 'type=' . $hiddenSysBp . ', title^=Top, include=all');
+		expect(fn () => $nav->saveNode($injNode))->toThrow(WireException::class, 'Invalid target entry identifier.');
+
+		// Direct save bypassing createNode targeting unpublished entry does not exfiltrate confidential title
+		$nodeWithUnpub = $nav->createNode($handle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $restrictedBp,
+			'target_entry_id' => $unpubItem->id,
+			'badge_text' => 'Public',
+			'api_secret' => 's3cr3t-value',
+			'staff_note' => 'Admin Only',
+		]);
+		// Simulate unprivileged editor saving the node: verify guest/limited user does not hydrate unpublished title
+		$prevUser = $wire->user;
+		$guest = $wire->users->getGuestUser();
+		$wire->users->setCurrentUser($guest);
+		try {
+			$guestNode = $nav->createNode($handle, [
+				'node_type' => 'entry',
+				'target_entry_type' => $restrictedBp,
+				'target_entry_id' => $unpubItem->id,
+			]);
+			expect((string) $guestNode->get('title'))->not->toContain('Unpublished Confidential Title');
+
+			// EntryTargetAdapter ignores persisted selector metacharacters cleanly
+			$tamperedNode = $nav->createNode($handle, ['node_type' => 'url', 'title' => 'Tampered', 'custom_url' => '/ok/']);
+			$tamperedNode->set('node_type', 'entry');
+			$tamperedNode->set('target_entry_id', 'type=' . $restrictedBp . ', include=all');
+			$adapter = new \Totoglu\Navigation\Resolution\EntryTargetAdapter();
+			$ctx = new \Totoglu\Navigation\Resolution\ResolutionContext(
+				menu: $nav->menu($handle),
+				entries: $entries,
+				pages: $wire->pages,
+				sanitizer: $wire->sanitizer,
+			);
+			$resolvedTampered = $adapter->resolve($tamperedNode, $ctx);
+			expect($resolvedTampered->visible)->toBeFalse()
+				->and($resolvedTampered->entryId)->toBe('');
+		} finally {
+			$wire->users->setCurrentUser($prevUser);
+		}
+
+		// Non-UUID parent_node_id is rejected immediately in createNode()
+		expect(fn () => $nav->createNode($handle, [
+			'parent_node_id' => 'type=navigation-nodes, limit=1',
+			'node_type' => 'url',
+			'title' => 'Bad Parent',
+			'custom_url' => '/bad/',
+		]))->toThrow(WireException::class);
+
+		// 2. P1-3 & P3-2: getCustom() never falls back to backing EntryItem, viewRoles omitted for guests, and toPublicArray() hides sensitive/restricted fields
+		$nav->saveNode($nodeWithUnpub);
+		$wire->users->setCurrentUser($guest);
+		try {
+			$liveTree = $nav->tree($handle, ['includeHiddenNodes' => true, 'noCache' => true]);
+			$resolved = $liveTree->findById($nodeWithUnpub->id);
+			expect($resolved)->not->toBeNull()
+				->and($resolved?->getCustom('badge_text'))->toBe('Public')
+				->and($resolved?->getCustom('api_secret', 'REDACTED'))->toBe('REDACTED')
+				->and($resolved?->getCustom('staff_note', 'HIDDEN'))->toBe('HIDDEN')
+				->and($resolved?->getCustom('created_users_id', 'NOPE'))->toBe('NOPE');
+		} finally {
+			$wire->users->setCurrentUser($prevUser);
+		}
+
+		$publicMeta = $nav->menu($handle)?->toPublicArray();
+		expect($publicMeta['customFields'] ?? [])->toBe(['badge_text']);
+	} finally {
+		$nav->deleteMenu($handle, true);
+		foreach ([$hiddenSysBp, $restrictedBp] as $bp) {
+			if ($entries->registry()->has($bp)) {
+				$entries->purgeTypes([$bp]);
+			}
+		}
+		if (is_file($yamlFile)) {
+			@unlink($yamlFile);
+		}
+		if (is_dir($yamlDir)) {
+			@rmdir($yamlDir);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('22. Cycle 1 P1-4 regression: BreadcrumbBuilder localizes Home, hybrid remainingPages, and ancestor fallback titles under explicit language', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$languages = $wire->languages;
+	$pages = $wire->pages;
+	$user = $wire->user;
+
+	$secondaryLang = null;
+	if ($languages !== null) {
+		foreach ($languages as $lang) {
+			if ($lang instanceof Language && !$lang->isDefault()) {
+				$secondaryLang = $lang;
+				break;
+			}
+		}
+	}
+	expect($secondaryLang)->toBeInstanceOf(Language::class);
+
+	$home = $pages->get(1);
+	$home->of(false);
+	$prevHomeTrTitle = $home->hasHook('getLanguageValue()') ? $home->getLanguageValue($secondaryLang, 'title') : '';
+	$prevUserLang = $user->language ?? null;
+	$suffix = substr(uniqid('', false), -6);
+	$handle = 'p1_crumb_lang_' . $suffix;
+	$sectionPage = null;
+	$childPage = null;
+
+	try {
+		if ($languages !== null) {
+			$user->language = $languages->getDefault();
+		}
+		if ($home->hasHook('getLanguageValue()')) {
+			$home->setLanguageValue($secondaryLang, 'title', 'Ana Sayfa ' . $suffix);
+			$home->save();
+		}
+
+		$sectionPage = $pages->add('page', $home, [
+			'title' => 'Products ' . $suffix,
+			'name' => 'nav-crumb-sec-' . $suffix,
+		]);
+		$sectionPage->of(false);
+		if ($sectionPage->hasHook('getLanguageValue()')) {
+			$sectionPage->setLanguageValue($secondaryLang, 'title', 'Urunler ' . $suffix);
+			$sectionPage->save();
+		}
+
+		$childPage = $pages->add('page', $sectionPage, [
+			'title' => 'Yachts ' . $suffix,
+			'name' => 'nav-crumb-child-' . $suffix,
+		]);
+		$childPage->of(false);
+		if ($childPage->hasHook('getLanguageValue()')) {
+			$childPage->setLanguageValue($secondaryLang, 'title', 'Yatlar ' . $suffix);
+			$childPage->save();
+		}
+
+		// Menu contains only $sectionPage (not Home, not $childPage) -> BreadcrumbBuilder renders Home + Node + hybrid remainingPage ($childPage)
+		$nav->saveMenu(['handle' => $handle, 'title' => 'Localized Breadcrumbs', 'maxDepth' => 3]);
+		$secNode = $nav->createNode($handle, [
+			'node_type' => 'page',
+			'target_page' => (int) $sectionPage->id,
+			'override_title' => false,
+		]);
+		$nav->saveNode($secNode);
+
+		$hybridCrumbs = $nav->breadcrumbs($childPage, ['menu' => $handle, 'language' => $secondaryLang]);
+		$hybridTitles = array_map(static fn ($c): string => $c->title, $hybridCrumbs->items());
+		expect($hybridTitles)->toBe([
+			'Ana Sayfa ' . $suffix,
+			'Urunler ' . $suffix,
+			'Yatlar ' . $suffix,
+		]);
+
+		// Fallback ancestor mode (empty menu / no matching tree) also localizes Home, parent, and current page titles
+		$emptyHandle = 'p1_crumb_empty_' . $suffix;
+		$nav->saveMenu(['handle' => $emptyHandle, 'title' => 'Empty Menu', 'maxDepth' => 3]);
+		$fallbackCrumbs = $nav->breadcrumbs($childPage, ['menu' => $emptyHandle, 'language' => $secondaryLang]);
+		$fallbackTitles = array_map(static fn ($c): string => $c->title, $fallbackCrumbs->items());
+		expect($fallbackTitles)->toBe([
+			'Ana Sayfa ' . $suffix,
+			'Urunler ' . $suffix,
+			'Yatlar ' . $suffix,
+		]);
+		$nav->deleteMenu($emptyHandle, true);
+
+		// $user->language remains restored to default after breadcrumbs()
+		expect((int) ($user->language?->id ?? 0))->toBe((int) ($languages?->getDefault()?->id ?? 0));
+	} finally {
+		if ($home->hasHook('getLanguageValue()')) {
+			$home->of(false);
+			$home->setLanguageValue($secondaryLang, 'title', $prevHomeTrTitle);
+			$home->save();
+		}
+		if ($prevUserLang instanceof Language) {
+			$user->language = $prevUserLang;
+		}
+		$nav->deleteMenu($handle, true);
+		if ($childPage instanceof Page && $childPage->id) {
+			$pages->delete($childPage, true);
+		}
+		if ($sectionPage instanceof Page && $sectionPage->id) {
+			$pages->delete($sectionPage, true);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('23. Cycle 1 P2-1/P2-3 regression: NavigationTreeCache isolates L1 across rolled-back transactions and PageSyncManager coalesces saveMany invalidations', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$suffix = substr(uniqid('', false), -6);
+	$handle = 'p2_tx_l1_' . $suffix;
+
+	try {
+		$nav->saveMenu(['handle' => $handle, 'title' => 'L1 TX Isolation', 'maxDepth' => 3, 'cacheTtl' => 600]);
+		$n1 = $nav->createNode($handle, ['node_type' => 'url', 'title' => 'Original Title', 'custom_url' => '/orig/']);
+		$nav->saveNode($n1);
+		$n2 = $nav->createNode($handle, ['node_type' => 'url', 'title' => 'Second Node', 'custom_url' => '/two/']);
+		$nav->saveNode($n2);
+
+		// Populate L1 with original state
+		expect($nav->tree($handle, ['currentUrl' => '/'])->findById($n1->id)?->title)->toBe('Original Title');
+
+		// Mutate inside a transaction, resolve tree() inside transaction, then roll back via exception
+		try {
+			$entries->transaction(function () use ($entries, $n1, $nav, $handle): void {
+				$n1->set('title', 'Uncommitted Rolled Back Title');
+				$entries->save($n1);
+				expect($nav->tree($handle, ['currentUrl' => '/'])->findById($n1->id)?->title)->toBe('Uncommitted Rolled Back Title');
+				throw new \RuntimeException('Force rollback');
+			});
+		} catch (\RuntimeException) {
+		}
+
+		// After rollback, L1/L2 must NEVER return the uncommitted rolled-back title
+		expect($nav->tree($handle, ['currentUrl' => '/'])->findById($n1->id)?->title)->toBe('Original Title');
+
+		// P2-3: Entries::saveMany coalesces WireCache invalidations into a single pass
+		$clearCount = 0;
+		$spyId = $nav->addHookAfter('clearCache', static function () use (&$clearCount): void {
+			$clearCount++;
+		});
+		$n1->set('title', 'Bulk Updated 1');
+		$n2->set('title', 'Bulk Updated 2');
+		$entries->saveMany([$n1, $n2]);
+		$nav->removeHook($spyId);
+		expect($clearCount)->toBe(1)
+			->and($nav->tree($handle, ['currentUrl' => '/'])->findById($n1->id)?->title)->toBe('Bulk Updated 1')
+			->and($nav->tree($handle, ['currentUrl' => '/'])->findById($n2->id)?->title)->toBe('Bulk Updated 2');
+	} finally {
+		$nav->deleteMenu($handle, true);
+		$nav->clearCache();
+	}
+});
+
+
+test('24. Cycle 1 P2-2/P3-2 regression: STATUS_LOCKED guards menus, sibling/descendant mutations, drawer cascade errors, and ProcessNavigation POST fails closed on unauthorized menu', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$suffix = substr(uniqid('', false), -6);
+	$lockedMenuHandle = 'p2_locked_m_' . $suffix;
+	$parentMenuHandle = 'p2_lock_tree_' . $suffix;
+	$vipMenuHandle = 'p2_vip_' . $suffix;
+	$openMenuHandle = 'p2_open_' . $suffix;
+	$vipRole = null;
+	$vipPerm = null;
+	$editorUser = null;
+	$prevUser = $wire->user;
+	$prevMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+	$prevPost = $_POST;
+
+	try {
+		// 1. Locked menu cannot be saved, deleted, or overwritten via import()
+		$lockedMenuEntry = $nav->saveMenu(['handle' => $lockedMenuHandle, 'title' => 'Locked Menu', 'maxDepth' => 3]);
+		$lockedMenuEntry->addStatus(EntryItem::STATUS_LOCKED);
+		$entries->save($lockedMenuEntry);
+
+		expect(fn () => $nav->saveMenu(['handle' => $lockedMenuHandle, 'title' => 'Tampered Menu']))
+			->toThrow(WireException::class, 'locked')
+			->and(fn () => $nav->deleteMenu($lockedMenuHandle, true))
+			->toThrow(WireException::class, 'locked')
+			->and(fn () => $nav->import([
+				'version' => 1,
+				'menus' => [['menu' => ['handle' => $lockedMenuHandle, 'title' => 'Overwritten'], 'nodes' => []]],
+			], 'replace'))->toThrow(WireException::class, 'locked');
+
+		// 2. Unlocked menu containing a locked node cannot be deleted; NodeHierarchyManager guards siblings & descendants
+		$nav->saveMenu(['handle' => $parentMenuHandle, 'title' => 'Lock Tree Menu', 'maxDepth' => 4]);
+		$unlockedA = $nav->createNode($parentMenuHandle, ['node_type' => 'url', 'title' => 'Unlocked A', 'custom_url' => '/a/']);
+		$unlockedA->sort = 0;
+		$nav->saveNode($unlockedA);
+
+		$unlockedB = $nav->createNode($parentMenuHandle, ['node_type' => 'url', 'title' => 'Unlocked B', 'custom_url' => '/b/']);
+		$unlockedB->sort = 1;
+		$nav->saveNode($unlockedB);
+
+		$lockedC = $nav->createNode($parentMenuHandle, ['node_type' => 'url', 'title' => 'Locked C', 'custom_url' => '/c/']);
+		$lockedC->sort = 2;
+		$lockedC->addStatus(EntryItem::STATUS_LOCKED);
+		$nav->saveNode($lockedC);
+
+		// Clearing STATUS_LOCKED in memory on a persisted locked node still fails in saveNode()
+		$staleLocked = $entries->get($lockedC->id);
+		$staleLocked->removeStatus(EntryItem::STATUS_LOCKED);
+		$staleLocked->set('title', 'Unflagged Bypass');
+		expect(fn () => $nav->saveNode($staleLocked))->toThrow(WireException::class, 'locked');
+
+		// Delete menu containing a locked node fails atomically without deleting unlocked nodes
+		expect(fn () => $nav->deleteMenu($parentMenuHandle, true))->toThrow(WireException::class, 'locked')
+			->and($entries->get($unlockedA->id))->not->toBeNull();
+
+		// Moving unlockedA to sort 2 shifts lockedC's sort -> blocked!
+		expect(fn () => $nav->moveNode($unlockedA->id, '', 2))->toThrow(WireException::class, 'locked');
+
+		// Unlocked parent with locked descendant blocks both indentNode() (changes descendant node_depth) and drawer delete confirmation
+		$parentNode = $nav->createNode($parentMenuHandle, ['node_type' => 'url', 'title' => 'Unlocked Parent', 'custom_url' => '/p/']);
+		$parentNode->sort = 3;
+		$nav->saveNode($parentNode);
+		$lockedChild = $nav->createNode($parentMenuHandle, ['parent_node_id' => $parentNode->id, 'node_type' => 'url', 'title' => 'Locked Child', 'custom_url' => '/p/c/']);
+		$lockedChild->addStatus(EntryItem::STATUS_LOCKED);
+		$nav->saveNode($lockedChild);
+
+		expect(fn () => $nav->indentNode($parentNode->id))->toThrow(WireException::class, 'locked');
+
+		// NodeEditorFormBuilder returns drawer error instead of crashing on _entries_delete_confirm=1 with locked child
+		$menuDef = $nav->menu($parentMenuHandle);
+		$bpName = NavigationBlueprints::registerMenuNodeBlueprint($entries, $menuDef);
+		/** @var Blueprint $bp */
+		$bp = $entries->registry()->get($bpName);
+		$builder = new NodeEditorFormBuilder($nav);
+		$wire->wire($builder);
+		$parentFresh = $entries->get($parentNode->id);
+		$form = $builder->buildForm($parentFresh, $bp, $menuDef, false, '');
+		$csrfName = (string) $wire->session->CSRF->getTokenName();
+		$csrfVal = (string) $wire->session->CSRF->getTokenValue();
+		$rawPostData = [$csrfName => $csrfVal, '_entries_delete_confirm' => '1'];
+		$postData = new \ProcessWire\WireInputData($rawPostData);
+		$wire->wire($postData);
+		$_POST = [$csrfName => $csrfVal];
+		$wire->input->post->set($csrfName, $csrfVal);
+		$drawerRes = $builder->processSubmission($parentFresh, $bp, $form, $menuDef, $postData, false);
+		expect($drawerRes['action'] ?? null)->toBe('error')
+			->and($drawerRes['errors']['_entries_delete_confirm'] ?? '')->toContain('locked');
+
+		// 3. P3-2: ProcessNavigation POST with unauthorized explicit menu= fails closed instead of falling back to first authorized menu
+		$vipPerm = $wire->permissions->add('nav_vip_post_' . $suffix);
+		$vipPerm->save();
+		$navPerm = $wire->permissions->get('navigation');
+		$vipRole = $wire->roles->add('nav_post_editor_' . $suffix);
+		$vipRole->addPermission($navPerm);
+		$vipRole->save();
+		$editorUser = $wire->users->add('nav_post_u_' . $suffix);
+		$editorUser->addRole('guest');
+		$editorUser->addRole($vipRole);
+		$editorUser->save();
+
+		$nav->saveMenu(['handle' => $openMenuHandle, 'title' => 'Open Menu', 'maxDepth' => 3]);
+		$nav->saveMenu(['handle' => $vipMenuHandle, 'title' => 'VIP Menu', 'permission' => $vipPerm->name, 'maxDepth' => 3]);
+
+		$wire->users->setCurrentUser($editorUser);
+		$process = new ProcessNavigation();
+		$wire->wire($process);
+		$process->init();
+
+		$cName = (string) $wire->session->CSRF->getTokenName();
+		$cVal = (string) $wire->session->CSRF->getTokenValue();
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_POST = [$cName => $cVal];
+		$wire->input->get->removeAll();
+		$wire->input->post->removeAll();
+		$wire->input->post->set($cName, $cVal);
+		$wire->input->post->set('menu', $vipMenuHandle);
+		$wire->input->post->set('nav_action', 'saveDrawerNode');
+		$wire->input->post->set('node_type', 'link');
+		$wire->input->post->set('title', 'Sneaky Cross Menu Node');
+		$wire->input->post->set('target_link_present', '1');
+		$wire->input->post->set('target_link', json_encode(['type' => 'url', 'url' => '/sneaky/'], JSON_THROW_ON_ERROR));
+		$process->execute();
+
+		expect($nav->countNodes($openMenuHandle, true))->toBe(0)
+			->and($nav->countNodes($vipMenuHandle, true))->toBe(0);
+	} finally {
+		$wire->users->setCurrentUser($prevUser);
+		$wire->input->get->removeAll();
+		$wire->input->post->removeAll();
+		$_POST = $prevPost;
+		if ($prevMethod === null) {
+			unset($_SERVER['REQUEST_METHOD']);
+		} else {
+			$_SERVER['REQUEST_METHOD'] = $prevMethod;
+		}
+		foreach ([$lockedMenuHandle, $parentMenuHandle, $vipMenuHandle, $openMenuHandle] as $h) {
+			$menuEntry = $entries->findOne('type=' . NavigationBlueprints::TYPE_MENUS . ', handle=' . $h . ', include=all');
+			if ($menuEntry instanceof EntryItem && $menuEntry->hasStatus(EntryItem::STATUS_LOCKED)) {
+				$menuEntry->removeStatus(EntryItem::STATUS_LOCKED);
+				$entries->save($menuEntry);
+			}
+			foreach ($entries->find('type=' . NavigationBlueprints::TYPE_NODES . ', menu_handle=' . $h . ', include=all, limit=100') as $n) {
+				if ($n instanceof EntryItem && $n->hasStatus(EntryItem::STATUS_LOCKED)) {
+					$n->removeStatus(EntryItem::STATUS_LOCKED);
+					$entries->save($n);
+				}
+			}
+			$nav->deleteMenu($h, true);
+		}
+		if ($editorUser && $editorUser->id) {
+			$wire->users->delete($editorUser);
+		}
+		if ($vipRole && $vipRole->id) {
+			$wire->roles->delete($vipRole);
+		}
+		if ($vipPerm && $vipPerm->id) {
+			$wire->permissions->delete($vipPerm);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('25. Cycle 1 P2-5 & P3-4 regression: CLI --menu invalid handle rejects safely and multi-language Porter exportJson/import preserves secondary locales', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$languages = $wire->languages;
+	$secondaryLang = null;
+	if ($languages !== null) {
+		foreach ($languages as $lang) {
+			if ($lang instanceof Language && !$lang->isDefault()) {
+				$secondaryLang = $lang;
+				break;
+			}
+		}
+	}
+	expect($secondaryLang)->toBeInstanceOf(Language::class);
+
+	$suffix = substr(uniqid('', false), -6);
+	$handle = 'p2_cli_i18n_' . $suffix;
+
+	try {
+		$nav->saveMenu(['handle' => $handle, 'title' => 'I18n Porter Menu', 'maxDepth' => 3]);
+		$node = $nav->createNode($handle, [
+			'node_type' => 'url',
+			'title' => [
+				'default' => 'Docs EN',
+				'values' => ['default' => 'Docs EN', $secondaryLang->name => 'Belgeler TR'],
+			],
+			'description' => [
+				'default' => 'English desc',
+				'values' => ['default' => 'English desc', $secondaryLang->name => 'Turkce aciklama'],
+			],
+			'custom_url' => [
+				'default' => '/docs/',
+				'values' => ['default' => '/docs/', $secondaryLang->name => '/tr/belgeler/'],
+			],
+		]);
+		$nav->saveNode($node);
+
+		// P2-5: Invalid --menu on navigation:clear and navigation:export must fail with invalid_handle and NOT clear/export all
+		$nav->tree($handle, ['currentUrl' => '/']);
+		expect($wire->cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->not->toBe([]);
+
+		$clearCmd = new NavigationClearCommand();
+		$clearOut = new BufferedOutput();
+		$clearExit = $clearCmd->run(new ArrayInput(['--menu' => '---', '--json' => true]), $clearOut);
+		$clearJson = json_decode($clearOut->fetch(), true, 16, JSON_THROW_ON_ERROR);
+		expect($clearExit)->not->toBe(0)
+			->and($clearJson['ok'] ?? null)->toBeFalse()
+			->and($clearJson['error']['code'] ?? null)->toBe('invalid_handle')
+			->and($wire->cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->not->toBe([]);
+
+		$exportCmd = new NavigationExportCommand();
+		$exportOut = new BufferedOutput();
+		$exportExit = $exportCmd->run(new ArrayInput(['--menu' => '!!!', '--stdout' => true, '--json' => true]), $exportOut);
+		$exportJson = json_decode($exportOut->fetch(), true, 16, JSON_THROW_ON_ERROR);
+		expect($exportExit)->not->toBe(0)
+			->and($exportJson['ok'] ?? null)->toBeFalse()
+			->and($exportJson['error']['code'] ?? null)->toBe('invalid_handle');
+
+		// Multi-language Porter round-trip preserves secondary locale values across replace import
+		$bundleJson = $nav->exportJson($handle);
+		$importStats = $nav->import($bundleJson, 'replace');
+		expect($importStats['nodes'] ?? 0)->toBe(1);
+
+		$trTree = $nav->tree($handle, ['language' => $secondaryLang, 'noCache' => true]);
+		$trNode = $trTree->nodes()[0] ?? null;
+		expect($trNode)->not->toBeNull()
+			->and($trNode?->title)->toBe('Belgeler TR')
+			->and($trNode?->description)->toBe('Turkce aciklama')
+			->and($trNode?->url)->toBe('/tr/belgeler/');
+	} finally {
+		$nav->deleteMenu($handle, true);
+		$nav->clearCache();
+	}
+});
+
+test('26. Cycle 2 P1-1/P1-2/P2-4 regression: entity regex bypasses blocked, EntryTargetAdapter hides non-live restricted entries even with navigation permission, and toPublicArray hides restricted pageIds', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$pages = $wire->pages;
+	$users = $wire->users;
+	$roles = $wire->roles;
+	$permissions = $wire->permissions;
+
+	// 1. Semicolon-less decimal+hex-letter, uppercase &#X, and 17+ leading-zero entity bypasses
+	expect(NavigationSelectorGuard::sanitizeUrl('javascript&#58alert(1)'))->toBe('#')
+		->and(NavigationSelectorGuard::sanitizeUrl('javascript&#58fetch(1)'))->toBe('#')
+		->and(NavigationSelectorGuard::sanitizeUrl('javascript&#X3a;alert(1)'))->toBe('#')
+		->and(NavigationSelectorGuard::sanitizeUrl('javascript&#X3a(alert)(1)'))->toBe('#')
+		->and(NavigationSelectorGuard::sanitizeUrl('javascript&#0000000000000000058alert(1)'))->toBe('#')
+		->and(NavigationSelectorGuard::sanitizeUrlSuffix('javascript&#58alert(1)'))->toBe('');
+
+	$suffix = substr(uniqid('', false), -6);
+	$handle = 'c2_sec_tree_' . $suffix;
+	$bpName = 'c2_priv_col_' . $suffix;
+	$roleName = 'c2_nav_only_role_' . $suffix;
+	$userName = 'c2_nav_only_user_' . $suffix;
+	$prevUser = $users->getCurrentUser();
+	$unpubPage = null;
+	$createdRole = null;
+	$createdUser = null;
+
+	try {
+		$nav->saveMenu(['handle' => $handle, 'title' => 'Security Tree Menu', 'maxDepth' => 3]);
+		$entries->register($bpName, [
+			'title' => 'Private Briefing',
+			'kind' => 'collection',
+			'hidden' => false,
+			'permission' => 'entries-admin',
+			'labelField' => 'title',
+			'previewUrl' => '/private/{name}/',
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'collection', true);
+
+		$draftEntry = $entries->create($bpName, [
+			'title' => 'Top Secret Unpub Title',
+			'name' => 'secret-slug-' . $suffix,
+		]);
+		$draftEntry->addStatus(EntryItem::STATUS_UNPUBLISHED);
+		$entries->save($draftEntry);
+
+		$home = $pages->get(1);
+		$unpubPage = $pages->add('page', $home, [
+			'title' => 'Hidden Target Page ' . $suffix,
+			'name' => 'c2-hidden-target-' . $suffix,
+			'status' => Page::statusUnpublished,
+		]);
+		$pageNode = $nav->createNode($handle, [
+			'node_type' => 'page',
+			'target_page' => $unpubPage->id,
+			'title' => 'Hidden Page Link',
+		]);
+		$nav->saveNode($pageNode);
+
+		// 2. navigation-only user must NOT see unpublished restricted Entry title or slug even in includeHiddenNodes mode
+		$navPerm = $permissions->get('navigation');
+		$createdRole = $roles->add($roleName);
+		$createdRole->addPermission($navPerm);
+		$roles->save($createdRole);
+		$createdUser = $users->add($userName);
+		$createdUser->addRole('guest');
+		$createdUser->addRole($createdRole);
+		$users->save($createdUser);
+
+		$users->setCurrentUser($createdUser);
+		$entryNode = $nav->createNode($handle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $bpName,
+			'target_entry_id' => $draftEntry->id,
+			'title' => '',
+			'sync_status' => false,
+		]);
+		$nav->saveNode($entryNode);
+		$adminTree = $nav->tree($handle, ['includeHiddenNodes' => true, 'noCache' => true]);
+		$resolvedEntryRow = $adminTree->findById($entryNode->id);
+		expect($resolvedEntryRow)->not->toBeNull()
+			->and($resolvedEntryRow?->targetPublished)->toBeFalse()
+			->and($resolvedEntryRow?->title)->toBe('(Restricted Entry)')
+			->and($resolvedEntryRow?->url)->toBe('#');
+
+		// 3. Public JSON representation must NOT leak restricted/unpublished preloaded page IDs
+		$publicTree = $nav->tree($handle, ['noCache' => true]);
+		$publicArr = $publicTree->toPublicArray();
+		expect($publicArr['totalNodes'])->toBe(0)
+			->and($publicArr['pageIds'])->toBe([]);
+	} finally {
+		if ($prevUser && $prevUser->id) {
+			$users->setCurrentUser($prevUser);
+		}
+		$nav->deleteMenu($handle, true);
+		if ($entries->registry()->has($bpName)) {
+			$entries->purgeTypes([$bpName]);
+		}
+		if ($unpubPage instanceof Page && $unpubPage->id) {
+			$pages->delete($unpubPage, true);
+		}
+		if ($createdUser && $createdUser->id) {
+			$users->delete($createdUser, true);
+		}
+		if ($createdRole && $createdRole->id) {
+			$roles->delete($createdRole, true);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('27. Cycle 2 P1-3 & P3-1 regression: NavigationPorter enforces field ACLs on export/import and MenuDefinition::toPublicArray filters nested settings sensitivity/ACL keys', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$users = $wire->users;
+	$roles = $wire->roles;
+	$permissions = $wire->permissions;
+
+	$suffix = substr(uniqid('', false), -6);
+	$handle = 'c2_porter_acl_' . $suffix;
+	$yamlDir = sys_get_temp_dir() . '/pw-nav-c2-acl-' . $suffix;
+	@mkdir($yamlDir, 0775, true);
+	$yamlFile = $yamlDir . '/' . $handle . '.yaml';
+	$prevUser = $users->getCurrentUser();
+	$createdRole = null;
+	$createdUser = null;
+
+	try {
+		file_put_contents($yamlFile, <<<YAML
+title: "Porter ACL Menu"
+fields:
+  public_badge:
+    type: text
+    label: "Public Badge"
+  finance_note:
+    type: text
+    label: "Finance Note"
+    viewRoles:
+      - superuser
+    editRoles:
+      - superuser
+  nested_secret:
+    type: text
+    label: "Nested Secret"
+    settings:
+      sensitive: true
+  nested_acl:
+    type: text
+    label: "Nested ACL"
+    settings:
+      viewRoles:
+        - superuser
+YAML);
+		$nav->addPath($yamlDir);
+
+		// MenuDefinition::toPublicArray() strips nested settings.sensitive and settings.viewRoles
+		$menuDef = $nav->menu($handle);
+		expect($menuDef)->not->toBeNull();
+		$publicMeta = $menuDef?->toPublicArray() ?? [];
+		expect($publicMeta['customFields'] ?? [])->toBe(['public_badge']);
+
+		$node = $nav->createNode($handle, [
+			'node_type' => 'url',
+			'title' => 'ACL Node',
+			'custom_url' => '/acl/',
+			'public_badge' => 'OpenValue',
+			'finance_note' => 'TopSecretFinance',
+			'nested_secret' => 'HiddenSecret',
+			'nested_acl' => 'RoleOnlyValue',
+		]);
+		$nav->saveNode($node);
+
+		// Create non-superuser navigation-admin user
+		$adminPerm = $permissions->get('navigation-admin');
+		$navPerm = $permissions->get('navigation');
+		$createdRole = $roles->add('c2_subadmin_role_' . $suffix);
+		$createdRole->addPermission($navPerm);
+		$createdRole->addPermission($adminPerm);
+		$roles->save($createdRole);
+		$createdUser = $users->add('c2_subadmin_user_' . $suffix);
+		$createdUser->addRole('guest');
+		$createdUser->addRole($createdRole);
+		$users->save($createdUser);
+
+		$users->setCurrentUser($createdUser);
+
+		// Export must omit viewRoles/sensitive fields for non-superuser navigation-admin
+		$exported = $nav->export($handle);
+		$exportedFields = $exported['menus'][0]['nodes'][0]['fields'] ?? [];
+		expect($exportedFields['public_badge'] ?? null)->toBe('OpenValue')
+			->and($exportedFields)->not->toHaveKey('finance_note')
+			->and($exportedFields)->not->toHaveKey('nested_secret')
+			->and($exportedFields)->not->toHaveKey('nested_acl');
+
+		// Import must ignore unauthorized overwrites to editRoles/viewRoles/sensitive fields
+		$nav->import([
+			'version' => 1,
+			'menus' => [[
+				'menu' => ['handle' => $handle, 'title' => 'Porter ACL Menu'],
+				'nodes' => [[
+					'id' => $node->id,
+					'status' => EntryItem::STATUS_PUBLISHED,
+					'sort' => 0,
+					'fields' => [
+						'node_type' => 'url',
+						'title' => 'ACL Node Updated',
+						'custom_url' => '/acl/',
+						'public_badge' => 'NewPublic',
+						'finance_note' => 'TamperedFinance',
+						'nested_secret' => 'TamperedSecret',
+						'nested_acl' => 'TamperedRoleValue',
+					],
+				]],
+			]],
+		], 'upsert');
+
+		$reloaded = $entries->get($node->id);
+		expect($reloaded?->getUnformatted('public_badge'))->toBe('NewPublic')
+			->and($reloaded?->getUnformatted('finance_note'))->toBe('TopSecretFinance')
+			->and($reloaded?->getUnformatted('nested_secret'))->toBe('HiddenSecret')
+			->and($reloaded?->getUnformatted('nested_acl'))->toBe('RoleOnlyValue');
+	} finally {
+		if ($prevUser && $prevUser->id) {
+			$users->setCurrentUser($prevUser);
+		}
+		$nav->deleteMenu($handle, true);
+		if (is_file($yamlFile)) {
+			@unlink($yamlFile);
+		}
+		if (is_dir($yamlDir)) {
+			@rmdir($yamlDir);
+		}
+		if ($createdUser && $createdUser->id) {
+			$users->delete($createdUser, true);
+		}
+		if ($createdRole && $createdRole->id) {
+			$roles->delete($createdRole, true);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('28. Cycle 2 P1-1/P1-2/P2-5 (PHP/Sync) regression: PageSyncManager invalidates trashed pages, cleans deleted trashed pages, recovers after throwing saveMany, and batch-invalidates content entries', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$pages = $wire->pages;
+	$cache = $wire->cache;
+
+	$suffix = substr(uniqid('', false), -6);
+	$handle = 'c2_sync_' . $suffix;
+	$bpName = 'c2_sync_col_' . $suffix;
+	$home = $pages->get(1);
+	$tempPage = null;
+
+	try {
+		$nav->saveMenu(['handle' => $handle, 'title' => 'Sync Menu', 'maxDepth' => 3, 'cacheTtl' => 3600]);
+		$tempPage = $pages->add('page', $home, [
+			'title' => 'Trash Sync Page ' . $suffix,
+			'name' => 'c2-trash-sync-' . $suffix,
+		]);
+		$pageNode = $nav->createNode($handle, [
+			'node_type' => 'page',
+			'target_page' => $tempPage->id,
+			'sync_title' => true,
+		]);
+		$nav->saveNode($pageNode);
+
+		// Populate L2 WireCache
+		$tree = $nav->tree($handle, ['currentUrl' => '/']);
+		expect($tree->totalCount())->toBe(1)
+			->and($cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->not->toBe([]);
+
+		// 1. Trashing the content page must invalidate cached menu (even though rootParent becomes Trash id=7)
+		$pages->trash($tempPage);
+		expect($cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->toBe([]);
+
+		// Re-populate cache before deleting the trashed page (emptyTrash path)
+		$treeDuringTrash = $nav->tree($handle, ['includeHiddenNodes' => true, 'currentUrl' => '/']);
+		$nav->tree($handle, ['currentUrl' => '/']);
+
+		// 2. Permanently deleting a trashed page must fire handlePageDeleted -> unpublish + unlink node
+		$tempId = (int) $tempPage->id;
+		$pages->delete($tempPage, true);
+		$tempPage = null;
+		expect($tempId)->toBeGreaterThan(0);
+		$afterDelete = $entries->get($pageNode->id);
+		$afterTarget = $afterDelete?->get('target_page');
+		$afterTargetId = $afterTarget instanceof Page ? (int) $afterTarget->id : (int) $afterTarget;
+		expect($afterDelete)->not->toBeNull()
+			->and($afterDelete?->isUnpublished())->toBeTrue()
+			->and($afterTargetId)->toBe(0);
+
+		// 3. PageSyncManager recovers cleanly after a throwing Entries::saveMany()
+		$entries->register($bpName, [
+			'title' => 'Batch Content',
+			'kind' => 'collection',
+			'hidden' => false,
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'collection', true);
+		$itemA = $entries->create($bpName, ['title' => 'Batch A v1']);
+		$itemB = $entries->create($bpName, ['title' => 'Batch B v1']);
+		$entries->save($itemA);
+		$entries->save($itemB);
+
+		$nodeA = $nav->createNode($handle, ['node_type' => 'entry', 'target_entry_type' => $bpName, 'target_entry_id' => $itemA->id, 'sync_title' => true]);
+		$nodeB = $nav->createNode($handle, ['node_type' => 'entry', 'target_entry_type' => $bpName, 'target_entry_id' => $itemB->id, 'sync_title' => true]);
+		$nav->saveNode($nodeA);
+		$nav->saveNode($nodeB);
+		$nav->tree($handle, ['currentUrl' => '/']);
+		expect($cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->not->toBe([]);
+
+		$throwHook = $wire->addHookBefore('Entries::saveReady', static function (\ProcessWire\HookEvent $event) use ($bpName): void {
+			$item = $event->arguments(0);
+			if ($item instanceof EntryItem && $item->type === $bpName && str_contains((string) $item->get('title'), 'TRIGGER_ABORT')) {
+				throw new \RuntimeException('Simulated batch abort');
+			}
+		});
+		try {
+			$itemA->set('title', 'TRIGGER_ABORT');
+			expect(fn () => $entries->saveMany([$itemA]))->toThrow(\RuntimeException::class, 'Simulated batch abort');
+		} finally {
+			$wire->removeHook($throwHook);
+		}
+
+		// Subsequent standalone Entries::save() must invalidate immediately (depth must NOT be stuck!)
+		$nav->tree($handle, ['currentUrl' => '/']);
+		expect($cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->not->toBe([]);
+		$itemB->set('title', 'Batch B v2');
+		$entries->save($itemB);
+		expect($cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->toBe([]);
+		expect($nav->tree($handle, ['currentUrl' => '/'])->findById($nodeB->id)?->title)->toBe('Batch B v2');
+
+		// Batch Entries::saveMany() across Generator also invalidates cleanly
+		$itemA->set('title', 'Batch A v2');
+		$itemB->set('title', 'Batch B v3');
+		$gen = (static function () use ($itemA, $itemB): \Generator {
+			yield $itemA;
+			yield $itemB;
+		})();
+		$entries->saveMany($gen);
+		expect($cache->getFor(Navigation::CACHE_NAMESPACE, $handle . ':*'))->toBe([])
+			->and($nav->tree($handle, ['currentUrl' => '/'])->findById($nodeA->id)?->title)->toBe('Batch A v2');
+	} finally {
+		if ($tempPage instanceof Page && $tempPage->id) {
+			$pages->delete($tempPage, true);
+		}
+		$nav->deleteMenu($handle, true);
+		if ($entries->registry()->has($bpName)) {
+			$entries->purgeTypes([$bpName]);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('29. Cycle 2 P1-3/P1-4 (Registry & Cache) regression: MenuRegistry bypasses L1 cache in rolled-back transactions and NavigationTreeCache isolates synthetic explicit languages', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+
+	$suffix = substr(uniqid('', false), -6);
+	$ghostHandle = 'c2_ghost_menu_' . $suffix;
+	$langHandle = 'c2_syn_lang_' . $suffix;
+	$home = $wire->pages->get(1);
+	$page = null;
+	$hookId = null;
+
+	try {
+		// 1. Rolled-back transaction must NOT pollute MenuRegistry L1 cache
+		expect(function () use ($nav, $entries, $ghostHandle): void {
+			$entries->transaction(function () use ($nav, $ghostHandle): void {
+				$nav->saveMenu(['handle' => $ghostHandle, 'title' => 'Ghost Menu']);
+				// Trigger MenuRegistry::all() while inside transaction
+				$nav->menus();
+				throw new WireException('Rollback ghost menu');
+			});
+		})->toThrow(WireException::class, 'Rollback ghost menu');
+
+		expect($nav->menu($ghostHandle))->toBeNull();
+
+		// 2. Unresolved/synthetic explicit language codes ('de' vs 'fr') must NOT share a collapsed langKey='0' cache slot
+		$nav->saveMenu(['handle' => $langHandle, 'title' => 'Synthetic Lang Menu', 'maxDepth' => 2, 'cacheTtl' => 3600]);
+		$page = $wire->pages->add('page', $home, [
+			'title' => 'Lang Item ' . $suffix,
+			'name' => 'c2-lang-' . $suffix,
+		]);
+		$node = $nav->createNode($langHandle, [
+			'node_type' => 'page',
+			'target_page' => $page->id,
+			'title' => 'Lang Item ' . $suffix,
+		]);
+		$nav->saveNode($node);
+
+		$hookId = $wire->addHookAfter('Page::localUrl', static function (\ProcessWire\HookEvent $event): void {
+			$langArg = $event->arguments(0);
+			/** @var Page $hookPage */
+			$hookPage = $event->object;
+			if ($langArg === 'de' || $langArg === 'fr') {
+				$event->return = '/' . $langArg . $hookPage->url;
+			}
+		});
+
+		$deTree = $nav->tree($langHandle, ['language' => 'de']);
+		$frTree = $nav->tree($langHandle, ['language' => 'fr']);
+		expect($deTree->findByPage($page)?->url)->toBe('/de' . $page->url)
+			->and($frTree->findByPage($page)?->url)->toBe('/fr' . $page->url);
+	} finally {
+		if ($hookId !== null) {
+			$wire->removeHook($hookId);
+		}
+		$nav->deleteMenu($langHandle, true);
+		if ($page instanceof Page && $page->id) {
+			$wire->pages->delete($page, true);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('30. Cycle 2 P1/P2/P3 (React token, Headless principal, defense-in-depth) regression: ProcessNavigation issues presenceToken, NodeEditorFormBuilder locks canMarkSaved, Headless binds principal, and guards fail closed', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$users = $wire->users;
+	$pages = $wire->pages;
+	$input = $wire->input;
+
+	$suffix = substr(uniqid('', false), -6);
+	$handle = 'c2_rt_guard_' . $suffix;
+	$home = $pages->get(1);
+	$restrictedPage = null;
+	$editorRole = null;
+	$editorUser = null;
+	$prevUser = $users->getCurrentUser();
+	$prevGetMenu = $input->get->get('menu');
+
+	try {
+		$nav->saveMenu(['handle' => $handle, 'title' => 'Runtime Guard Menu', 'maxDepth' => 3]);
+		$node = $nav->createNode($handle, [
+			'node_type' => 'url',
+			'title' => 'Locked Presence Node',
+			'custom_url' => '/locked-p/',
+		]);
+		$node->addStatus(EntryItem::STATUS_LOCKED);
+		$nav->saveNode($node);
+
+		// 1. ProcessNavigation emits signed tree presenceKey & presenceToken accepted by React::verifyPresenceToken
+		$superuser = $users->get('roles=superuser, sort=id');
+		if ($superuser && $superuser->id) {
+			$users->setCurrentUser($superuser);
+		}
+		$process = new ProcessNavigation();
+		$wire->wire($process);
+		$process->init();
+		$input->get->set('menu', $handle);
+		$process->execute();
+		/** @var \ProcessWire\Inertia $inertia */
+		$inertia = $wire->modules->get('Inertia');
+		$props = ($inertia->getActiveResponse()?->toPageObject() ?? [])['props'] ?? [];
+		$activeMenuProp = is_array($props['activeMenu'] ?? null) ? $props['activeMenu'] : [];
+		expect($activeMenuProp['presenceKey'] ?? '')->toBe('navigation:tree:' . $handle)
+			->and($activeMenuProp['presenceToken'] ?? '')->not->toBe('')
+			->and($activeMenuProp)->not->toHaveKey('icon')
+			->and($activeMenuProp)->not->toHaveKey('source')
+			->and($props)->not->toHaveKey('authorized');
+
+		$react = React::instance($nav);
+		$verifiedPresence = $react->verifyPresenceToken((string) $activeMenuProp['presenceToken']);
+		expect($verifiedPresence)->not->toBeNull()
+			->and($verifiedPresence['resourceKey'] ?? '')->toBe('navigation:tree:' . $handle);
+
+		// 2. NodeEditorFormBuilder issues canMarkSaved: false for locked nodes
+		$menuDef = $nav->menu($handle);
+		$bpName = NavigationBlueprints::registerMenuNodeBlueprint($entries, $menuDef);
+		/** @var Blueprint $bp */
+		$bp = $entries->registry()->get($bpName);
+		$formBuilder = new NodeEditorFormBuilder($nav);
+		$wire->wire($formBuilder);
+		$lockedFresh = $entries->get($node->id);
+		$form = $formBuilder->buildForm($lockedFresh, $bp, $menuDef, false, '');
+		$serialized = $formBuilder->serializeForm($form, $bp, $lockedFresh, false);
+		$formToken = (string) ($serialized['presenceToken'] ?? '');
+		$verifiedFormPresence = $formToken !== '' ? $react->verifyPresenceToken($formToken) : null;
+		expect($verifiedFormPresence)->not->toBeNull()
+			->and($verifiedFormPresence['canMarkSaved'] ?? null)->toBeFalse();
+
+		// 3. NavigationHeadlessProvider::handle() binds context principal (guest principal does not inherit ambient superuser!)
+		$restrictedPage = $pages->add('page', $home, [
+			'title' => 'Unpublished Headless Principal Test',
+			'name' => 'c2-headless-unpub-' . $suffix,
+			'status' => Page::statusUnpublished,
+		]);
+		$node2 = $nav->createNode($handle, [
+			'node_type' => 'page',
+			'target_page' => $restrictedPage->id,
+			'title' => 'Unpublished Target Link',
+		]);
+		$nav->saveNode($node2);
+
+		$headless = Headless::instance($nav);
+		if ($headless instanceof Headless) {
+			HeadlessIntegration::attach($nav, $headless);
+			$provider = new NavigationHeadlessProvider($nav, $wire->sanitizer);
+			$guestPrincipal = new HeadlessPrincipal($users->getGuestUser(), 'public', [], true);
+			$res = $provider->handle('/' . $handle, new HeadlessRequest(
+				method: 'GET',
+				path: '/api/v1/navigation/' . $handle,
+			), new TransformationContext(principal: $guestPrincipal));
+			expect($res->status)->toBe(200)
+				->and($res->data['totalNodes'] ?? null)->toBe(1)
+				->and($res->data['pageIds'] ?? null)->toBe([]);
+		}
+
+		// 4. Navigation::canEditMenu() fails closed on unknown menu handle & MenuRegistry::addPath() ignores null byte
+		$editorRole = $wire->roles->add('c2_min_ed_' . $suffix);
+		$editorRole->addPermission($wire->permissions->get('navigation'));
+		$wire->roles->save($editorRole);
+		$editorUser = $users->add('c2_min_ed_u_' . $suffix);
+		$editorUser->addRole('guest');
+		$editorUser->addRole($editorRole);
+		$users->save($editorUser);
+
+		expect($nav->canEditMenu('nonexistent_menu_' . $suffix, $editorUser))->toBeFalse();
+		$registry = new MenuRegistry($entries);
+		$wire->wire($registry);
+		expect($registry->addPath("/tmp/bad\0path"))->toBeInstanceOf(MenuRegistry::class);
+	} finally {
+		if ($editorUser && $editorUser->id) {
+			$users->delete($editorUser, true);
+		}
+		if ($editorRole && $editorRole->id) {
+			$wire->roles->delete($editorRole, true);
+		}
+		if ($prevGetMenu === null) {
+			$input->get->remove('menu');
+		} else {
+			$input->get->set('menu', $prevGetMenu);
+		}
+		if ($prevUser && $prevUser->id) {
+			$users->setCurrentUser($prevUser);
+		}
+		foreach ($entries->find('type=' . NavigationBlueprints::TYPE_NODES . ', menu_handle=' . $handle . ', include=all, limit=50') as $n) {
+			if ($n instanceof EntryItem && $n->hasStatus(EntryItem::STATUS_LOCKED)) {
+				$n->removeStatus(EntryItem::STATUS_LOCKED);
+				$entries->save($n);
+			}
+		}
+		$nav->deleteMenu($handle, true);
+		if ($restrictedPage instanceof Page && $restrictedPage->id) {
+			$pages->delete($restrictedPage, true);
+		}
+		$nav->clearCache();
+	}
+});
+
+test('31. Cycle 3 hardening regression: Porter fields/bounds/depth, lock cascade/rename, Traversable saveMany, Breadcrumb home/includeCurrent, countNodesByMenus, virtual L2 URL, visible filtering, Headless reorder principal, CLI parity', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$pages = $wire->pages;
+	$users = $wire->users;
+	$roles = $wire->roles;
+	$permissions = $wire->permissions;
+
+	$suffix = substr(uniqid('', false), -6);
+	$yamlHandle = 'c3_yaml_' . $suffix;
+	$dbHandle = 'c3_db_' . $suffix;
+	$dbEmptyHandle = 'c3_empty_' . $suffix;
+	$cascadeHandle = 'c3_casc_' . $suffix;
+	$cliHandle = 'c3_cli_' . $suffix;
+	$tmpYamlDir = sys_get_temp_dir() . '/pw-nav-c3-' . $suffix;
+	@mkdir($tmpYamlDir, 0775, true);
+	$yamlFile = $tmpYamlDir . '/' . $yamlHandle . '.yaml';
+	$tmpImportJson = sys_get_temp_dir() . '/pw-nav-c3-import-' . $suffix . '.json';
+	$prevUser = $users->getCurrentUser();
+	$prevPage = $wire->page;
+	$prevRequestUri = $_SERVER['REQUEST_URI'] ?? null;
+	$tempRoles = [];
+	$tempUsers = [];
+	$extraPage = null;
+
+	try {
+		// 1. NavigationPorter::import() strips untrusted menu.fields, enforces bounds, updates untouched descendant depth & blocks locked descendants
+		file_put_contents($yamlFile, <<<YAML
+title: "C3 YAML Menu {$suffix}"
+maxDepth: 4
+cacheTtl: 600
+fields:
+  tagline:
+    type: text
+    label: "Tagline"
+YAML);
+		$nav->addPath($tmpYamlDir);
+		$yamlNodeBp = NavigationBlueprints::registerMenuNodeBlueprint($entries, $nav->menu($yamlHandle));
+		$lockedYamlNode = $nav->createNode($yamlHandle, [
+			'node_type' => 'url',
+			'title' => 'Locked YAML Node',
+			'custom_url' => '/yaml-locked/',
+		]);
+		$lockedYamlNode->addStatus(EntryItem::STATUS_LOCKED);
+		$nav->saveNode($lockedYamlNode);
+
+		// Supplying fields: [] + replace must NOT bypass locked node inside navigation-node-{handle}
+		$forgedReplacePayload = [
+			'version' => 1,
+			'menus' => [
+				[
+					'menu' => [
+						'handle' => $yamlHandle,
+						'title' => 'Hijacked',
+						'fields' => [],
+					],
+					'nodes' => [
+						['node_type' => 'url', 'title' => 'Rogue Node', 'custom_url' => '/rogue/'],
+					],
+				],
+			],
+		];
+		expect(fn () => $nav->import($forgedReplacePayload, 'replace'))->toThrow(WireException::class);
+
+		// Supplying undeclared fields on new menu must not register custom node blueprint or save rogue field
+		$untrustedBpHandle = 'c3_untrusted_' . $suffix;
+		try {
+			$nav->import([
+				'version' => 1,
+				'menus' => [
+					[
+						'menu' => [
+							'handle' => $untrustedBpHandle,
+							'title' => 'Untrusted Import Menu',
+							'fields' => ['injected' => ['type' => 'text', 'label' => 'Injected']],
+						],
+						'nodes' => [
+							['node_type' => 'url', 'title' => 'Imported Link', 'custom_url' => '/safe/', 'fields' => ['injected' => 'evil']],
+						],
+					],
+				],
+			], 'upsert');
+			expect($entries->registry()->has('navigation-node-' . str_replace('_', '-', $untrustedBpHandle)))->toBeFalse();
+		} finally {
+			$nav->deleteMenu($untrustedBpHandle, true);
+		}
+
+		// Import node count bounds
+		$tooManyMenus = [];
+		for ($m = 0; $m <= NavigationPorter::MAX_IMPORT_MENUS; $m++) {
+			$tooManyMenus[] = ['menu' => ['handle' => 'm_' . $m], 'nodes' => []];
+		}
+		expect(fn () => $nav->import(['version' => 1, 'menus' => $tooManyMenus], 'skip', true))->toThrow(WireException::class);
+
+		// Upsert descendant node_depth recalculation & locked descendant guard
+		$nav->saveMenu(['handle' => $dbHandle, 'title' => 'C3 DB Menu', 'maxDepth' => 4]);
+		$nav->saveMenu(['handle' => $dbEmptyHandle, 'title' => 'C3 Empty Menu', 'maxDepth' => 3]);
+		$nodeX = $nav->createNode($dbHandle, ['node_type' => 'url', 'title' => 'X', 'custom_url' => '/x/']);
+		$nav->saveNode($nodeX);
+		$nodeA = $nav->createNode($dbHandle, ['node_type' => 'url', 'title' => 'A', 'custom_url' => '/a/']);
+		$nav->saveNode($nodeA);
+		$nodeB = $nav->createNode($dbHandle, ['node_type' => 'url', 'title' => 'B', 'custom_url' => '/b/', 'parent_node_id' => $nodeA->id]);
+		$nav->saveNode($nodeB);
+		$nav->import([
+			'version' => 1,
+			'menus' => [
+				[
+					'menu' => ['handle' => $dbHandle, 'title' => 'C3 DB Menu', 'maxDepth' => 4],
+					'nodes' => [
+						['id' => $nodeA->id, 'fields' => ['node_type' => 'url', 'title' => 'A', 'custom_url' => '/a/', 'parent_node_id' => $nodeX->id]],
+					],
+				],
+			],
+		], 'upsert');
+		$reloadedB = $entries->get($nodeB->id);
+		expect((int) $reloadedB?->get('node_depth'))->toBe(2);
+
+		$reloadedB->addStatus(EntryItem::STATUS_LOCKED);
+		$entries->save($reloadedB);
+		expect(fn () => $nav->import([
+			'version' => 1,
+			'menus' => [
+				[
+					'menu' => ['handle' => $dbHandle, 'title' => 'C3 DB Menu', 'maxDepth' => 4],
+					'nodes' => [
+						['id' => $nodeA->id, 'fields' => ['node_type' => 'url', 'title' => 'A', 'custom_url' => '/a/', 'parent_node_id' => '']],
+					],
+				],
+			],
+		], 'upsert'))->toThrow(WireException::class);
+		$reloadedB->removeStatus(EntryItem::STATUS_LOCKED);
+		$entries->save($reloadedB);
+
+		// 2. MenuRegistry blocks renaming menus containing STATUS_LOCKED nodes + PageSyncManager skips STATUS_LOCKED on direct Entries::delete()
+		$nav->saveMenu(['handle' => $cascadeHandle, 'title' => 'Cascade Menu', 'maxDepth' => 3]);
+		$cascUnlocked = $nav->createNode($cascadeHandle, ['node_type' => 'url', 'title' => 'Casc Unlocked', 'custom_url' => '/u/']);
+		$nav->saveNode($cascUnlocked);
+		$cascLocked = $nav->createNode($cascadeHandle, ['node_type' => 'url', 'title' => 'Casc Locked', 'custom_url' => '/l/']);
+		$cascLocked->addStatus(EntryItem::STATUS_LOCKED);
+		$nav->saveNode($cascLocked);
+
+		$cascadeMenuEntry = $entries->findOne('type=' . NavigationBlueprints::TYPE_MENUS . ', handle=' . $cascadeHandle . ', include=all');
+		expect($cascadeMenuEntry)->not->toBeNull();
+		expect(fn () => $nav->saveMenu([
+			'id' => $cascadeMenuEntry->id,
+			'handle' => $cascadeHandle . '_renamed',
+			'title' => 'Renamed Blocked',
+			'maxDepth' => 3,
+		]))->toThrow(WireException::class);
+
+		$entries->delete($cascadeMenuEntry);
+		expect($entries->get($cascUnlocked->id))->toBeNull()
+			->and($entries->get($cascLocked->id))->not->toBeNull();
+		$cascLockedFresh = $entries->get($cascLocked->id);
+		if ($cascLockedFresh instanceof EntryItem) {
+			$cascLockedFresh->removeStatus(EntryItem::STATUS_LOCKED);
+			$entries->save($cascLockedFresh);
+			$entries->delete($cascLockedFresh);
+		}
+
+		// 3. PageSyncManager materializes non-Generator Traversable (\NoRewindIterator) in saveMany without exhaustion
+		$entries->saveMany(new \NoRewindIterator(new \ArrayIterator([$nodeX])));
+		expect($entries->get($nodeX->id))->not->toBeNull();
+
+		// 4. NavigationSelectorGuard::resolveViewablePage($pages, null, ...) rejects selector injection
+		expect(NavigationSelectorGuard::resolveViewablePage($pages, null, '/, name!=invalid'))->toBeNull();
+
+		// 5. BreadcrumbBuilder single [Home] on id=1 without menu & includeCurrent: false keeps parent clickable
+		$home = $pages->get(1);
+		$homeCrumbs = $nav->breadcrumbs($home);
+		expect($homeCrumbs->count())->toBe(1)
+			->and($homeCrumbs->first()?->pageId)->toBe(1);
+
+		$extraPage = $pages->add('page', $home, [
+			'title' => 'C3 Subpage ' . $suffix,
+			'name' => 'c3-subpage-' . $suffix,
+		]);
+		$subCrumbs = $nav->breadcrumbs($extraPage, ['includeCurrent' => false]);
+		expect($subCrumbs->count())->toBe(1)
+			->and($subCrumbs->first()?->isCurrent)->toBeFalse();
+
+		// 6. Navigation::___breadcrumbs(null) with NullPage short-circuits cleanly + countNodesByMenus() parity
+		$wire->wire('page', $pages->newNullPage());
+		expect($nav->breadcrumbs()->isEmpty())->toBeTrue();
+		$wire->wire('page', $home);
+
+		$batchCounts = $nav->countNodesByMenus([$dbHandle, $dbEmptyHandle, $yamlHandle]);
+		expect($batchCounts[$dbHandle] ?? -1)->toBe($nav->countNodes($dbHandle, true))
+			->and($batchCounts[$dbEmptyHandle] ?? -1)->toBe(0)
+			->and($batchCounts[$yamlHandle] ?? -1)->toBe($nav->countNodes($yamlHandle, true));
+
+		// 7. NavigationTreeCache virtual route L2 cache hit preserves active URL matching
+		$nav->saveMenu(['handle' => $dbHandle, 'title' => 'C3 DB Menu', 'maxDepth' => 4, 'cacheTtl' => 600]);
+		$nav->clearCache($dbHandle);
+		$wire->wire('page', $pages->newNullPage());
+		$_SERVER['REQUEST_URI'] = '/b/';
+		$missTree = $nav->tree($dbHandle, []);
+		expect($missTree->activeNode()?->id)->toBe($nodeB->id);
+		$hitTree = $nav->tree($dbHandle, []);
+		expect($hitTree->activeNode()?->id)->toBe($nodeB->id);
+		$wire->wire('page', $home);
+
+		// 8. NavigationTree::toPublicArray() strips invisible nodes & MarkupNavigation omits aria-haspopup when children are all invisible
+		$invChild = new NavigationNode(
+			id: 'c3-inv-child',
+			menuHandle: $dbHandle,
+			parentId: 'c3-vis-parent',
+			type: 'url',
+			title: 'Secret Child',
+			url: '/secret-child/',
+			depth: 1,
+			sort: 0,
+			visible: false,
+		);
+		$visParent = new NavigationNode(
+			id: 'c3-vis-parent',
+			menuHandle: $dbHandle,
+			parentId: '',
+			type: 'url',
+			title: 'Visible Parent',
+			url: '/vis-parent/',
+			depth: 0,
+			sort: 0,
+			visible: true,
+			children: [$invChild],
+		);
+		$invRoot = new NavigationNode(
+			id: 'c3-inv-root',
+			menuHandle: $dbHandle,
+			parentId: '',
+			type: 'url',
+			title: 'Secret Root',
+			url: '/secret-root/',
+			depth: 0,
+			sort: 1,
+			visible: false,
+		);
+		$sampleTree = new NavigationTree($nav->menu($dbHandle), [$visParent, $invRoot]);
+		$publicPayload = $sampleTree->toPublicArray();
+		expect($publicPayload['totalRootNodes'])->toBe(1)
+			->and($publicPayload['totalNodes'])->toBe(1)
+			->and($publicPayload['nodes'][0]['hasChildren'] ?? true)->toBeFalse()
+			->and($publicPayload['nodes'][0]['children'] ?? ['x'])->toBe([]);
+
+		$renderedVisible = $nav->markup()->renderTree($sampleTree, ['dropdownAria' => true]);
+		expect($renderedVisible)->toContain('Visible Parent')
+			->and($renderedVisible)->not->toContain('aria-haspopup');
+
+		// 9. Headless handleReorder binds principal user
+		$headless = Headless::instance($nav);
+		if ($headless instanceof Headless) {
+			HeadlessIntegration::attach($nav, $headless);
+			$provider = new NavigationHeadlessProvider($nav, $wire->sanitizer);
+			$permAdmin = $permissions->get('navigation-admin');
+			$c3Role = $roles->add('c3_hl_role_' . $suffix);
+			$c3Role->addPermission($permAdmin);
+			$roles->save($c3Role);
+			$tempRoles[] = $c3Role;
+
+			$c3User = $users->add('c3_hl_user_' . $suffix);
+			$c3User->addRole('guest');
+			$c3User->addRole($c3Role);
+			$users->save($c3User);
+			$tempUsers[] = $c3User;
+
+			// Ambient superuser while Headless principal is c3User
+			$principal = new HeadlessPrincipal(user: $c3User, scheme: 'jwt', scopes: ['navigation:write']);
+			$reorderRes = $provider->handle("/{$dbHandle}/reorder", new HeadlessRequest(
+				method: 'POST',
+				path: "/api/v1/navigation/{$dbHandle}/reorder",
+				body: [
+					'nodes' => [
+						['id' => $nodeB->id, 'parent_id' => '', 'sort' => 0],
+						['id' => $nodeX->id, 'parent_id' => '', 'sort' => 1],
+						['id' => $nodeA->id, 'parent_id' => '', 'sort' => 2],
+					],
+				],
+			), new TransformationContext(principal: $principal));
+			expect($reorderRes->status)->toBe(200);
+			$reorderedNode = $entries->get($nodeB->id);
+			expect((int) $reorderedNode?->modified_users_id)->toBe((int) $c3User->id);
+		}
+
+		// 10. CLI commands: export --menu=unknown -> menu_not_found; make:navigation --max-depth=0 -> 1; import human skips
+		$exportCmd = new NavigationExportCommand();
+		$unknownOut = new BufferedOutput();
+		expect($exportCmd->run(new ArrayInput(['--menu' => 'nonexistent_c3_' . $suffix, '--json' => true]), $unknownOut))->toBe(1);
+		$unknownJson = json_decode($unknownOut->fetch(), true);
+		expect($unknownJson['ok'])->toBeFalse()
+			->and($unknownJson['error']['code'] ?? '')->toBe('menu_not_found');
+
+		$makeCmd = new MakeNavigationCommand();
+		$depthOut = new BufferedOutput();
+		expect($makeCmd->run(new ArrayInput([
+			'handle' => $cliHandle,
+			'--max-depth' => '0',
+			'--db' => true,
+			'--json' => true,
+		]), $depthOut))->toBe(0);
+		expect($nav->menu($cliHandle)?->maxDepth)->toBe(1);
+
+		file_put_contents($tmpImportJson, json_encode([
+			'version' => 1,
+			'menus' => [
+				[
+					'menu' => ['handle' => $cliHandle, 'title' => 'Skip Me', 'maxDepth' => 1],
+					'nodes' => [
+						['id' => $nodeX->id, 'fields' => ['node_type' => 'url', 'title' => 'Skip', 'custom_url' => '/skip/']],
+					],
+				],
+			],
+		], JSON_THROW_ON_ERROR));
+		$importCmd = new NavigationImportCommand();
+		$humanOut = new BufferedOutput();
+		expect($importCmd->run(new ArrayInput(['path' => $tmpImportJson, '--mode' => 'skip', '--dry-run' => true]), $humanOut))->toBe(0);
+		expect($humanOut->fetch())->toContain('skipped');
+
+		// 11. Cycle 4 hardening checks: partial precomputedCounts preserves sibling counts, BreadcrumbBuilder includeCurrent:false keeps viewable parent of unpublished child, PageSyncManager RAII recovers saveManyDepth on exception & skips locked node on page delete
+		$navItemsPartial = NavigationTreePresenter::buildAppShellNavItems(
+			$nav,
+			'/setup/navigation/',
+			$nav->menus(),
+			$dbHandle,
+			true,
+			[$dbHandle => 99]
+		);
+		$yamlNavItem = array_values(array_filter($navItemsPartial, static fn (array $item): bool => ($item['id'] ?? '') === $yamlHandle));
+		expect($yamlNavItem[0]['badge'] ?? '')->toBe((string) $nav->countNodes($yamlHandle, true));
+
+		$unpubChild = $pages->add('page', $extraPage, [
+			'title' => 'Unpub C4 Child ' . $suffix,
+			'name' => 'unpub-c4-child-' . $suffix,
+			'status' => Page::statusUnpublished,
+		]);
+		try {
+			$crumbsUnpubChild = $nav->breadcrumbs($unpubChild, ['includeCurrent' => false]);
+			expect($crumbsUnpubChild->count())->toBe(2)
+				->and($crumbsUnpubChild->last()?->pageId)->toBe((int) $extraPage->id)
+				->and($crumbsUnpubChild->last()?->isCurrent)->toBeFalse();
+		} finally {
+			$pages->delete($unpubChild, true);
+		}
+
+		// RAII scope guard resets saveManyDepth even if Entries::saved throws mid-batch
+		$throwHookId = $entries->addHookAfter('saved', static function (\ProcessWire\HookEvent $event): void {
+			throw new \RuntimeException('Simulated post-commit listener failure');
+		});
+		try {
+			expect(fn () => $entries->saveMany([$nodeX]))->toThrow(\RuntimeException::class);
+		} finally {
+			$entries->removeHook($throwHookId);
+		}
+		// Subsequent saveMany still flushes L2 WireCache cleanly
+		$wire->wire('page', $pages->newNullPage());
+		$_SERVER['REQUEST_URI'] = '/b/';
+		$nav->tree($dbHandle, []);
+		$nodeB->set('title', 'B Updated After Unwind');
+		$entries->saveMany([$nodeB]);
+		$afterUnwindTree = $nav->tree($dbHandle, []);
+		expect($afterUnwindTree->findById($nodeB->id)?->title)->toBe('B Updated After Unwind');
+		$wire->wire('page', $home);
+
+		// PageSyncManager::handlePageDeleted skips STATUS_LOCKED node
+		$delTargetPage = $pages->add('page', $home, [
+			'title' => 'Locked Sync Target ' . $suffix,
+			'name' => 'locked-sync-target-' . $suffix,
+		]);
+		$lockedPageNode = $nav->createNode($dbHandle, [
+			'node_type' => 'page',
+			'target_page' => $delTargetPage->id,
+			'title' => 'Locked Page Node',
+			'sync_status' => true,
+		]);
+		$lockedPageNode->addStatus(EntryItem::STATUS_LOCKED);
+		$delTargetPageId = (int) $delTargetPage->id;
+		$nav->saveNode($lockedPageNode);
+		$pages->delete($delTargetPage, true);
+		$reloadedLockedPageNode = $entries->get($lockedPageNode->id);
+		expect($reloadedLockedPageNode instanceof EntryItem ? \Totoglu\Navigation\Resolution\PageTargetAdapter::extractPageId($reloadedLockedPageNode) : 0)->toBe($delTargetPageId)
+			->and($reloadedLockedPageNode?->isPublished())->toBeTrue();
+		if ($reloadedLockedPageNode instanceof EntryItem) {
+			$reloadedLockedPageNode->removeStatus(EntryItem::STATUS_LOCKED);
+			$entries->save($reloadedLockedPageNode);
+			$entries->delete($reloadedLockedPageNode);
+		}
+
+		// 12. Cycle 5 hardening checks: subfield FORBIDDEN_SORT_FIELDS guard + NavigationTreeCache mid-saveMany global L2 bypass & entry key L2 bypass
+		expect(NavigationSelectorGuard::sanitizeSortField('author.email'))->toBe('sort')
+			->and(NavigationSelectorGuard::sanitizeSortField('owner.pass'))->toBe('sort')
+			->and(NavigationSelectorGuard::sanitizeSortField('parent.tfa_type'))->toBe('sort');
+
+		$c5Cache = new \Totoglu\Navigation\Cache\NavigationTreeCache();
+		$wire->wire($c5Cache);
+		$c5Cache->invalidateMemoryOnly(null);
+		$c5Cache->flushPendingWireCache();
+		$reflAll = new \ReflectionProperty($c5Cache, 'memoryInvalidatedAll');
+		expect($reflAll->getValue($c5Cache))->toBeTrue();
+		$c5Cache->clear();
+		expect($reflAll->getValue($c5Cache))->toBeFalse();
+
+		$reflEntryKeys = new \ReflectionProperty($c5Cache, 'memoryInvalidatedEntryKeys');
+		$c5Cache->invalidateEntryMemoryOnly(['article:demo-slug']);
+		$c5Cache->flushPendingWireCache();
+		expect($reflEntryKeys->getValue($c5Cache))->toHaveKey('article:demo-slug');
+		$c5Cache->invalidateForEntryKeys(['article:demo-slug']);
+		expect($reflEntryKeys->getValue($c5Cache))->not->toHaveKey('article:demo-slug');
+
+		$priorityMethod = new \ReflectionMethod(\Totoglu\Navigation\Resolution\TreeBuilder::class, 'entryPreloadPriority');
+		$treeBuilderProbe = new \Totoglu\Navigation\Resolution\TreeBuilder($entries);
+		$visibleLiveEntry = new EntryItem();
+		$visibleLiveEntry->status = EntryItem::STATUS_PUBLISHED;
+		$hiddenLiveEntry = new EntryItem();
+		$hiddenLiveEntry->status = EntryItem::STATUS_PUBLISHED | EntryItem::STATUS_HIDDEN;
+		$draftEntry = new EntryItem();
+		$draftEntry->status = EntryItem::STATUS_UNPUBLISHED;
+		expect($priorityMethod->invoke($treeBuilderProbe, $visibleLiveEntry))
+			->toBeGreaterThan($priorityMethod->invoke($treeBuilderProbe, $hiddenLiveEntry))
+			->and($priorityMethod->invoke($treeBuilderProbe, $hiddenLiveEntry))
+			->toBeGreaterThan($priorityMethod->invoke($treeBuilderProbe, $draftEntry));
+	} finally {
+		$wire->wire('page', $prevPage);
+		if ($prevRequestUri === null) {
+			unset($_SERVER['REQUEST_URI']);
+		} else {
+			$_SERVER['REQUEST_URI'] = $prevRequestUri;
+		}
+		if ($prevUser && $prevUser->id) {
+			$users->setCurrentUser($prevUser);
+		}
+		foreach ([$yamlHandle, $dbHandle, $dbEmptyHandle, $cascadeHandle, $cliHandle] as $cleanupHandle) {
+			foreach (['navigation-nodes', 'navigation-node-' . str_replace('_', '-', $cleanupHandle)] as $cleanupType) {
+				if (!$entries->registry()->has($cleanupType)) {
+					continue;
+				}
+				foreach ($entries->find("type={$cleanupType}, menu_handle={$cleanupHandle}, include=all, limit=100") as $n) {
+					if ($n instanceof EntryItem && $n->hasStatus(EntryItem::STATUS_LOCKED)) {
+						$n->removeStatus(EntryItem::STATUS_LOCKED);
+						$entries->save($n);
+					}
+				}
+			}
+			$nav->deleteMenu($cleanupHandle, true);
+		}
+		if ($extraPage instanceof Page && $extraPage->id) {
+			$pages->delete($extraPage, true);
+		}
+		foreach ($tempUsers as $u) {
+			if ($u && $u->id) {
+				$users->delete($u, true);
+			}
+		}
+		foreach ($tempRoles as $r) {
+			if ($r && $r->id) {
+				$roles->delete($r, true);
+			}
+		}
+		if (is_file($yamlFile)) {
+			@unlink($yamlFile);
+		}
+		if (is_dir($tmpYamlDir)) {
+			@rmdir($tmpYamlDir);
+		}
+		if (is_file($tmpImportJson)) {
+			@unlink($tmpImportJson);
+		}
 		$nav->clearCache();
 	}
 });

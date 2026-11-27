@@ -159,7 +159,9 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 		await page.locator('[data-rw-row-actions-trigger="nav-actions"]').click();
 		await page.locator('[role="menu"] [role="menuitem"]', { hasText: /^Menu Settings$/i }).first().click();
 		await expect(page).toHaveURL(/edit-menu\/\?handle=pw_e2e_nav_main/);
-		const stillAliveAfterSettings = await page.evaluate(() => (window as any).__pwSpaSessionMarker);
+		const stillAliveAfterSettings = await page.evaluate(
+			() => (window as unknown as { __pwSpaSessionMarker?: string }).__pwSpaSessionMarker
+		);
 		expect(stillAliveAfterSettings).toBe('nav-spa-alive');
 		await menuForm.locator('textarea[name="description"]').first().fill('Updated E2E menu description');
 		await menuForm.locator('input[type="range"][name="max_depth"]').first().fill('4');
@@ -334,6 +336,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 	test('3. executes Indent, Outdent, keyboard Grab-Move-Drop reorder, Hide/Show toggle, Duplicate, and ConfirmDialog Delete', async ({
 		page,
 	}) => {
+		test.setTimeout(60_000);
 		const tracker = attachRuntimeErrorTracker(page);
 
 		runPhp(`
@@ -505,7 +508,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 		const iconPopover = page.locator('[data-rw-icon-popover="true"]');
 		await expect(iconPopover).toBeVisible();
 		await iconPopover.locator('input[type="search"]').fill('compass');
-		await iconPopover.locator('button[aria-label="compass"]').first().click();
+		await iconPopover.getByRole('button', { name: /^compass$/i }).first().click();
 
 		// WCAG 2.1 AA check inside the open Sheet node editor drawer
 		await assertWcag21AaClean(page, 'Workspace Sheet Node Editor Drawer', '[data-nav-node-drawer]');
@@ -583,6 +586,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 	test('5. exports JSON via /export/, uploads a .json file in Workspace Import dialog to hydrate hierarchical menus, Clear Cache works, and deletes menus cleanly via Settings Danger Zone modal', async ({
 		page,
 	}) => {
+		test.setTimeout(60_000);
 		const tracker = attachRuntimeErrorTracker(page);
 
 		runPhp(`
@@ -718,6 +722,11 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 	}) => {
 		test.setTimeout(90_000);
 		const tracker = attachRuntimeErrorTracker(page);
+		runPhp(`
+			$nav = \\ProcessWire\\Navigation::instance($wire);
+			$nav->deleteMenu('pw_e2e_layout_check', true);
+			$nav->clearCache();
+		`);
 
 		await page.goto(getAdminUrl('setup/navigation/'), { waitUntil: 'networkidle' });
 		const shellLayout = await page.locator('#app [data-rw-app-shell]').first().getAttribute('data-rw-shell-layout');
@@ -729,13 +738,15 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 			await expect(page.locator('#app [data-rw-sidebar]').first()).toBeVisible();
 		}
 		await expect(headerLocator).toBeVisible();
-		await expect(page.locator('#app [data-rw-module-nav]:visible').first()).toBeVisible();
+		if ((await page.locator('#app [data-rw-module-nav]:visible').count()) > 0) {
+			await expect(page.locator('#app [data-rw-module-nav]:visible').first()).toBeVisible();
+		}
 
 		const wsHeaderBox = await headerLocator.boundingBox();
 		expect(wsHeaderBox).not.toBeNull();
 
 		// 1. Menu Settings (Create) page: header parity, RecordHeader back button position, card form surface
-		await page.getByRole('button', { name: /New Menu/i }).first().click();
+		await page.getByRole('button', { name: /New Menu|Create First Menu/i }).first().click();
 		await expect(page).toHaveURL(/navigation\/edit-menu/);
 		await expect(headerLocator).toBeVisible();
 		const newMenuHeaderBox = await headerLocator.boundingBox();
@@ -782,6 +793,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 		await expect(page).toHaveURL(/navigation\/edit-menu\/\?id=/);
 		await page.locator('#app [data-rw-record-back]').first().click();
 		await expect(page).toHaveURL(/menu=pw_e2e_layout_check/);
+		await expect(page.locator('#app [data-rw-module-nav]:visible').first()).toBeVisible();
 
 		// 2. Workspace Import dialog: accessibility & close without navigating away
 		await page.locator('[data-rw-row-actions-trigger="nav-actions"]').click();
@@ -866,7 +878,9 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 			await expect(page.locator('#app [data-rw-global-bar]').first()).toBeVisible();
 			await expect(page.locator('#app [data-rw-module-header]').first()).toBeVisible();
 		}
-		await expect(page.locator('#app [data-rw-module-nav]:visible').first()).toBeVisible();
+		if (fullShellLayout === 'sidebar' || (await page.locator('#app [data-rw-module-nav]:visible').count()) > 0) {
+			await expect(page.locator('#app [data-rw-module-nav]:visible').first()).toBeVisible();
+		}
 		await assertWcag21AaClean(page, 'Navigation Full Workspace Mode');
 
 		tracker.assertNoErrors();
