@@ -6,7 +6,7 @@ namespace ProcessWire;
 
 return [
 	'title' => 'Navigation',
-	'version' => 14,
+	'version' => 15,
 	'summary' => 'Admin interface for managing navigation menus, hierarchical items, and JSON import/export.',
 	'href' => 'https://github.com/trk/Navigation',
 	'author' => 'Iskender TOTOGLU @trk @ukyo',
