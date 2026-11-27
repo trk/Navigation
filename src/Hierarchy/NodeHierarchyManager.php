@@ -11,6 +11,7 @@ use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
 use Totoglu\Navigation\Entity\MenuDefinition;
 use Totoglu\Navigation\Entity\NodeType;
+use Totoglu\Navigation\Entity\PassiveKind;
 use Totoglu\Navigation\Resolution\TreeBuilder;
 use Totoglu\Navigation\Schema\MenuRegistry;
 use Totoglu\Navigation\Schema\NavigationBlueprints;
@@ -78,6 +79,9 @@ final class NodeHierarchyManager extends Wire
 					$parentId,
 					$menu->handle
 				));
+			}
+			if (self::isDividerItem($parentNode)) {
+				throw new WireException($this->_('Divider navigation items cannot have child items.'));
 			}
 			$depth = ((int) $parentNode->get('node_depth')) + 1;
 			if ($depth >= $menu->maxDepth) {
@@ -180,6 +184,9 @@ final class NodeHierarchyManager extends Wire
 					$menu->handle
 				));
 			}
+			if (self::isDividerItem($parentNode)) {
+				throw new WireException($this->_('Divider navigation items cannot have child items.'));
+			}
 
 			$cursor = $parentNode;
 			$hops = 0;
@@ -221,6 +228,9 @@ final class NodeHierarchyManager extends Wire
 		$hasDescendants = $nodeId !== ''
 			&& isset($index['byParent'][$nodeId])
 			&& $index['byParent'][$nodeId] !== [];
+		if ($hasDescendants && self::isDividerItem($node)) {
+			throw new WireException($this->_('Divider navigation items cannot have child items.'));
+		}
 
 		if (!$hasDescendants) {
 			return $this->entries->save($node);
@@ -314,7 +324,7 @@ final class NodeHierarchyManager extends Wire
 				$prevSibling = $sib;
 			}
 
-			if (!$prevSibling instanceof EntryItem) {
+			if (!$prevSibling instanceof EntryItem || self::isDividerItem($prevSibling)) {
 				return null;
 			}
 
@@ -466,6 +476,7 @@ final class NodeHierarchyManager extends Wire
 				}
 			}
 
+			$this->assertParentMapHasNoDividerParents($parentMap, $nodesById);
 			$computedDepths = $this->resolveHierarchyDepths($parentMap, $menu, true);
 
 			/** @var array<string, EntryItem> $toSaveById */
@@ -1011,5 +1022,30 @@ final class NodeHierarchyManager extends Wire
 		}
 
 		return $flat;
+	}
+
+	public static function isDividerItem(EntryItem $item): bool
+	{
+		return NodeType::tryFromInput($item->get('node_type')) === NodeType::Passive
+			&& PassiveKind::fromInput($item->get('passive_kind')) === PassiveKind::Divider;
+	}
+
+	/**
+	 * Ensure no parent reference in `$parentMap` targets a divider node (`PassiveKind::Divider`).
+	 *
+	 * @param array<string, string> $parentMap
+	 * @param array<string, EntryItem> $nodesById
+	 */
+	public function assertParentMapHasNoDividerParents(array $parentMap, array $nodesById): void
+	{
+		foreach ($parentMap as $pid) {
+			if ($pid === '') {
+				continue;
+			}
+			$parentItem = $nodesById[$pid] ?? null;
+			if ($parentItem instanceof EntryItem && self::isDividerItem($parentItem)) {
+				throw new WireException($this->_('Divider navigation items cannot have child items.'));
+			}
+		}
 	}
 }

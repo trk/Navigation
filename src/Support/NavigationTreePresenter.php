@@ -109,6 +109,7 @@ final class NavigationTreePresenter
 	public static function serializeTreeBranch(array $nodes, MenuDefinition $menu, bool $canEdit): array
 	{
 		$rows = [];
+		$prevNode = null;
 
 		foreach ($nodes as $node) {
 			$entryItem = $node->entryItem();
@@ -117,6 +118,10 @@ final class NavigationTreePresenter
 			}
 			$isLocked = $entryItem->hasStatus(EntryItem::STATUS_LOCKED);
 			$canMutateNode = $canEdit && !$isLocked;
+			$canIndent = $canMutateNode
+				&& $prevNode !== null
+				&& !$prevNode->isDivider()
+				&& ($node->depth + 1 + self::maxSubtreeSpan($node)) < $menu->maxDepth;
 
 			$rows[] = [
 				'id' => $node->id,
@@ -132,15 +137,33 @@ final class NavigationTreePresenter
 				'locked' => $isLocked,
 				'targetPublished' => $node->targetPublished,
 				'draggable' => $canMutateNode,
-				'canIndent' => $canMutateNode && $node->depth < ($menu->maxDepth - 1),
+				'canIndent' => $canIndent,
 				'canOutdent' => $canMutateNode && $node->depth > 0,
 				'canAddChild' => $canEdit && !$node->isDivider() && ($node->depth + 1) < $menu->maxDepth,
 				'children' => $node->hasChildren()
 					? self::serializeTreeBranch($node->children(), $menu, $canEdit)
 					: [],
 			];
+			$prevNode = $node;
 		}
 
 		return $rows;
+	}
+
+	private static function maxSubtreeSpan(NavigationNode $node): int
+	{
+		$max = 0;
+		foreach ($node->children() as $child) {
+			$childEntry = $child->entryItem();
+			if (!$childEntry instanceof EntryItem || !NavigationBlueprints::isNodeType($childEntry->type)) {
+				continue;
+			}
+			$span = 1 + self::maxSubtreeSpan($child);
+			if ($span > $max) {
+				$max = $span;
+			}
+		}
+
+		return $max;
 	}
 }

@@ -424,6 +424,12 @@ final class NavigationPorter extends Wire
 						}
 					}
 
+					$mergedItemsById = $existingById;
+					foreach ($toSave as $item) {
+						$mergedItemsById[strtolower($item->id)] = $item;
+					}
+					$this->hierarchyManager->assertParentMapHasNoDividerParents($parentMap, $mergedItemsById);
+
 					$depths = $this->hierarchyManager->resolveHierarchyDepths($parentMap, $menuDef, true);
 
 					/** @var array<string, true> $savedIds */
