@@ -3340,3 +3340,173 @@ YAML);
 		$nav->clearCache();
 	}
 });
+
+test('17. P3-1: navigationHooks pull-discovery normalizes specs, pulls lazy listeners on first hookable call, and resets cleanly', function (): void {
+	$wire = wire();
+	$origModules = $wire->modules;
+	$hookIds = [];
+	$listenerCalled = 0;
+
+	$spyModules = new class($origModules) extends \ProcessWire\Modules {
+		/** @var array<int|string, array<string, mixed>> */
+		public array $extraInfo = [];
+		/** @var array<string, \ProcessWire\Module> */
+		public array $extraModules = [];
+		/** @var array<string, int> */
+		public array $pullCounts = [];
+
+		public function __construct(private readonly \ProcessWire\Modules $delegate) {}
+
+		public function getModuleInfo($class, array $options = [])
+		{
+			if ($class === '*') {
+				$base = $this->delegate->getModuleInfo('*', $options);
+				if (!is_array($base)) {
+					$base = [];
+				}
+				foreach ($this->extraInfo as $id => $info) {
+					$base[$id] = $info;
+				}
+
+				return $base;
+			}
+			foreach ($this->extraInfo as $info) {
+				if (($info['name'] ?? '') === $class) {
+					return $info;
+				}
+			}
+
+			return $this->delegate->getModuleInfo($class, $options);
+		}
+
+		public function isInstalled($class)
+		{
+			if (is_string($class) && isset($this->extraModules[$class])) {
+				return true;
+			}
+			if ($class === 'NavPullUninstalledModule') {
+				return false;
+			}
+
+			return $this->delegate->isInstalled($class);
+		}
+
+		public function getModule($key, array $options = [])
+		{
+			if (is_string($key) && isset($this->extraModules[$key])) {
+				$this->pullCounts[$key] = ($this->pullCounts[$key] ?? 0) + 1;
+				$mod = $this->extraModules[$key];
+				if (method_exists($mod, 'init')) {
+					$mod->init();
+				}
+
+				return $mod;
+			}
+
+			return $this->delegate->getModule($key, $options);
+		}
+	};
+
+	$isolatedNav = new Navigation();
+	$wire->wire($isolatedNav);
+
+	$wildcardMod = new class($wire, $isolatedNav, $hookIds, $listenerCalled) extends \ProcessWire\WireData implements \ProcessWire\Module {
+		private bool $inited = false;
+		public function __construct(
+			private readonly \ProcessWire\ProcessWire $pw,
+			private readonly Navigation $nav,
+			private array &$hookIds,
+			private int &$listenerCalled,
+		) {
+			parent::__construct();
+			$this->pw->wire($this);
+		}
+		public function init(): void
+		{
+			if ($this->inited) {
+				return;
+			}
+			$this->inited = true;
+			$this->hookIds[] = (string) $this->nav->addHookAfter('panelOptions', function (\ProcessWire\HookEvent $event): void {
+				$this->listenerCalled++;
+				$opts = is_array($event->return) ? $event->return : [];
+				$opts['lazy_panel'] = 'Lazy Panel';
+				$event->return = $opts;
+			});
+		}
+	};
+
+	$arrayMod = new class extends \ProcessWire\WireData implements \ProcessWire\Module {
+		public function init(): void {}
+	};
+
+	$spyModules->extraInfo = [
+		999801 => [
+			'name' => 'NavPullWildcardStub',
+			'navigationHooks' => true,
+		],
+		999802 => [
+			'name' => 'NavPullStringStub',
+			'navigationHooks' => 'panelOptions',
+		],
+		999803 => [
+			'name' => 'NavPullArrayStub',
+			'navigationHooks' => ['ProcessWire\\Navigation::___tree', 'Navigation::dispatchEvent'],
+		],
+		999804 => [
+			'name' => 'Navigation',
+			'navigationHooks' => true,
+		],
+		999805 => [
+			'name' => 'NavPullUninstalledModule',
+			'navigationHooks' => true,
+		],
+	];
+	$spyModules->extraModules = [
+		'NavPullWildcardStub' => $wildcardMod,
+		'NavPullStringStub' => $arrayMod,
+		'NavPullArrayStub' => $arrayMod,
+	];
+
+	try {
+		$wire->fuel->remove('modules');
+		$wire->fuel->set('modules', $spyModules);
+		$isolatedNav->wired();
+
+		$discovered = $isolatedNav->discoverPullModules();
+		expect($discovered)->toHaveKeys(['NavPullWildcardStub', 'NavPullStringStub', 'NavPullArrayStub'])
+			->and($discovered['NavPullWildcardStub'])->toBeTrue()
+			->and($discovered['NavPullStringStub'])->toBe(['Navigation::panelOptions'])
+			->and($discovered['NavPullArrayStub'])->toBe(['Navigation::tree', 'Navigation::dispatchEvent'])
+			->and($discovered)->not->toHaveKey('Navigation')
+			->and($discovered)->not->toHaveKey('NavPullUninstalledModule');
+
+		// Calling hookable panelOptions() on first invocation pulls lazy listener BEFORE WireHooks::runHooks() executes
+		$menu = MenuDefinition::fromArray('pull_probe', ['title' => 'Pull Probe']);
+		$firstOpts = $isolatedNav->panelOptions($menu);
+		expect($firstOpts)->toHaveKey('lazy_panel')
+			->and($listenerCalled)->toBe(1)
+			->and($spyModules->pullCounts['NavPullWildcardStub'] ?? 0)->toBe(1)
+			->and($spyModules->pullCounts['NavPullStringStub'] ?? 0)->toBe(1)
+			->and($spyModules->pullCounts['NavPullArrayStub'] ?? 0)->toBe(0);
+
+		// Repeated call is idempotent (no duplicate module loads)
+		$secondOpts = $isolatedNav->panelOptions($menu);
+		expect($secondOpts)->toHaveKey('lazy_panel')
+			->and($listenerCalled)->toBe(2)
+			->and($spyModules->pullCounts['NavPullWildcardStub'] ?? 0)->toBe(1)
+			->and($spyModules->pullCounts['NavPullStringStub'] ?? 0)->toBe(1);
+
+		// resetPullDiscoveryCache() clears memoized index & pulled-target guards
+		$isolatedNav->resetPullDiscoveryCache();
+		$isolatedNav->pullHookModulesForTarget('Navigation::dispatchEvent');
+		expect($spyModules->pullCounts['NavPullArrayStub'] ?? 0)->toBe(1);
+	} finally {
+		foreach ($hookIds as $hid) {
+			$isolatedNav->removeHook($hid);
+		}
+		$wire->fuel->remove('modules');
+		$wire->fuel->set('modules', $origModules, true);
+		Navigation::instance($wire)->wired();
+	}
+});

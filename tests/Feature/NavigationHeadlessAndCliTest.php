@@ -542,7 +542,11 @@ test('Navigation install and uninstall lifecycle cleans up menus, nodes, bluepri
 		$nav->init();
 		$reactInstance = \ProcessWire\React::instance();
 		$commandSearch = $reactInstance->commandSearch();
-		expect($commandSearch->has('navigation'))->toBeTrue();
+		$workspacesRegistry = $reactInstance->workspaces();
+		$widgetsRegistry = $reactInstance->widgets();
+		expect($commandSearch->has('navigation'))->toBeTrue()
+			->and($workspacesRegistry->get('navigation'))->not->toBeNull()
+			->and($widgetsRegistry->get('navigation-overview'))->not->toBeNull();
 		$hooksActiveCount = $countSyncHooks();
 		$nav->___uninstall();
 		$hooksAfterUninstallCount = $countSyncHooks();
@@ -556,6 +560,8 @@ test('Navigation install and uninstall lifecycle cleans up menus, nodes, bluepri
 		expect($entries->registry()->has(\Totoglu\Navigation\Schema\NavigationBlueprints::TYPE_MENUS))->toBeFalse()
 			->and($entries->registry()->has(\Totoglu\Navigation\Schema\NavigationBlueprints::TYPE_NODES))->toBeFalse()
 			->and($commandSearch->has('navigation'))->toBeFalse()
+			->and($workspacesRegistry->get('navigation'))->toBeNull()
+			->and($widgetsRegistry->get('navigation-overview'))->toBeNull()
 			->and($cache->getFor(Navigation::CACHE_NAMESPACE, 'uninstall_test'))->toBeNull()
 			->and((int) ($permissions->get('navigation')?->id ?? 0))->toBe(0)
 			->and((int) ($permissions->get('navigation-admin')?->id ?? 0))->toBe(0)

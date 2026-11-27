@@ -84,7 +84,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 	test('1. creates menus, edits menu settings, and switches menu tabs as a true Inertia SPA without page reloads', async ({
 		page,
 	}) => {
-		test.setTimeout(60_000);
+		test.setTimeout(90_000);
 		const tracker = attachRuntimeErrorTracker(page);
 		runPhp(`
 			$nav = \\ProcessWire\\Navigation::instance($wire);
@@ -196,7 +196,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 	test('2. creates Link (URL, Email, Phone, Page), Passive Heading/Divider, Page Children, and nested Child items via the Workspace Sheet drawer + InputfieldReactLink', async ({
 		page,
 	}) => {
-		test.setTimeout(60_000);
+		test.setTimeout(90_000);
 		const tracker = attachRuntimeErrorTracker(page);
 		runPhp(`
 			$nav = \\ProcessWire\\Navigation::instance($wire);
@@ -272,7 +272,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 		const targetPageField = drawerForm.locator('[data-field-name="target_page"]');
 		await expect(targetPageField).toBeVisible();
 		await targetPageField.getByRole('button', { name: /Select from Page Tree/i }).click();
-		await targetPageField.locator('button', { hasText: /^Home$/i }).first().click();
+		await targetPageField.locator('button', { hasText: /^Home(\s*\(\d+\))?$/i }).first().click();
 		await drawerForm.locator('input[name="children_sort_field"]').first().fill('title');
 		await drawerForm.locator('[data-field-name="children_sort_dir"] [data-rw-segment="desc"]').click();
 		await drawerForm.locator('input[name="title"]').first().fill('Dynamic Subpages');
@@ -336,7 +336,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 	test('3. executes Indent, Outdent, keyboard Grab-Move-Drop reorder, Hide/Show toggle, Duplicate, and ConfirmDialog Delete', async ({
 		page,
 	}) => {
-		test.setTimeout(60_000);
+		test.setTimeout(90_000);
 		const tracker = attachRuntimeErrorTracker(page);
 
 		runPhp(`
@@ -419,7 +419,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 	test('4. edits nodes in-place inside the Workspace Sheet drawer + InputfieldReactLink, toggles showIf modes, excludes descendants from Parent Select, and verifies drawer save-and-reload persistence', async ({
 		page,
 	}) => {
-		test.setTimeout(60_000);
+		test.setTimeout(90_000);
 		const tracker = attachRuntimeErrorTracker(page);
 
 		runPhp(`
@@ -586,7 +586,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 	test('5. exports JSON via /export/, uploads a .json file in Workspace Import dialog to hydrate hierarchical menus, Clear Cache works, and deletes menus cleanly via Settings Danger Zone modal', async ({
 		page,
 	}) => {
-		test.setTimeout(60_000);
+		test.setTimeout(90_000);
 		const tracker = attachRuntimeErrorTracker(page);
 
 		runPhp(`

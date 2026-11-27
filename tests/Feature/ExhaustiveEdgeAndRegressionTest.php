@@ -1874,3 +1874,217 @@ test('enforces numeric-ID permission RBAC rejection, system page guards, symlink
 		$nav->deleteMenu($txHandle, true);
 	}
 });
+
+test('enforces divider childless invariant, accurate canIndent presenter flags, and slug-based entry drawer hydration', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$suffix = substr(uniqid('', false), -6);
+	$menuHandle = 'p2_div_indent_' . $suffix;
+	$colBp = 'nav_p2_slug_col_' . $suffix;
+	$slugEntry = null;
+
+	try {
+		$nav->saveMenu([
+			'handle' => $menuHandle,
+			'title' => 'P2 Divider & Indent Menu',
+			'maxDepth' => 2,
+		]);
+		$menu = $nav->menu($menuHandle);
+		expect($menu)->not->toBeNull();
+		$bpName = NavigationBlueprints::registerMenuNodeBlueprint($entries, $menu);
+		$blueprint = $entries->registry()->get($bpName);
+		expect($blueprint)->not->toBeNull();
+
+		// 1. Divider childless invariant across createNode, saveNode, moveNode, indentNode, reorderTree, Headless /reorder, and import()
+		$divider = $nav->createNode($menuHandle, [
+			'node_type' => 'passive',
+			'passive_kind' => 'divider',
+			'title' => '---',
+		]);
+		$nav->saveNode($divider);
+
+		$linkOne = $nav->createNode($menuHandle, [
+			'node_type' => 'url',
+			'title' => 'Link After Divider',
+			'custom_url' => '/after-divider/',
+		]);
+		$nav->saveNode($linkOne);
+
+		expect(fn() => $nav->createNode($menuHandle, [
+			'parent_node_id' => $divider->id,
+			'node_type' => 'url',
+			'title' => 'Child Of Divider',
+			'custom_url' => '/bad-child/',
+		]))->toThrow(WireException::class);
+
+		expect(fn() => $nav->moveNode($linkOne->id, $divider->id))
+			->toThrow(WireException::class);
+
+		expect($nav->indentNode($linkOne->id))->toBeFalse();
+
+		$reloadedAfterIndent = $entries->get($linkOne->id);
+		expect((string) $reloadedAfterIndent?->get('parent_node_id'))->toBe('');
+
+		expect(fn() => $nav->reorderTree($menuHandle, [
+			['id' => $divider->id, 'parent_id' => '', 'sort' => 0],
+			['id' => $linkOne->id, 'parent_id' => $divider->id, 'sort' => 1],
+		]))->toThrow(WireException::class);
+
+		// Headless POST /reorder must also reject placing a node under a divider
+		$headless = Headless::instance($wire);
+		$provider = new \Totoglu\Navigation\Integration\Headless\NavigationHeadlessProvider($nav, $wire->sanitizer);
+		$su = $wire->users->get($wire->config->superUserPageID);
+		$principal = new \Totoglu\Headless\Auth\HeadlessPrincipal(
+			user: $su,
+			scheme: 'jwt',
+			scopes: ['navigation:write'],
+		);
+		$ctx = new \Totoglu\Headless\Context\TransformationContext(
+			principal: $principal,
+		);
+		$reorderRes = $provider->handle(
+			$menuHandle . '/reorder',
+			new HeadlessRequest(
+				method: 'POST',
+				path: '/api/v1/navigation/' . $menuHandle . '/reorder',
+				body: [
+					'nodes' => [
+						['id' => $divider->id, 'parent_id' => '', 'sort' => 0],
+						['id' => $linkOne->id, 'parent_id' => $divider->id, 'sort' => 1],
+					],
+				],
+			),
+			$ctx
+		);
+		expect($reorderRes->status)->toBe(422);
+
+		// Converting a node that already has children into a divider must throw
+		$parentLink = $nav->createNode($menuHandle, [
+			'node_type' => 'url',
+			'title' => 'Parent With Child',
+			'custom_url' => '/parent/',
+		]);
+		$nav->saveNode($parentLink);
+		$childOfParent = $nav->createNode($menuHandle, [
+			'parent_node_id' => $parentLink->id,
+			'node_type' => 'url',
+			'title' => 'Nested Child',
+			'custom_url' => '/parent/child/',
+		]);
+		$nav->saveNode($childOfParent);
+
+		$parentLink->set('node_type', 'passive');
+		$parentLink->set('passive_kind', 'divider');
+		expect(fn() => $nav->saveNode($parentLink))->toThrow(WireException::class);
+
+		// Revert in-memory mutation before NavigationPorter::import test
+		$parentLink = $entries->get($parentLink->id);
+
+		// Import must reject parenting under a divider
+		$impParentId = \Totoglu\Entries\Entity\Uuid::v7();
+		$impChildId = \Totoglu\Entries\Entity\Uuid::v7();
+		expect(fn() => $nav->import([
+			'version' => 1,
+			'menus' => [[
+				'menu' => ['handle' => $menuHandle, 'title' => 'P2 Divider & Indent Menu', 'maxDepth' => 2],
+				'nodes' => [
+					[
+						'id' => $impParentId,
+						'status' => EntryItem::STATUS_PUBLISHED,
+						'sort' => 0,
+						'fields' => ['node_type' => 'passive', 'passive_kind' => 'divider', 'title' => '---'],
+					],
+					[
+						'id' => $impChildId,
+						'status' => EntryItem::STATUS_PUBLISHED,
+						'sort' => 1,
+						'fields' => ['parent_node_id' => $impParentId, 'node_type' => 'url', 'title' => 'Bad Import', 'custom_url' => '/bad/'],
+					],
+				],
+			]],
+		], 'upsert'))->toThrow(WireException::class);
+
+		// 2. NavigationTreePresenter::serializeTreeBranch() canIndent checks index 0, previous divider, and subtree maxDepth span
+		$validSecondLink = $nav->createNode($menuHandle, [
+			'node_type' => 'url',
+			'title' => 'Valid Indentable Link',
+			'custom_url' => '/valid-second/',
+		]);
+		$nav->saveNode($validSecondLink);
+
+		// Reorder explicitly: [divider (0), linkOne (1, right after divider), parentLink (2, has child -> span=1, maxDepth=2), validSecondLink (3, after parentLink -> span=0)]
+		$nav->reorderTree($menuHandle, [
+			['id' => $divider->id, 'parent_id' => '', 'sort' => 0],
+			['id' => $linkOne->id, 'parent_id' => '', 'sort' => 1],
+			['id' => $parentLink->id, 'parent_id' => '', 'sort' => 2],
+			['id' => $childOfParent->id, 'parent_id' => $parentLink->id, 'sort' => 0],
+			['id' => $validSecondLink->id, 'parent_id' => '', 'sort' => 3],
+		]);
+
+		$tree = $nav->tree($menuHandle, ['includeHiddenNodes' => true, 'noCache' => true]);
+		$serializedRows = \Totoglu\Navigation\Support\NavigationTreePresenter::serializeTreeBranch($tree->nodes(), $menu, true);
+		expect(count($serializedRows))->toBe(4)
+			->and($serializedRows[0]['canIndent'])->toBeFalse() // Index 0 root divider
+			->and($serializedRows[1]['canIndent'])->toBeFalse() // Follows divider
+			->and($serializedRows[2]['canIndent'])->toBeFalse() // Has child (depth 0 + 1 + span 1 = 2 >= maxDepth 2)
+			->and($serializedRows[2]['children'][0]['canIndent'] ?? null)->toBeFalse() // Index 0 nested child
+			->and($serializedRows[3]['canIndent'])->toBeTrue(); // Follows parentLink at depth 0 with span 0 (< maxDepth 2)
+
+		// 3. Slug-based entry node hydrates selectedTarget on initial NodeEditorFormBuilder serialization
+		$entries->register($colBp, [
+			'title' => 'Slug Targets',
+			'kind' => 'collection',
+			'hidden' => false,
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'collection', false);
+
+		$slugEntry = $entries->create($colBp, [
+			'title' => 'Aegean Star Charter',
+			'name' => 'aegean-star-' . $suffix,
+			'status' => EntryItem::STATUS_PUBLISHED,
+		]);
+		$entries->save($slugEntry);
+
+		$slugNode = $nav->createNode($menuHandle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $colBp,
+			'target_entry_id' => $slugEntry->name,
+			'title' => 'Aegean Link',
+		]);
+		$nav->saveNode($slugNode);
+
+		$formBuilder = new NodeEditorFormBuilder($nav);
+		$wire->wire($formBuilder);
+		$form = $formBuilder->buildForm($slugNode, $blueprint, $menu, false, '', [
+			'actionUrl' => '/processwire/setup/navigation/',
+		]);
+		$serialized = $formBuilder->serializeForm($form, $blueprint, $slugNode, false);
+		$targetLinkField = null;
+		foreach ($serialized['tabs'] ?? [] as $tab) {
+			if (is_array($tab) && is_array($tab['fields'] ?? null)) {
+				foreach ($tab['fields'] as $f) {
+					if (is_array($f) && ($f['name'] ?? '') === 'target_link') {
+						$targetLinkField = $f;
+						break 2;
+					}
+				}
+			}
+		}
+		expect($serialized['values']['target_link']['resourceType'] ?? null)->toBe($colBp)
+			->and($serialized['values']['target_link']['resourceId'] ?? null)->toBe($slugEntry->id)
+			->and($targetLinkField)->toBeArray()
+			->and($targetLinkField['linkConfig']['selectedTarget']['value'] ?? null)->toBe($slugEntry->id)
+			->and((string) ($targetLinkField['linkConfig']['selectedTarget']['label'] ?? ''))->toContain('Aegean Star Charter');
+	} finally {
+		$nav->deleteMenu($menuHandle, true);
+		if ($slugEntry instanceof EntryItem && $slugEntry->id !== '') {
+			$entries->delete($slugEntry);
+		}
+		if ($entries->registry()->has($colBp)) {
+			$entries->purgeTypes([$colBp]);
+		}
+		$nav->clearCache();
+	}
+});

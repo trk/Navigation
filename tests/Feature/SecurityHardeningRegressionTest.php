@@ -406,3 +406,258 @@ test('Security hardening: STATUS_LOCKED blocks cascade delete, CLI CSRF/AJAX enf
 		$session->CSRF->resetToken();
 	}
 });
+
+test('P1-1: enforces standalone collection boundaries, blueprint view ACL, and sensitive title/slug redaction on entry targets', function (): void {
+	$wire = wire();
+	/** @var Navigation $nav */
+	$nav = Navigation::instance($wire);
+	$entries = $nav->entries();
+	$users = $wire->users;
+	$roles = $wire->roles;
+	$permissions = $wire->permissions;
+
+	$suffix = substr(uniqid('', false), -6);
+	$menuHandle = 'p1_entry_acl_' . $suffix;
+	$blockBp = 'nav_p1_block_' . $suffix;
+	$pubBp = 'nav_p1_pub_' . $suffix;
+	$aclBp = 'nav_p1_acl_' . $suffix;
+	$sensBp = 'nav_p1_sens_' . $suffix;
+	$memberRoleName = 'nav_member_role_' . $suffix;
+	$memberUserName = 'nav_member_user_' . $suffix;
+	$otherUserName = 'nav_other_user_' . $suffix;
+
+	$prevUser = $users->getCurrentUser();
+	$memberRole = null;
+	$memberUser = null;
+	$otherUser = null;
+	$createdEntries = [];
+
+	try {
+		$nav->saveMenu(['handle' => $menuHandle, 'title' => 'P1 Entry ACL Menu', 'maxDepth' => 3]);
+
+		$memberRole = $roles->add($memberRoleName);
+		$roles->save($memberRole);
+
+		$guestRole = $roles->getGuestRole();
+		$memberUser = $users->add($memberUserName);
+		$memberUser->addRole($guestRole);
+		$memberUser->addRole($memberRole);
+		$users->save($memberUser);
+
+		$otherUser = $users->add($otherUserName);
+		$otherUser->addRole($guestRole);
+		$users->save($otherUser);
+
+		$entries->register($blockBp, [
+			'title' => 'P1 Block Blueprint',
+			'kind' => 'block',
+			'hidden' => false,
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'block', false);
+		$entries->register($pubBp, [
+			'title' => 'P1 Public Collection',
+			'kind' => 'collection',
+			'hierarchical' => true,
+			'hidden' => false,
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'collection', false);
+		$entries->register($aclBp, [
+			'title' => 'P1 Restricted Collection',
+			'kind' => 'collection',
+			'hidden' => false,
+			'roles' => [$memberRoleName],
+			'fields' => [
+				'title' => ['type' => 'text', 'label' => 'Title'],
+				'slug' => ['type' => 'text', 'label' => 'Slug'],
+			],
+		], 'collection', false);
+		$entries->register($sensBp, [
+			'title' => 'P1 Sensitive Collection',
+			'kind' => 'collection',
+			'hidden' => false,
+			'fields' => [
+				'title' => ['type' => 'text', 'label' => 'Title', 'sensitive' => true],
+				'slug' => ['type' => 'text', 'label' => 'Slug', 'sensitive' => true],
+			],
+		], 'collection', false);
+
+		// 1. Non-standalone entries (kind='block' with page_id > 0, and nested depth > 0) are rejected on write & hidden on resolve
+		$blockEntry = $entries->create($blockBp, ['title' => 'Embedded Page Secret Block']);
+		$blockEntry->kind = 'block';
+		$blockEntry->page_id = 1;
+		$blockEntry->depth = 0;
+		$blockEntry->status = EntryItem::STATUS_PUBLISHED;
+		$entries->save($blockEntry);
+		$createdEntries[] = $blockEntry;
+
+		$parentCol = $entries->create($pubBp, ['title' => 'Parent Collection Item']);
+		$parentCol->status = EntryItem::STATUS_UNPUBLISHED;
+		$entries->save($parentCol);
+		$createdEntries[] = $parentCol;
+
+		$nestedCol = $entries->create($pubBp, [
+			'title' => 'Nested Child Entry',
+			'parent_id' => $parentCol->id,
+		]);
+		$nestedCol->status = EntryItem::STATUS_PUBLISHED;
+		$entries->save($nestedCol);
+		$stmtDepth = $wire->database->prepare('UPDATE `entries_items` SET `depth` = 1 WHERE `id` = :id');
+		$stmtDepth->bindValue(':id', $nestedCol->id, \PDO::PARAM_STR);
+		$wire->database->execute($stmtDepth);
+		$nestedCol = $entries->findOne("type={$pubBp}, id={$nestedCol->id}, include=all");
+		$createdEntries[] = $nestedCol;
+		expect($nestedCol)->not->toBeNull()
+			->and($nestedCol->depth)->toBeGreaterThan(0);
+
+		expect(fn() => $nav->createNode($menuHandle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $blockBp,
+			'target_entry_id' => $blockEntry->id,
+			'title' => 'Leak Block',
+		]))->toThrow(WireException::class);
+
+		expect(fn() => $nav->createNode($menuHandle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $pubBp,
+			'target_entry_id' => $nestedCol->id,
+			'title' => 'Leak Nested',
+		]))->toThrow(WireException::class);
+
+		$bypassBlockNode = $entries->create(NavigationBlueprints::TYPE_NODES, [
+			'menu_handle' => $menuHandle,
+			'node_type' => 'entry',
+			'target_entry_type' => $blockBp,
+			'target_entry_id' => $blockEntry->id,
+			'title' => '',
+			'sync_status' => true,
+		]);
+		$entries->save($bypassBlockNode);
+
+		$bypassNestedNode = $entries->create(NavigationBlueprints::TYPE_NODES, [
+			'menu_handle' => $menuHandle,
+			'node_type' => 'entry',
+			'target_entry_type' => $pubBp,
+			'target_entry_id' => $nestedCol->id,
+			'title' => '',
+			'sync_status' => true,
+		]);
+		$entries->save($bypassNestedNode);
+
+		$resolvedEmbeddedTree = $nav->tree($menuHandle, ['includeHiddenNodes' => true, 'noCache' => true]);
+		$blockResolved = $resolvedEmbeddedTree->findById($bypassBlockNode->id);
+		$nestedResolved = $resolvedEmbeddedTree->findById($bypassNestedNode->id);
+		expect($blockResolved)->not->toBeNull()
+			->and($blockResolved->visible)->toBeFalse()
+			->and($blockResolved->targetPublished)->toBeFalse()
+			->and($blockResolved->url)->toBe('#')
+			->and($nestedResolved)->not->toBeNull()
+			->and($nestedResolved->visible)->toBeFalse()
+			->and($nestedResolved->targetPublished)->toBeFalse()
+			->and($nestedResolved->url)->toBe('#');
+
+		// 2. Live entry on role-restricted blueprint is hidden from unauthorized non-superuser & Headless public callers
+		$vipEntry = $entries->create($aclBp, [
+			'title' => 'VIP Exclusive Deck',
+			'slug' => 'vip-exclusive',
+			'name' => 'vip-exclusive',
+			'status' => EntryItem::STATUS_PUBLISHED,
+		]);
+		$entries->save($vipEntry);
+		$createdEntries[] = $vipEntry;
+
+		$vipNode = $nav->createNode($menuHandle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $aclBp,
+			'target_entry_id' => $vipEntry->id,
+			'title' => 'VIP Navigation Label',
+			'override_title' => false,
+		]);
+		$nav->saveNode($vipNode);
+
+		// Sensitive title + slug fields are redacted from auto-populated title & fallback URL
+		$sensEntry = $entries->create($sensBp, [
+			'title' => 'Classified Vault Title',
+			'slug' => 'classified-secret-slug',
+			'name' => 'public-safe-handle',
+			'status' => EntryItem::STATUS_PUBLISHED,
+		]);
+		$entries->save($sensEntry);
+		$createdEntries[] = $sensEntry;
+
+		$sensNode = $nav->createNode($menuHandle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $sensBp,
+			'target_entry_id' => $sensEntry->id,
+			'title' => '',
+			'override_title' => false,
+		]);
+		$nav->saveNode($sensNode);
+
+		expect((string) $sensNode->get('title'))->not->toContain('Classified Vault Title')
+			->and((string) $sensNode->get('title'))->toBe('public-safe-handle');
+
+		$sensTree = $nav->tree($menuHandle, ['includeHiddenNodes' => true, 'noCache' => true]);
+		$sensResolved = $sensTree->findById($sensNode->id);
+		expect($sensResolved)->not->toBeNull()
+			->and($sensResolved->visible)->toBeTrue()
+			->and($sensResolved->url)->toContain('public-safe-handle')
+			->and($sensResolved->url)->not->toContain('classified-secret-slug');
+
+		// Unauthorized non-superuser sees hidden VIP node (visible=false, url='#') both directly and via Headless
+		$users->setCurrentUser($otherUser);
+		$otherTree = $nav->tree($menuHandle, ['includeHiddenNodes' => true, 'noCache' => true]);
+		$otherVip = $otherTree->findById($vipNode->id);
+		expect($otherVip)->not->toBeNull()
+			->and($otherVip->visible)->toBeFalse()
+			->and($otherVip->targetPublished)->toBeFalse()
+			->and($otherVip->url)->toBe('#');
+
+		$headless = Headless::instance($wire);
+		$provider = new NavigationHeadlessProvider($nav, $wire->sanitizer);
+		$unprivPrincipal = new HeadlessPrincipal(
+			user: $otherUser,
+			scheme: 'jwt',
+			scopes: ['navigation:read'],
+		);
+		$unprivCtx = new TransformationContext(
+			principal: $unprivPrincipal,
+		);
+		$headlessRes = $provider->handle($menuHandle, new HeadlessRequest('GET', '/api/v1/navigation/' . $menuHandle), $unprivCtx);
+		expect($headlessRes->status)->toBe(200);
+		$headlessJson = json_encode($headlessRes->data, JSON_THROW_ON_ERROR);
+		expect($headlessJson)->not->toContain('vip-exclusive');
+
+		// Authorized member receives the visible VIP entry
+		$users->setCurrentUser($memberUser);
+		$memberTree = $nav->tree($menuHandle, ['noCache' => true]);
+		$memberVip = $memberTree->findById($vipNode->id);
+		expect($memberVip)->not->toBeNull()
+			->and($memberVip->visible)->toBeTrue()
+			->and($memberVip->url)->toContain('vip-exclusive');
+	} finally {
+		if ($prevUser && $prevUser->id) {
+			$users->setCurrentUser($prevUser);
+		}
+		$nav->deleteMenu($menuHandle, true);
+		foreach ($createdEntries as $eItem) {
+			if ($eItem instanceof EntryItem && $eItem->id !== '') {
+				$entries->delete($eItem);
+			}
+		}
+		foreach ([$blockBp, $pubBp, $aclBp, $sensBp] as $bpSlug) {
+			if ($entries->registry()->has($bpSlug)) {
+				$entries->purgeTypes([$bpSlug]);
+			}
+		}
+		if ($memberUser && $memberUser->id) {
+			$users->delete($memberUser, true);
+		}
+		if ($otherUser && $otherUser->id) {
+			$users->delete($otherUser, true);
+		}
+		if ($memberRole && $memberRole->id) {
+			$roles->delete($memberRole, true);
+		}
+		$nav->clearCache();
+	}
+});
