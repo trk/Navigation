@@ -17,6 +17,7 @@
 | `menus` | `$navigation->menus()` | `array<string, MenuDefinition>` | Return all discovered YAML, DB, and hybrid `MenuDefinition` schemas keyed by handle. |
 | `menu` | `$navigation->menu(string $handle)` | `?MenuDefinition` | Retrieve a single `MenuDefinition` by handle, or `null` if not registered. |
 | `countNodes` | `$navigation->countNodes(string $menuHandle, bool $includeUnpublished = true)` | `int` | Count persisted nodes for `$menuHandle` directly via `Entries::count()` without invoking target adapters. |
+| `countNodesByMenus` | `$navigation->countNodesByMenus(array $menus, bool $includeUnpublished = true)` | `array<string, int>` | Batch-count persisted nodes across multiple menus in a single grouped SQL query (`Entries::groupBy()`). |
 | `tree` / `___tree` | `$navigation->tree(string $handle, array $options = [])` | `NavigationTree` | Hookable tree resolver (`$options`: `currentPage`, `currentUrl`, `includeHiddenPages`, `includeHiddenNodes`, `noCache`, `language`). |
 | `breadcrumbs` / `___breadcrumbs` | `$navigation->breadcrumbs(?Page $page = null, array $options = [])` | `NavigationBreadcrumbs` | Hookable breadcrumb resolver (`$options`: `menu`, `prependHome`, `homeLabel`, `includeCurrent`, `language`). |
 | `render` / `___render` | `$navigation->render(string $handle, array $options = [])` | `string` | Render menu `$handle` as semantic HTML via `MarkupNavigation`. |
@@ -51,11 +52,11 @@
 | `invalidateForEntry` | `$navigation->invalidateForEntry(EntryItem $entry)` | `void` | Invalidate cached menus whose `entry` nodes reference `$entry`. |
 | `___export` | `$navigation->export(?string $menuHandle = null)` | `array<string, mixed>` | Export one or all menus and their node trees as an associative array. |
 | `___exportJson` | `$navigation->exportJson(?string $menuHandle = null)` | `string` | Export one or all menus and their node trees to portable JSON (`JSON_HEX_*` hardened). |
-| `___import` | `$navigation->import(array\|string $data, string $mode = 'upsert', bool $dryRun = false)` | `array{menus: int, nodes: int, skipped: int}` | Import or dry-run validate menus and node trees (`upsert` \| `replace` \| `skip`; max 10 MB `NavigationPorter::MAX_IMPORT_BYTES`). |
+| `___import` | `$navigation->import(array\|string $payload, string $mode = 'upsert', bool $dryRun = false)` | `array{menus: int, nodes: int, skipped: int}` | Import or dry-run validate menus and node trees (`upsert` \| `replace` \| `skip`; max 10 MB `NavigationPorter::MAX_IMPORT_BYTES`). |
 | `canAdminister` | `$navigation->canAdminister(?User $user = null)` | `bool` | Check whether `$user` holds `navigation-admin`. |
 | `canEditMenu` | `$navigation->canEditMenu(MenuDefinition\|string $menu, ?User $user = null)` | `bool` | Check whether `$user` has permission to edit nodes in `$menu`. |
 | `manageableMenus` | `$navigation->manageableMenus(?User $user = null)` | `array<string, MenuDefinition>` | Return all `MenuDefinition` schemas editable/manageable by `$user` (or current user), keyed by handle. |
-| `___dispatchEvent` | `$navigation->dispatchEvent(string $event, array $data = [])` | `void` | Hookable lifecycle seam for `'navigation.saved'`, `'navigation.reordered'`, and `'navigation.deleted'`. |
+| `___dispatchEvent` | `$navigation->dispatchEvent(string $event, array $payload = [])` | `void` | Hookable lifecycle seam for `'navigation.saved'`, `'navigation.reordered'`, and `'navigation.deleted'`. |
 | `___panelOptions` | `$navigation->panelOptions(MenuDefinition $menu)` | `array<string, string>` | Hookable seam returning selectable `panel_handle => label` options for root-level nodes (`depth === 0`). |
 
 ---
@@ -70,10 +71,10 @@
   - `PassiveKind` (`string`): `'heading'`, `'divider'`, `'text'` (`values()`, `fromInput()`).
 - **`NavigationTree`:**
   - Readonly property: `$menu` (`MenuDefinition`).
-  - Methods: `nodes(): list<NavigationNode>`, `flatten(): list<NavigationNode>`, `findById(string $id): ?NavigationNode`, `findByPage(Page|int $page): ?NavigationNode`, `activeNode(): ?NavigationNode`, `activeTrail(): list<NavigationNode>`, `count(): int`, `totalCount(): int`, `toArray(): array`, `toPublicArray(): array`, `toCachePayload(): array`, `fromCachePayload(MenuDefinition $menu, array $payload): self`.
+  - Methods: `nodes(): list<NavigationNode>`, `flatten(): list<NavigationNode>`, `findById(string $id): ?NavigationNode`, `findByPage(Page|int $page): ?NavigationNode`, `activeNode(): ?NavigationNode`, `activeTrail(): list<NavigationNode>`, `count(): int`, `totalCount(): int`, `toArray(): array`, `toPublicArray(): array`, `toCachePayload(): array`, `fromCachePayload(MenuDefinition $menu, array $data): self`.
 - **`NavigationNode`:**
   - Readonly properties: `$id`, `$menuHandle`, `$parentId`, `$type`, `$title`, `$description`, `$panelHandle`, `$icon`, `$url`, `$depth`, `$sort`, `$openNewTab`, `$isExternal`, `$isPassive`, `$passiveKind`, `$pageId`, `$entryId`, `$entryType`, `$itemClasses`, `$linkClasses`, `$attributes`, `$customData`, `$visible`, `$targetPublished`.
-  - Methods: `children(): list<NavigationNode>`, `hasChildren(): bool`, `parent(): ?NavigationNode`, `ancestors(): list<NavigationNode>`, `isActive(): bool`, `isActiveTrail(): bool`, `isDivider(): bool`, `iconSvg(int $size = 16, string $extraClass = ''): string`, `getCustom(string $field, mixed $default = null): mixed`, `entryItem(): ?EntryItem`.
+  - Methods: `children(): list<NavigationNode>`, `hasChildren(): bool`, `parent(): ?NavigationNode`, `ancestors(): list<NavigationNode>`, `isActive(): bool`, `isActiveTrail(): bool`, `isDivider(): bool`, `iconSvg(int $size = 16, string $extraClass = ''): string`, `getCustom(string $field, mixed $default = null): mixed` _(reads strictly from the redacted `customData` map)_, `entryItem(): ?EntryItem`.
   - `$panelHandle` is resolved strictly on root-level items (`$depth === 0`); nested items always resolve `$panelHandle === ''`.
 - **`NavigationBreadcrumbs` & `BreadcrumbItem`:**
   - Methods: `items(): list<BreadcrumbItem>`, `first(): ?BreadcrumbItem`, `last(): ?BreadcrumbItem`, `isEmpty(): bool`, `count(): int`, `toArray(): list<array{title: string, url: string, isCurrent: bool, pageId: int, nodeId: string}>`, `toSchemaOrg(?string $httpUrlPrefix = null): array`.
@@ -87,7 +88,7 @@
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `preset` | `string` | `'default'` | Built-in class preset: `'default'`, `'uikit'`, `'tailwind'`, or `'plain'`. |
-| `navTag` | `?string` | `'nav'` | Outer wrapper tag (`'nav'`, `'div'`, `'aside'`, `'header'`, `'footer'`, `'section'`, or `''`). |
+| `navTag` | `string` | `'nav'` | Outer wrapper tag (`'nav'`, `'div'`, `'aside'`, `'header'`, `'footer'`, `'section'`, or `''` to omit; `null` falls back to `'nav'`). |
 | `ariaLabel` | `string` | `$menu->title` | `aria-label` attribute on `<nav>`. |
 | `navClass` | `string` | Preset value | Additional CSS classes on `<nav>`. |
 | `listClass` | `string` | Preset value | CSS classes on root `<ul>`. |
@@ -109,7 +110,7 @@
 
 ### `renderBreadcrumbs(NavigationBreadcrumbs $breadcrumbs, array $options = []): string`
 
-Options: `menu` (`?string`), `prependHome` (`bool = true`), `homeLabel` (`string = ''`), `includeCurrent` (`bool = true`), `navClass` (`'nav-breadcrumbs'`), `ariaLabel` (`'Breadcrumb'`), `listClass` (`'nav-breadcrumb-list'`), `itemClass` (`'nav-breadcrumb-item'`), `activeClass` (`'is-active'`), `linkClass` (`'nav-breadcrumb-link'`), `separator` (`''`), `schemaJsonLd` (`bool = false`).
+Rendering options: `navClass` (`'nav-breadcrumbs'`), `ariaLabel` (`'Breadcrumb'`), `listClass` (`'nav-breadcrumb-list'`), `itemClass` (`'nav-breadcrumb-item'`), `activeClass` (`'is-active'`), `linkClass` (`'nav-breadcrumb-link'`), `separator` (`''`), `schemaJsonLd` (`bool = false`). Pass trail resolution options (`menu`, `prependHome`, `homeLabel`, `includeCurrent`, `language`) to `Navigation::breadcrumbs()` or `Navigation::renderBreadcrumbs()`.
 
 ### `renderJsonLd(NavigationBreadcrumbs $breadcrumbs): string`
 
@@ -131,7 +132,7 @@ Implement `Totoglu\Navigation\Contracts\NodeTargetResolverInterface` and registe
 
 - `NavigationBlueprints::TYPE_MENUS = 'navigation-menus'` (`revisions: 10`, `sluggable: false`)
 - `NavigationBlueprints::TYPE_NODES = 'navigation-nodes'` (`sluggable: false`)
-- `NavigationPorter::MAX_IMPORT_BYTES = 10485760` (10 MB)
+- `NavigationPorter::MAX_IMPORT_BYTES = 10485760` (10 MB), `MAX_IMPORT_MENUS = 500`, `MAX_IMPORT_NODES_PER_MENU = 5000`, `MAX_IMPORT_TOTAL_NODES = 20000`
 - `NodePayloadMapper::hydrateLinkFieldFromNode(EntryItem $node): array` / `applyLinkFieldToNode(EntryItem $node, mixed $rawLink): void`
 - `PageTargetAdapter::extractPageId(EntryItem $rawNode): int` / `extractPageIdFromValue(mixed $raw): int`
 
