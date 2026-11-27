@@ -6,6 +6,8 @@ namespace Totoglu\Navigation\Resolution;
 
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
+use Totoglu\Entries\Schema\FieldSensitivityPolicy;
+use Totoglu\Entries\Support\EntriesAccessPolicy;
 use Totoglu\Navigation\Contracts\NodeTargetResolverInterface;
 use Totoglu\Navigation\Schema\NavigationBlueprints;
 use Totoglu\Navigation\Security\NavigationSelectorGuard;
@@ -123,13 +125,27 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 			);
 		}
 
+		if ($targetEntry->kind !== 'collection' || (int) $targetEntry->page_id > 0 || $targetEntry->depth > 0) {
+			return new ResolvedTarget(
+				title: $nodeTitle !== '' ? $nodeTitle : ResolvedTarget::text(__('(Restricted Entry)', __FILE__)),
+				url: '#',
+				visible: false,
+				targetPublished: false,
+				entryId: '',
+				entryType: '',
+			);
+		}
+
 		$isLive = $targetEntry->isLive();
 		$user = $context->entries->wire()->user;
+		$blueprint = $targetEntry->getBlueprint() ?? $context->entries->registry()->get($targetEntry->type);
+		$canViewBlueprint = $blueprint === null
+			|| EntriesAccessPolicy::canAccessEmbeddedBlueprint($blueprint, $user, 'view', $context->entries);
 		$canViewNonLive = (int) $user->id > 0
 			&& !$user->isGuest()
 			&& $context->entries->can($targetEntry->type, 'view', $user);
 
-		if (!$isLive && !$canViewNonLive) {
+		if (!$canViewBlueprint || (!$isLive && !$canViewNonLive)) {
 			return new ResolvedTarget(
 				title: $nodeTitle !== '' ? $nodeTitle : ResolvedTarget::text(__('(Restricted Entry)', __FILE__)),
 				url: '#',
@@ -165,11 +181,17 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 			? $nodeTitle
 			: ($entryTitle !== '' ? $entryTitle : $nodeTitle);
 
-		$blueprint = $targetEntry->getBlueprint() ?? $context->entries->registry()->get($targetEntry->type);
 		$formattedPreview = $blueprint !== null ? $blueprint->formatPreviewUrl($targetEntry) : '';
+		$slugField = $blueprint?->fields['slug'] ?? null;
+		$rawSlug = ($slugField === null || (!FieldSensitivityPolicy::isSensitive($slugField) && $slugField->isViewableBy($user)))
+			? $targetEntry->get('slug')
+			: null;
+		$slugSegment = is_scalar($rawSlug) && trim((string) $rawSlug) !== ''
+			? (string) $rawSlug
+			: ($targetEntry->name ?: $targetEntry->id);
 		$previewUrl = $formattedPreview !== ''
 			? $formattedPreview
-			: '/' . rawurlencode($targetEntry->type) . '/' . rawurlencode((string) ($targetEntry->get('slug') ?: $targetEntry->name ?: $targetEntry->id)) . '/';
+			: '/' . rawurlencode($targetEntry->type) . '/' . rawurlencode((string) $slugSegment) . '/';
 
 		$safePreviewUrl = NavigationSelectorGuard::sanitizeUrl($previewUrl);
 		$combinedUrl = ($suffix !== '' && str_starts_with($suffix, '/') && str_ends_with($safePreviewUrl, '/'))

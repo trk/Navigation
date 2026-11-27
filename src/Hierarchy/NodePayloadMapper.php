@@ -12,6 +12,7 @@ use ProcessWire\WireException;
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
 use Totoglu\Entries\Language\EntryLanguageValue;
+use Totoglu\Entries\Support\EntriesAccessPolicy;
 use Totoglu\Navigation\Entity\MenuDefinition;
 use Totoglu\Navigation\Entity\NodeType;
 use Totoglu\Navigation\Entity\PassiveKind;
@@ -320,13 +321,6 @@ final class NodePayloadMapper extends Wire
 				$node->set('url_suffix', '');
 				break;
 
-			case 'anchor':
-				$node->set('node_type', NodeType::Url->value);
-				$frag = ltrim($norm['anchor'] !== '' ? $norm['anchor'] : $norm['url'], '#');
-				self::assignCustomUrlValue($node, $frag !== '' ? ('#' . $frag) : '#');
-				$node->set('url_suffix', '');
-				break;
-
 			case 'url':
 			default:
 				$node->set('node_type', NodeType::Url->value);
@@ -425,12 +419,21 @@ final class NodePayloadMapper extends Wire
 			if (NavigationBlueprints::isInternalSystemType($this->entries, $candidateEntry->type)) {
 				throw new WireException($this->_('Internal system blueprints cannot be linked as navigation items.'));
 			}
+			if ($candidateEntry->kind !== 'collection' || (int) $candidateEntry->page_id > 0 || $candidateEntry->depth > 0) {
+				throw new WireException($this->_('Only standalone collection entries can be linked as navigation items.'));
+			}
 			if ($targetEntryType !== '' && strtolower($candidateEntry->type) !== strtolower($targetEntryType)) {
 				throw new WireException($this->_('Target entry does not match target entry type.'));
 			}
 
 			$user = $this->wire()->user;
-			if ($candidateEntry->isLive() || ($user->id > 0 && !$user->isGuest() && $this->entries->can($candidateEntry->type, 'view', $user))) {
+			$blueprint = $candidateEntry->getBlueprint() ?? $this->entries->registry()->get($candidateEntry->type);
+			$canViewBlueprint = $blueprint === null
+				|| EntriesAccessPolicy::canAccessEmbeddedBlueprint($blueprint, $user, 'view', $this->entries);
+			if (
+				$canViewBlueprint
+				&& ($candidateEntry->isLive() || ($user->id > 0 && !$user->isGuest() && $this->entries->can($candidateEntry->type, 'view', $user)))
+			) {
 				return $candidateEntry;
 			}
 
@@ -495,7 +498,7 @@ final class NodePayloadMapper extends Wire
 		if (($nodeType === NodeType::Page || $nodeType === NodeType::Children) && $resolvedPage instanceof Page) {
 			$resolvedTitle = NavigationSelectorGuard::decodePageTitle($resolvedPage);
 		} elseif ($nodeType === NodeType::Entry && $resolvedEntry instanceof EntryItem) {
-			$entryTitle = trim((string) ($resolvedEntry->get('title') ?? ''));
+			$entryTitle = trim($resolvedEntry->title());
 			if ($entryTitle !== '') {
 				$resolvedTitle = $entryTitle;
 			} else {
