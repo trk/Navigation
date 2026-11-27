@@ -73,8 +73,6 @@ class ProcessNavigation extends ProcessReact implements Module
 		return Inertia::withoutEntityEncoding(fn(): array => [
 			'workspace' => [
 				'title' => $this->_('Navigation'),
-				'accessDeniedTitle' => $this->_('Access Denied'),
-				'permissionDenied' => $this->_('Permission denied.'),
 				'maxDepthBadge' => $this->_('Max depth {depth}'),
 				'validationError' => $this->_('Validation Error'),
 				'completed' => $this->_('Completed'),
@@ -150,6 +148,9 @@ class ProcessNavigation extends ProcessReact implements Module
 				'importConfirm' => $this->_('Import Navigation'),
 				'importEmptyError' => $this->_('Please paste a JSON payload to import.'),
 				'cancel' => $this->_('Cancel'),
+				'discardChangesTitle' => $this->_('Discard unsaved changes?'),
+				'discardChangesDescription' => $this->_('You have unsaved changes in this navigation item. Closing now will discard them.'),
+				'discardChangesConfirm' => $this->_('Discard Changes'),
 			],
 			'editor' => [
 				'loadJsonFile' => $this->_('Load JSON File'),
@@ -181,7 +182,14 @@ class ProcessNavigation extends ProcessReact implements Module
 		$requestedMenu = MenuDefinition::normalizeHandle(NavigationSelectorGuard::scalarInput($input->get('menu') ?: $input->post('menu')));
 		$menus = $nav->manageableMenus();
 		$firstMenuHandle = $menus !== [] ? (string) array_key_first($menus) : '';
-		$activeMenu = ($requestedMenu !== '' && isset($menus[$requestedMenu])) ? $requestedMenu : $firstMenuHandle;
+		$isWriteRequest = $input->requestMethod('POST') || $this->isAjaxUploadRequest($input);
+		if ($requestedMenu !== '' && isset($menus[$requestedMenu])) {
+			$activeMenu = $requestedMenu;
+		} elseif ($isWriteRequest && $requestedMenu !== '') {
+			$activeMenu = '';
+		} else {
+			$activeMenu = $firstMenuHandle;
+		}
 		$activeMenuDef = $activeMenu !== '' ? $nav->menu($activeMenu) : null;
 
 		if ($this->isAjaxUploadRequest($input)) {
@@ -209,7 +217,9 @@ class ProcessNavigation extends ProcessReact implements Module
 		$flashError = '';
 		$importError = '';
 		$forceNoCache = false;
-		$importDialogOpen = $nav->canAdminister() && NavigationSelectorGuard::scalarInput($input->get('import')) === '1';
+		$importDialogOpen = !$input->requestMethod('POST')
+			&& $nav->canAdminister()
+			&& NavigationSelectorGuard::scalarInput($input->get('import')) === '1';
 		$nodeDrawer = null;
 
 		if ($input->requestMethod('POST')) {
@@ -288,22 +298,27 @@ class ProcessNavigation extends ProcessReact implements Module
 
 		$sharedWorkspace = $this->react()->buildInertiaSharedContext($this, $this->resolveActiveWorkspaceDefinition());
 
+		$treePresenceKey = ($canEdit && $activeMenuDef !== null)
+			? ('navigation:tree:' . $activeMenuDef->handle)
+			: '';
+		$treePresenceToken = $treePresenceKey !== ''
+			? $this->react()->issuePresenceToken($treePresenceKey, true)
+			: '';
+
 		$props = [
-			'authorized' => true,
 			'workspace' => $sharedWorkspace,
 			'title' => $this->_('Navigation'),
 			'canAdmin' => $canAdmin,
 			'canEdit' => $canEdit,
-			'isDemo' => $isDemo,
 			'baseUrl' => $rootUrl,
 			'menus' => NavigationTreePresenter::buildMenuTabs($nav, $rootUrl, $menus),
 			'activeMenu' => $activeMenuDef !== null ? [
 				'handle' => $activeMenuDef->handle,
 				'title' => $activeMenuDef->title,
 				'description' => $activeMenuDef->description,
-				'icon' => $activeMenuDef->icon ?: 'menu-2',
 				'maxDepth' => $activeMenuDef->maxDepth,
-				'source' => $activeMenuDef->source,
+				'presenceKey' => $treePresenceKey,
+				'presenceToken' => $treePresenceToken,
 				'actionUrl' => $rootUrl . '?menu=' . rawurlencode($activeMenuDef->handle),
 				'editMenuUrl' => $rootUrl . 'edit-menu/?handle=' . rawurlencode($activeMenuDef->handle),
 				'exportMenuUrl' => $rootUrl . 'export/?menu=' . rawurlencode($activeMenuDef->handle),
@@ -423,10 +438,13 @@ class ProcessNavigation extends ProcessReact implements Module
 			$this->breadcrumb($rootUrl . '?menu=' . rawurlencode($existingDef->handle), $existingDef->title);
 		}
 
+		$menus = $nav->manageableMenus();
+		$menuCounts = $nav->countNodesByMenus($menus);
+
 		$menuExtraInfo = [];
 		$activeMenuNodeCount = null;
 		if ($existingDef !== null) {
-			$activeMenuNodeCount = $nav->countNodes($existingDef->handle);
+			$activeMenuNodeCount = $menuCounts[$existingDef->handle] ?? $nav->countNodes($existingDef->handle);
 			$menuExtraInfo[] = [
 				'label' => $this->_('Handle'),
 				'value' => $existingDef->handle,
@@ -447,10 +465,6 @@ class ProcessNavigation extends ProcessReact implements Module
 		$menuDeletable = $isPersisted && ($existingDef === null || !$existingDef->isFileBacked());
 		$revisionsEnabled = $isPersisted && $blueprint->revisions > 0;
 
-		$menus = $nav->manageableMenus();
-		$precomputedCounts = ($activeMenuNodeCount !== null && $activeHandle !== '')
-			? [$activeHandle => $activeMenuNodeCount]
-			: [];
 		$sharedWorkspace = array_replace(
 			$this->react()->buildInertiaSharedContext($this, $this->resolveActiveWorkspaceDefinition()),
 			[
@@ -460,7 +474,7 @@ class ProcessNavigation extends ProcessReact implements Module
 					$menus,
 					$activeHandle !== '' ? $activeHandle : 'edit-menu',
 					true,
-					$precomputedCounts
+					$menuCounts
 				),
 				'activeNav' => $activeHandle !== '' ? ('menu:' . $activeHandle) : 'edit-menu',
 			]
@@ -664,12 +678,14 @@ class ProcessNavigation extends ProcessReact implements Module
 		return Inertia::withoutEntityEncoding(function () use ($options): string|array {
 			$this->assertViewPermission();
 			$nav = $this->navigationService();
+			$menus = $nav->manageableMenus();
+			$counts = $nav->countNodesByMenus($menus);
 			$items = [];
-			foreach ($nav->manageableMenus() as $menu) {
+			foreach ($menus as $menu) {
 				$items[] = [
 					'url' => '?menu=' . rawurlencode($menu->handle),
 					'label' => $menu->title,
-					'badge' => (string) $nav->countNodes($menu->handle),
+					'badge' => (string) ($counts[$menu->handle] ?? 0),
 					'icon' => $menu->icon ?: 'menu-2',
 					'fallbackIcon' => 'menu-2',
 					'dynamicIcon' => true,
@@ -952,11 +968,15 @@ class ProcessNavigation extends ProcessReact implements Module
 				$state['flashError'] = $this->_('Target navigation item was not found in this menu.');
 				return;
 			}
-			$copy = $nav->duplicateNode($item->id);
-			if ($copy instanceof EntryItem) {
-				$state['noCache'] = true;
-				$state['flashMessage'] = sprintf($this->_('Duplicated navigation item "%s".'), (string) $copy->get('title'));
-				$state['savedKeys'][] = 'navigation:tree:' . $activeMenuDef->handle;
+			try {
+				$copy = $nav->duplicateNode($item->id);
+				if ($copy instanceof EntryItem) {
+					$state['noCache'] = true;
+					$state['flashMessage'] = sprintf($this->_('Duplicated navigation item "%s".'), (string) $copy->get('title'));
+					$state['savedKeys'][] = 'navigation:tree:' . $activeMenuDef->handle;
+				}
+			} catch (WireException $e) {
+				$state['flashError'] = $e->getMessage();
 			}
 			return;
 		}

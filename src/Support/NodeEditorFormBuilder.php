@@ -311,7 +311,7 @@ final class NodeEditorFormBuilder extends Wire
 				$aField->showIf = 'node_type=children';
 			} elseif ($aName === 'custom_attributes') {
 				$aField->showIf = 'node_type!=divider';
-				$aField->set('keyPattern', '/^(?:id|class|title|target|rel|lang|hreflang|download|aria-[a-z0-9\-]+|data-(?!hx(?:-|$)|x(?:-|$))[a-z0-9_\-]+)$/i');
+				$aField->set('keyPattern', NavigationSelectorGuard::ALLOWED_ATTRIBUTE_PATTERN);
 				$aField->set('keyPatternMessage', $this->_('Only id, class, title, target, rel, lang, hreflang, download, aria-*, and safe data-* attributes are allowed.'));
 			}
 			$advancedSection->add($aField);
@@ -403,6 +403,7 @@ final class NodeEditorFormBuilder extends Wire
 		return $workspace->serializeForm($form, [
 			'errors' => $errors,
 			'dirtyGuard' => !$isLocked,
+			'canMarkSaved' => !$isLocked,
 			'presenceKey' => (!$isNew && trim((string) $item->id) !== '') ? ('entry:' . $blueprint->name . ':' . $item->id) : '',
 		]);
 	}
@@ -441,7 +442,19 @@ final class NodeEditorFormBuilder extends Wire
 				];
 			}
 
-			$this->navigation->deleteNode($item->id, true);
+			try {
+				$this->navigation->deleteNode($item->id, true);
+			} catch (WireException $e) {
+				return [
+					'action' => 'error',
+					'errors' => [
+						'_entries_delete_confirm' => $e->getMessage(),
+						'_form' => $e->getMessage(),
+					],
+					'message' => '',
+				];
+			}
+
 			return [
 				'action' => 'deleted',
 				'errors' => [],
@@ -512,7 +525,7 @@ final class NodeEditorFormBuilder extends Wire
 	/**
 	 * Populate `$item` from submitted POST data across the five UI modes (`link`, `children`, `heading`, `divider`, `text`).
 	 *
-	 * @param WireInputData|WireData|\Traversable<string, mixed>|array<string, mixed> $postData
+	 * @param WireInputData|array<string, mixed> $postData
 	 * @return array<string, string> Field validation errors keyed by field name
 	 */
 	public function populateFromInput(
@@ -520,13 +533,13 @@ final class NodeEditorFormBuilder extends Wire
 		Blueprint $blueprint,
 		InputfieldForm $form,
 		MenuDefinition $menu,
-		mixed $postData,
+		WireInputData|array $postData,
 	): array {
 		$entries = $this->navigation->entries();
 		if ($postData instanceof WireInputData) {
 			$inputData = $postData;
 		} else {
-			$rawArr = is_array($postData) ? $postData : [];
+			$rawArr = $postData;
 			$inputData = new WireInputData($rawArr);
 			$this->wire($inputData);
 		}
@@ -687,7 +700,7 @@ final class NodeEditorFormBuilder extends Wire
 		$tree = $preloadedTree ?? $this->navigation->tree($menu->handle, [
 			'includeHiddenNodes' => true,
 			'includeHiddenPages' => true,
-			'noCache' => true,
+			'noCache' => false,
 		]);
 
 		$excludedParentIds = [];

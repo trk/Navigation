@@ -48,10 +48,8 @@ final class AdminIntegrationRegistrar extends Wire
 					'permission' => 'navigation',
 					'statsCallback' => function (): array {
 						$menus = $this->navigation->manageableMenus();
-						$totalItems = 0;
-						foreach (array_keys($menus) as $handle) {
-							$totalItems += $this->navigation->countNodes((string) $handle);
-						}
+						$counts = $this->navigation->countNodesByMenus($menus);
+						$totalItems = array_sum($counts);
 
 						return [
 							['label' => $this->_('Menus'), 'value' => (string) count($menus)],
@@ -72,12 +70,13 @@ final class AdminIntegrationRegistrar extends Wire
 					'permission' => 'navigation',
 					'dataCallback' => function () use ($workspace): array {
 						$menus = $this->navigation->manageableMenus();
+						$counts = $this->navigation->countNodesByMenus($menus);
 						$baseUrl = rtrim($workspace->workspaces()->resolveUrl('navigation'), '/') . '/';
 						$totalItems = 0;
 						$items = [];
 
 						foreach ($menus as $handle => $menu) {
-							$count = $this->navigation->countNodes((string) $handle);
+							$count = $counts[(string) $handle] ?? 0;
 							$totalItems += $count;
 							if (count($items) < 5) {
 								$items[] = [

@@ -70,9 +70,9 @@ interface ActiveMenuItem {
 	handle: string;
 	title: string;
 	description?: string;
-	icon?: string;
 	maxDepth: number;
-	source: string;
+	presenceKey?: string;
+	presenceToken?: string;
 	actionUrl: string;
 	editMenuUrl: string;
 	exportMenuUrl: string;
@@ -89,13 +89,9 @@ interface NodeDrawerState {
 
 interface NavigationWorkspaceProps {
 	workspace?: WorkspaceSharedContext;
-	authorized?: boolean;
-	errorTitle?: string;
-	errorMessage?: string;
 	title?: string;
 	canAdmin?: boolean;
 	canEdit?: boolean;
-	isDemo?: boolean;
 	baseUrl?: string;
 	activeMenu?: ActiveMenuItem | null;
 	menus?: MenuTabItem[];
@@ -199,9 +195,6 @@ function buildMenuNavItems(menus: MenuTabItem[], activeHandle: string) {
 		badge: typeof menu.nodeCount === 'number' ? String(menu.nodeCount) : menu.handle,
 		href: menu.url,
 		active: activeHandle !== '' && menu.handle === activeHandle,
-		onClick: () => {
-			router.visit(menu.url);
-		},
 	}));
 }
 
@@ -222,6 +215,8 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		revision: 0,
 	});
 	const [serverDrawerDismissed, setServerDrawerDismissed] = useState<boolean>(false);
+	const [isDrawerDirty, setIsDrawerDirty] = useState<boolean>(false);
+	const [pendingDiscardDrawer, setPendingDiscardDrawer] = useState<boolean>(false);
 	const [dismissedFlashError, setDismissedFlashError] = useState<boolean>(false);
 	const [dismissedFlashMessage, setDismissedFlashMessage] = useState<boolean>(false);
 
@@ -231,7 +226,46 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 	const [importMode, setImportMode] = useState<ImportStrategyMode>('upsert');
 	const [importJson, setImportJson] = useState<string>('');
 	const [localImportError, setLocalImportError] = useState<string>('');
+	const [dismissedServerImportError, setDismissedServerImportError] = useState<boolean>(false);
 	const importFileInputRef = useRef<HTMLInputElement | null>(null);
+	const returnFocusSelectorRef = useRef<string | null>(null);
+	const lastReorderedHandleIdRef = useRef<string | null>(null);
+
+	const restoreFocusToOrigin = () => {
+		const selector = returnFocusSelectorRef.current;
+		returnFocusSelectorRef.current = null;
+		if (!selector || typeof document === 'undefined' || typeof requestAnimationFrame !== 'function') {
+			return;
+		}
+		requestAnimationFrame(() => {
+			const el = document.querySelector<HTMLElement>(selector);
+			if (el && el.isConnected && !el.hasAttribute('disabled') && typeof el.focus === 'function') {
+				el.focus();
+			}
+		});
+	};
+
+	const clearDrawerTopTabStorage = () => {
+		if (typeof window === 'undefined') {
+			return;
+		}
+		try {
+			const prefix = `rw_top_tab:${window.location.pathname}`;
+			const suffix = ':ProcessNavigationDrawerNodeForm';
+			const toRemove: string[] = [];
+			for (let i = 0; i < window.sessionStorage.length; i++) {
+				const key = window.sessionStorage.key(i);
+				if (key && key.startsWith(prefix) && key.endsWith(suffix)) {
+					toRemove.push(key);
+				}
+			}
+			for (const key of toRemove) {
+				window.sessionStorage.removeItem(key);
+			}
+		} catch {
+			// Ignore restricted sessionStorage environments.
+		}
+	};
 
 	const activeMenu = props.activeMenu;
 	const menus = Array.isArray(props.menus) ? props.menus : [];
@@ -247,47 +281,82 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 
 	useEffect(() => {
 		setPendingDeleteNode(null);
+		setPendingDiscardDrawer(false);
+		setIsDrawerDirty(false);
 		setLocalCreateDrawer({ open: false, mode: 'link', parentId: '', revision: 0 });
 		setServerDrawerDismissed(false);
+		clearDrawerTopTabStorage();
 	}, [activeMenu?.handle]);
 
 	useEffect(() => {
 		setServerDrawerDismissed(false);
 		if (props.nodeDrawer?.open) {
 			setLocalCreateDrawer((prev) => (prev.open ? { ...prev, open: false } : prev));
+		} else {
+			setPendingDiscardDrawer(false);
+			setIsDrawerDirty(false);
 		}
 	}, [props.nodeDrawer]);
 
 	useEffect(() => {
+		if (typeof window === 'undefined') {
+			return;
+		}
+		const onDirtyEvent = (ev: Event) => {
+			const detail = (ev as CustomEvent<{ formId?: string; isDirty?: boolean }>).detail;
+			if (detail?.formId === 'ProcessNavigationDrawerNodeForm') {
+				setIsDrawerDirty(Boolean(detail.isDirty));
+			}
+		};
+		window.addEventListener('rw:schema-form-dirty', onDirtyEvent);
+		return () => window.removeEventListener('rw:schema-form-dirty', onDirtyEvent);
+	}, []);
+
+	useEffect(() => {
 		setDismissedFlashError(false);
-	}, [props.flashError]);
-
-	useEffect(() => {
 		setDismissedFlashMessage(false);
-	}, [props.flashMessage]);
-
-	useEffect(() => {
-		if (props.initialImportOpen || props.importError) {
+		if (props.importError) {
+			setDismissedServerImportError(false);
+			setImportDialogOpen(true);
+		} else if (props.initialImportOpen) {
 			setImportDialogOpen(true);
 		}
-	}, [props.initialImportOpen, props.importError]);
+	}, [props]);
 
 	const dispatchAction = (
 		action: string,
 		extra: Record<string, string | number | boolean> = {},
-		options?: { onSuccess?: (page: { props?: Record<string, unknown> }) => void }
+		options?: {
+			onSuccess?: (page: { props?: Record<string, unknown> }) => void;
+			onError?: () => void;
+			onCancel?: () => void;
+			onFinish?: () => void;
+		}
 	) => {
 		if (pendingActionRef.current) {
 			return;
 		}
 		pendingActionRef.current = true;
+		let failed = false;
+		const notifyFailure = () => {
+			if (failed) {
+				return;
+			}
+			failed = true;
+			options?.onError?.();
+		};
 		const csrf = getCsrfToken();
-		const postUrl =
-			typeof window !== 'undefined' &&
-			activeMenu?.handle &&
-			new URLSearchParams(window.location.search).get('menu') === activeMenu.handle
-				? window.location.pathname + window.location.search
-				: activeMenu?.actionUrl || baseUrl;
+		const postUrl = (() => {
+			if (typeof window !== 'undefined' && activeMenu?.handle) {
+				const params = new URLSearchParams(window.location.search);
+				if (params.get('menu') === activeMenu.handle) {
+					params.delete('import');
+					const qs = params.toString();
+					return qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+				}
+			}
+			return activeMenu?.actionUrl || baseUrl;
+		})();
 		router.post(
 			postUrl,
 			{
@@ -302,15 +371,32 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 				onFinish: () => {
 					pendingActionRef.current = false;
 					setPendingAction(null);
+					options?.onFinish?.();
 				},
-				onSuccess: options?.onSuccess,
+				onSuccess: (page) => {
+					setDismissedFlashError(false);
+					setDismissedFlashMessage(false);
+					options?.onSuccess?.(page);
+				},
+				onError: () => notifyFailure(),
+				onHttpException: () => notifyFailure(),
+				onNetworkError: () => notifyFailure(),
+				onCancel: () => {
+					options?.onCancel?.();
+				},
 			}
 		);
 	};
 
-	const openCreateDrawer = (mode: DrawerPresetMode = 'link', parentId = '') => {
+	const openCreateDrawer = (mode: DrawerPresetMode = 'link', parentId = '', focusSelector?: string) => {
+		clearDrawerTopTabStorage();
+		if (focusSelector) {
+			returnFocusSelectorRef.current = focusSelector;
+		}
 		if (props.createNodeForm) {
 			setServerDrawerDismissed(true);
+			setIsDrawerDirty(false);
+			setPendingDiscardDrawer(false);
 			setLocalCreateDrawer((prev) => ({
 				open: true,
 				mode,
@@ -325,14 +411,25 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		});
 	};
 
-	const openEditDrawer = (nodeId: string) => {
+	const openEditDrawer = (nodeId: string, focusSelector?: string) => {
+		clearDrawerTopTabStorage();
+		if (focusSelector) {
+			returnFocusSelectorRef.current = focusSelector;
+		} else if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+			returnFocusSelectorRef.current = `[data-nav-node-edit="${CSS.escape(nodeId)}"]`;
+		}
+		setIsDrawerDirty(false);
+		setPendingDiscardDrawer(false);
 		setLocalCreateDrawer((prev) => (prev.open ? { ...prev, open: false } : prev));
-		setServerDrawerDismissed(false);
 		dispatchAction(`openEditNode:${nodeId}`);
 	};
 
-	const openImportDialog = () => {
+	const openImportDialog = (focusSelector?: string) => {
+		if (focusSelector) {
+			returnFocusSelectorRef.current = focusSelector;
+		}
 		setLocalImportError('');
+		setDismissedServerImportError(true);
 		setImportDialogOpen(true);
 	};
 
@@ -342,6 +439,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		if (!file) {
 			return;
 		}
+		setDismissedServerImportError(true);
 		if (file.size > MAX_IMPORT_FILE_BYTES) {
 			setLocalImportError(t('editor.fileTooLarge', 'Selected JSON file exceeds the 10 MB maximum size limit.'));
 			return;
@@ -376,6 +474,14 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 						setImportDialogOpen(false);
 						setImportJson('');
 						setLocalImportError('');
+						if (
+							nextProps?.activeMenu &&
+							(!returnFocusSelectorRef.current ||
+								returnFocusSelectorRef.current === '[data-nav-empty-import=""]')
+						) {
+							returnFocusSelectorRef.current = '[data-rw-row-actions-trigger="nav-actions"]';
+						}
+						restoreFocusToOrigin();
 					}
 				},
 			}
@@ -424,21 +530,56 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		getId: (n) => n.id,
 		getLabel: (n) => n.title,
 		axis: 'vertical',
-		disabled: !props.canEdit || props.authorized === false,
+		disabled: !props.canEdit || pendingAction !== null,
 		tree: {
 			maxDepth: Number(activeMenu?.maxDepth ?? 3),
 			indentPx: TREE_INDENT_PX,
 			onTreeReorder: (projected) => {
+				if (pendingActionRef.current) {
+					return;
+				}
+				const activeHandleId =
+					typeof document !== 'undefined'
+						? document.activeElement?.getAttribute('data-rw-sortable-handle') || null
+						: null;
+				lastReorderedHandleIdRef.current = activeHandleId;
 				setTreeNodes(projected.items);
-				dispatchAction('reorderTree', {
-					nav_tree_order_json: JSON.stringify(
-						projected.payload.map(({ id, parent_id, sort }) => ({
-							id,
-							parent_id,
-							sort,
-						}))
-					),
-				});
+				dispatchAction(
+					'reorderTree',
+					{
+						nav_tree_order_json: JSON.stringify(
+							projected.payload.map(({ id, parent_id, sort }) => ({
+								id,
+								parent_id,
+								sort,
+							}))
+						),
+					},
+					{
+						onError: () => setTreeNodes(serverFlatNodes),
+						onCancel: () => setTreeNodes(serverFlatNodes),
+						onFinish: () => {
+							const handleId = lastReorderedHandleIdRef.current;
+							lastReorderedHandleIdRef.current = null;
+							if (
+								handleId &&
+								typeof document !== 'undefined' &&
+								typeof requestAnimationFrame === 'function' &&
+								typeof CSS !== 'undefined' &&
+								typeof CSS.escape === 'function'
+							) {
+								requestAnimationFrame(() => {
+									const handleEl = document.querySelector<HTMLElement>(
+										`[data-rw-sortable-handle="${CSS.escape(handleId)}"]`
+									);
+									if (handleEl && handleEl.isConnected && !handleEl.hasAttribute('disabled')) {
+										handleEl.focus();
+									}
+								});
+							}
+						},
+					}
+				);
 			},
 		},
 	});
@@ -447,14 +588,6 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		() => buildMenuNavItems(menus, activeMenu?.handle || ''),
 		[menus, activeMenu?.handle]
 	);
-
-	if (props.authorized === false) {
-		return (
-			<Alert variant="destructive" title={props.errorTitle || t('workspace.accessDeniedTitle', 'Access Denied')}>
-				{props.errorMessage || t('workspace.permissionDenied', 'Permission denied.')}
-			</Alert>
-		);
-	}
 
 	const outlineTriggerClass = buttonVariants({ variant: 'outline', size: 'sm' });
 	const primaryTriggerClass = buttonVariants({ variant: 'primary', size: 'sm' });
@@ -494,7 +627,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 								label: t('actions.import', 'Import'),
 								icon: 'upload',
 								separatorBefore: true,
-								onSelect: openImportDialog,
+								onSelect: () => openImportDialog('[data-rw-row-actions-trigger="nav-actions"]'),
 							},
 							{
 								key: 'export-menu',
@@ -518,31 +651,31 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 			key: 'link',
 			label: t('actions.addLink', 'Add Link'),
 			icon: 'link',
-			onSelect: () => openCreateDrawer('link', ''),
+			onSelect: () => openCreateDrawer('link', '', '[data-rw-row-actions-trigger="nav-add-item"]'),
 		},
 		{
 			key: 'children',
 			label: t('actions.addPageChildren', 'Add Page Children'),
 			icon: 'stack-2',
-			onSelect: () => openCreateDrawer('children', ''),
+			onSelect: () => openCreateDrawer('children', '', '[data-rw-row-actions-trigger="nav-add-item"]'),
 		},
 		{
 			key: 'heading',
 			label: t('actions.addHeading', 'Add Heading'),
 			icon: 'typography',
-			onSelect: () => openCreateDrawer('heading', ''),
+			onSelect: () => openCreateDrawer('heading', '', '[data-rw-row-actions-trigger="nav-add-item"]'),
 		},
 		{
 			key: 'divider',
 			label: t('actions.addDivider', 'Add Divider'),
 			icon: 'separator-horizontal',
-			onSelect: () => openCreateDrawer('divider', ''),
+			onSelect: () => openCreateDrawer('divider', '', '[data-rw-row-actions-trigger="nav-add-item"]'),
 		},
 		{
 			key: 'text',
 			label: t('actions.addText', 'Add Text'),
 			icon: 'align-left',
-			onSelect: () => openCreateDrawer('text', ''),
+			onSelect: () => openCreateDrawer('text', '', '[data-rw-row-actions-trigger="nav-add-item"]'),
 		},
 	];
 
@@ -590,6 +723,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 						{toolsMenuItems.length > 0 ? (
 							<DropdownMenu
 								align="end"
+								disabled={pendingAction !== null}
 								triggerDataAttr="nav-actions"
 								triggerAriaLabel={t('actions.actions', 'Actions')}
 								triggerClassName={outlineTriggerClass}
@@ -621,7 +755,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 
 	const visibleFlashError = props.flashError && !activeServerDrawer && !importDialogOpen && !dismissedFlashError;
 	const visibleFlashMessage = props.flashMessage && !dismissedFlashMessage;
-	const activeImportError = localImportError || props.importError || '';
+	const activeImportError = localImportError || (dismissedServerImportError ? '' : props.importError || '');
 
 	const workspaceBody = (
 		<div className="space-y-5 text-foreground">
@@ -682,7 +816,8 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 								<Button
 									type="button"
 									variant="outline"
-									onClick={openImportDialog}
+									data-nav-empty-import=""
+									onClick={() => openImportDialog('[data-nav-empty-import=""]')}
 								>
 									<DynamicIcon name="upload" className="size-3.5" />
 									<span>{t('actions.import', 'Import')}</span>
@@ -693,8 +828,11 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 				/>
 			) : (
 				<div className="space-y-4">
-					{props.canEdit && activeMenu?.handle ? (
-						<EditPresenceBanner resourceKey={`navigation:tree:${activeMenu.handle}`} />
+					{props.canEdit && activeMenu?.presenceKey && activeMenu?.presenceToken ? (
+						<EditPresenceBanner
+							resourceKey={activeMenu.presenceKey}
+							presenceToken={activeMenu.presenceToken}
+						/>
 					) : null}
 
 					<Card className="border-border bg-card text-foreground">
@@ -715,6 +853,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 							{props.canEdit ? (
 								<DropdownMenu
 									align="end"
+									disabled={pendingAction !== null}
 									triggerDataAttr="nav-add-item"
 									triggerAriaLabel={t('actions.addItem', 'Add Item')}
 									triggerClassName={primaryTriggerClass}
@@ -746,7 +885,8 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 												<Button
 													type="button"
 													size="sm"
-													onClick={() => openCreateDrawer('link', '')}
+													data-nav-empty-add=""
+													onClick={() => openCreateDrawer('link', '', '[data-nav-empty-add=""]')}
 												>
 													<DynamicIcon name="plus" className="size-3.5" />
 													<span>{t('actions.addLink', 'Add Link')}</span>
@@ -760,18 +900,23 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 									{...treeSortable.getContainerProps()}
 									className="divide-y divide-border"
 									role="list"
+									aria-busy={pendingAction !== null || undefined}
 									data-nav-tree-list=""
 								>
 									{treeNodes.map((node, idx) => {
 										const depthIndex = Math.max(0, Math.min(node.depth, Number(activeMenu?.maxDepth ?? 9)));
 										const isLocked = node.locked === true;
+										const rowTriggerSelector =
+											typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+												? `[data-rw-row-actions-trigger="${CSS.escape(node.id)}"]`
+												: undefined;
 										const menuItems = props.canEdit
 											? [
 													{
 														key: 'edit',
 														label: t('tree.edit', 'Edit'),
 														icon: 'pencil',
-														onSelect: () => openEditDrawer(node.id),
+														onSelect: () => openEditDrawer(node.id, rowTriggerSelector),
 													},
 													...(node.canAddChild
 														? [
@@ -779,7 +924,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 																	key: 'add_child',
 																	label: t('tree.addChildItem', 'Add Child Item'),
 																	icon: 'plus',
-																	onSelect: () => openCreateDrawer('link', node.id),
+																	onSelect: () => openCreateDrawer('link', node.id, rowTriggerSelector),
 																},
 															]
 														: []),
@@ -808,7 +953,12 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 																	label: t('tree.delete', 'Delete'),
 																	icon: 'trash',
 																	variant: 'danger' as const,
-																	onSelect: () => setPendingDeleteNode(node),
+																	onSelect: () => {
+																		if (rowTriggerSelector) {
+																			returnFocusSelectorRef.current = rowTriggerSelector;
+																		}
+																		setPendingDeleteNode(node);
+																	},
 																},
 															]
 														: []),
@@ -945,6 +1095,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 														)}
 														<DropdownMenu
 															items={menuItems}
+															disabled={pendingAction !== null}
 															triggerDataAttr={node.id}
 															triggerAriaLabel={t(
 																'tree.actionsForAria',
@@ -968,8 +1119,26 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 				open={isDrawerOpen}
 				onOpenChange={(open: boolean) => {
 					if (!open) {
+						if (isDrawerDirty && drawerSchema?.dirtyGuard !== false) {
+							if (typeof document !== 'undefined') {
+								const sheetEl = document.querySelector<HTMLDialogElement>('dialog[data-rw-sheet-dialog]');
+								if (sheetEl && !sheetEl.open && typeof sheetEl.showModal === 'function') {
+									try {
+										sheetEl.showModal();
+									} catch {
+										sheetEl.setAttribute('open', '');
+									}
+								}
+							}
+							setPendingDiscardDrawer(true);
+							return;
+						}
+						setIsDrawerDirty(false);
+						setPendingDiscardDrawer(false);
 						setLocalCreateDrawer((prev) => (prev.open ? { ...prev, open: false } : prev));
 						setServerDrawerDismissed(true);
+						setDismissedFlashError(true);
+						restoreFocusToOrigin();
 					}
 				}}
 				title={drawerTitle}
@@ -986,10 +1155,36 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 			</Sheet>
 
 			<ConfirmDialog
+				open={pendingDiscardDrawer}
+				onOpenChange={(open: boolean) => {
+					if (!open) {
+						setPendingDiscardDrawer(false);
+					}
+				}}
+				title={t('dialogs.discardChangesTitle', 'Discard unsaved changes?')}
+				description={t(
+					'dialogs.discardChangesDescription',
+					'You have unsaved changes in this navigation item. Closing now will discard them.'
+				)}
+				confirmLabel={t('dialogs.discardChangesConfirm', 'Discard Changes')}
+				variant="warning"
+				requireAcknowledge={false}
+				onConfirm={() => {
+					setPendingDiscardDrawer(false);
+					setIsDrawerDirty(false);
+					setLocalCreateDrawer((prev) => (prev.open ? { ...prev, open: false } : prev));
+					setServerDrawerDismissed(true);
+					setDismissedFlashError(true);
+					restoreFocusToOrigin();
+				}}
+			/>
+
+			<ConfirmDialog
 				open={pendingDeleteNode !== null}
 				onOpenChange={(open: boolean) => {
-					if (!open && pendingAction === null) {
+					if (!open) {
 						setPendingDeleteNode(null);
+						restoreFocusToOrigin();
 					}
 				}}
 				title={
@@ -1010,7 +1205,11 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 							`deleteNode:${pendingDeleteNode.id}`,
 							{},
 							{
-								onSuccess: () => setPendingDeleteNode(null),
+								onSuccess: () => {
+									setPendingDeleteNode(null);
+									returnFocusSelectorRef.current = '[data-rw-row-actions-trigger="nav-add-item"]';
+									restoreFocusToOrigin();
+								},
 							}
 						);
 					}
@@ -1021,11 +1220,12 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 				<Dialog
 					open={importDialogOpen}
 					onOpenChange={(open: boolean) => {
-						if (pendingAction === null) {
-							setImportDialogOpen(open);
-							if (!open) {
-								setLocalImportError('');
-							}
+						setImportDialogOpen(open);
+						if (!open) {
+							setLocalImportError('');
+							setDismissedServerImportError(true);
+							setDismissedFlashError(true);
+							restoreFocusToOrigin();
 						}
 					}}
 					title={t('dialogs.importTitle', 'Import Navigation JSON')}
@@ -1041,6 +1241,9 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 								onClick={() => {
 									setImportDialogOpen(false);
 									setLocalImportError('');
+									setDismissedServerImportError(true);
+									setDismissedFlashError(true);
+									restoreFocusToOrigin();
 								}}
 							>
 								{t('dialogs.cancel', 'Cancel')}
@@ -1096,9 +1299,9 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 						</div>
 
 						<div className="space-y-2">
-							<Label className="text-xs font-medium text-foreground">
+							<span id="nav-import-strategy-label" className="block text-xs font-medium leading-none text-foreground">
 								{t('dialogs.importStrategyLabel', 'Import Strategy')}
-							</Label>
+							</span>
 							<RadioGroup
 								value={importMode}
 								onValueChange={(nextValue: string) => {
@@ -1127,7 +1330,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 							<Label htmlFor="nav-import-json-input" className="text-xs font-medium text-foreground">
 								{t('dialogs.importJsonLabel', 'Navigation Data (JSON)')}
 							</Label>
-							<p className="text-xs text-muted-foreground">
+							<p id="nav-import-json-desc" className="text-xs text-muted-foreground">
 								{t('dialogs.importJsonDescription', 'Paste exported Navigation JSON or select a .json file from disk.')}
 							</p>
 							<Textarea
@@ -1135,10 +1338,15 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 								name="import_json"
 								rows={10}
 								value={importJson}
+								aria-describedby="nav-import-json-desc"
+								aria-invalid={Boolean(activeImportError) || undefined}
 								onChange={(e) => {
 									setImportJson(e.target.value);
 									if (localImportError) {
 										setLocalImportError('');
+									}
+									if (!dismissedServerImportError) {
+										setDismissedServerImportError(true);
 									}
 								}}
 								placeholder={t('dialogs.importJsonPlaceholder', '{"version":1,"menus":[...]}')}

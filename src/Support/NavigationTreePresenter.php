@@ -9,6 +9,7 @@ use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Navigation\Entity\MenuDefinition;
 use Totoglu\Navigation\Entity\NavigationNode;
 use Totoglu\Navigation\Schema\NavigationBlueprints;
+use function ProcessWire\__;
 
 /**
  * Pure presentation mapper converting domain `MenuDefinition` and `NavigationNode` trees
@@ -25,6 +26,7 @@ final class NavigationTreePresenter
 	public static function buildMenuTabs(Navigation $nav, string $rootUrl, array $menus): array
 	{
 		$base = rtrim($rootUrl, '/') . '/';
+		$counts = $nav->countNodesByMenus($menus);
 		$tabs = [];
 
 		foreach ($menus as $handle => $menu) {
@@ -34,7 +36,7 @@ final class NavigationTreePresenter
 				'title' => $menu->title !== '' ? $menu->title : $cleanHandle,
 				'icon' => $menu->icon ?: 'menu-2',
 				'url' => $base . '?menu=' . rawurlencode($cleanHandle),
-				'nodeCount' => $nav->countNodes($cleanHandle),
+				'nodeCount' => $counts[$cleanHandle] ?? 0,
 			];
 		}
 
@@ -57,11 +59,13 @@ final class NavigationTreePresenter
 		array $precomputedCounts = [],
 	): array {
 		$base = rtrim($rootUrl, '/') . '/';
+		$missingMenus = array_diff_key($menus, $precomputedCounts);
+		$counts = $precomputedCounts + ($missingMenus !== [] ? $nav->countNodesByMenus($missingMenus) : []);
 		$navItems = [];
 
 		foreach ($menus as $handle => $menu) {
 			$cleanHandle = (string) $handle;
-			$nodeCount = $precomputedCounts[$cleanHandle] ?? $nav->countNodes($cleanHandle);
+			$nodeCount = $counts[$cleanHandle] ?? 0;
 			$navItems[] = [
 				'id' => $cleanHandle,
 				'key' => 'menu:' . $cleanHandle,
@@ -77,7 +81,7 @@ final class NavigationTreePresenter
 			$navItems[] = [
 				'id' => 'edit-menu',
 				'key' => 'edit-menu',
-				'label' => $nav->_('New Menu'),
+				'label' => __('New Menu', __FILE__),
 				'href' => $base . 'edit-menu/',
 				'icon' => 'plus',
 				'dividerBefore' => $navItems !== [],
@@ -86,7 +90,7 @@ final class NavigationTreePresenter
 			$navItems[] = [
 				'id' => 'import',
 				'key' => 'import',
-				'label' => $nav->_('Import JSON'),
+				'label' => __('Import JSON', __FILE__),
 				'href' => $base . '?import=1',
 				'icon' => 'upload',
 				'active' => false,
