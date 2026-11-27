@@ -273,6 +273,7 @@ Divider,Separador,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php
 Text,Texto,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,9dffbf69ffba8bc38bc4e01abf4b1675
 "Link Target","Destino del enlace",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,1f7412ef1f7fdba3cc269af9a0b7a40c
 "Select a page, entry, URL, email, or phone number, and configure link options.","Seleccione una página, entrada, URL, correo electrónico o número de teléfono y configure las opciones del enlace.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,2a6a9498a828a653a1c3730314c3951f
+"Content Entry","Entrada de contenido",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,9f14aa9bd96d1e4351b75940b7ee7f45
 "Display & Icon","Apariencia e icono",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,7b443242108f707b700c39683193d71e
 "Custom Fields","Campos personalizados",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,833956a760d996ae61ea8b385e9fb6f0
 Advanced,Avanzado,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,9b6545e4cea9b4ad4979d41bb9170e2b

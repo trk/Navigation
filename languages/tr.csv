@@ -273,6 +273,7 @@ Divider,Ayırıcı,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.ph
 Text,Metin,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,9dffbf69ffba8bc38bc4e01abf4b1675
 "Link Target","Bağlantı Hedefi",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,1f7412ef1f7fdba3cc269af9a0b7a40c
 "Select a page, entry, URL, email, or phone number, and configure link options.","Bir sayfa, kayıt, URL, e-posta veya telefon numarası seçin ve bağlantı seçeneklerini yapılandırın.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,2a6a9498a828a653a1c3730314c3951f
+"Content Entry","İçerik Kaydı",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,9f14aa9bd96d1e4351b75940b7ee7f45
 "Display & Icon","Görünüm ve İkon",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,7b443242108f707b700c39683193d71e
 "Custom Fields","Özel Alanlar",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,833956a760d996ae61ea8b385e9fb6f0
 Advanced,Gelişmiş,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,9b6545e4cea9b4ad4979d41bb9170e2b
