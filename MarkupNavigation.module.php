@@ -205,7 +205,7 @@ class MarkupNavigation extends WireData implements Module
 			return "<li{$divClassAttr} role=\"separator\"></li>";
 		}
 
-		$hasChildren = $node->hasChildren() && ($depth + 1 < $maxDepth);
+		$hasChildren = ($depth + 1 < $maxDepth) && $this->hasVisibleChild($node);
 
 		$liClasses = array_filter([
 			(string) ($cfg['itemClass'] ?? ''),
@@ -261,6 +261,17 @@ class MarkupNavigation extends WireData implements Module
 			: '';
 
 		return "<li{$liClassAttr}>{$innerHtml}{$childrenHtml}</li>";
+	}
+
+	private function hasVisibleChild(NavigationNode $node): bool
+	{
+		foreach ($node->children() as $child) {
+			if ($child->visible) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

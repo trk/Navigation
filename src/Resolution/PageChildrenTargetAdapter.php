@@ -11,6 +11,8 @@ use Totoglu\Navigation\Contracts\NodeTargetResolverInterface;
 use Totoglu\Navigation\Entity\NavigationNode;
 use Totoglu\Navigation\Security\NavigationSelectorGuard;
 
+use function ProcessWire\__;
+
 /**
  * Resolves `Page Children` nodes (`node_type = 'children'`) into parent link metadata and expanded child `NavigationNode` items.
  */
@@ -31,7 +33,7 @@ final class PageChildrenTargetAdapter implements NodeTargetResolverInterface
 
 		if ($parentPageId <= 0) {
 			return new ResolvedTarget(
-				title: $nodeTitle !== '' ? $nodeTitle : '(Unlinked Page)',
+				title: $nodeTitle !== '' ? $nodeTitle : ResolvedTarget::text(__('(Unlinked Page)', __FILE__)),
 				url: '#',
 				visible: false,
 				targetPublished: false,
@@ -41,7 +43,8 @@ final class PageChildrenTargetAdapter implements NodeTargetResolverInterface
 			);
 		}
 
-		$parentPage = $context->preloadedPages[$parentPageId] ?? $context->pages->get($parentPageId);
+		$parentPage = $context->preloadedPages[$parentPageId]
+			?? (isset($context->queriedPageIds[$parentPageId]) ? null : $context->pages->get($parentPageId));
 		if (
 			!$parentPage instanceof Page
 			|| $parentPage instanceof NullPage
@@ -50,7 +53,7 @@ final class PageChildrenTargetAdapter implements NodeTargetResolverInterface
 			|| $parentPage->hasStatus(Page::statusDeleted)
 		) {
 			return new ResolvedTarget(
-				title: $nodeTitle !== '' ? $nodeTitle : sprintf('(Missing Page #%d)', $parentPageId),
+				title: $nodeTitle !== '' ? $nodeTitle : sprintf(ResolvedTarget::text(__('(Missing Page #%d)', __FILE__)), $parentPageId),
 				url: '#',
 				visible: false,
 				targetPublished: false,
@@ -65,7 +68,7 @@ final class PageChildrenTargetAdapter implements NodeTargetResolverInterface
 			&& $parentPage->viewable(false);
 		if (!$isViewable) {
 			return new ResolvedTarget(
-				title: $nodeTitle !== '' ? $nodeTitle : sprintf('(Restricted Page #%d)', (int) $parentPage->id),
+				title: $nodeTitle !== '' ? $nodeTitle : sprintf(ResolvedTarget::text(__('(Restricted Page #%d)', __FILE__)), (int) $parentPage->id),
 				url: '#',
 				visible: false,
 				targetPublished: false,

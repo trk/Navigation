@@ -11,6 +11,8 @@ use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Navigation\Contracts\NodeTargetResolverInterface;
 use Totoglu\Navigation\Security\NavigationSelectorGuard;
 
+use function ProcessWire\__;
+
 /**
  * Resolves navigation nodes linked to a ProcessWire `Page` (`node_type = 'page'`).
  */
@@ -65,7 +67,7 @@ final class PageTargetAdapter implements NodeTargetResolverInterface
 
 		if ($pageId <= 0) {
 			return new ResolvedTarget(
-				title: $nodeTitle !== '' ? $nodeTitle : '(Unlinked Page)',
+				title: $nodeTitle !== '' ? $nodeTitle : ResolvedTarget::text(__('(Unlinked Page)', __FILE__)),
 				url: '#',
 				visible: false,
 				targetPublished: false,
@@ -73,10 +75,11 @@ final class PageTargetAdapter implements NodeTargetResolverInterface
 			);
 		}
 
-		$page = $context->preloadedPages[$pageId] ?? $context->pages->get($pageId);
+		$page = $context->preloadedPages[$pageId]
+			?? (isset($context->queriedPageIds[$pageId]) ? null : $context->pages->get($pageId));
 		if (!$page instanceof Page || $page instanceof NullPage || !$page->id || $page->isTrash()) {
 			return new ResolvedTarget(
-				title: $nodeTitle !== '' ? $nodeTitle : sprintf('(Missing Page #%d)', $pageId),
+				title: $nodeTitle !== '' ? $nodeTitle : sprintf(ResolvedTarget::text(__('(Missing Page #%d)', __FILE__)), $pageId),
 				url: '#',
 				visible: false,
 				targetPublished: false,
@@ -89,7 +92,7 @@ final class PageTargetAdapter implements NodeTargetResolverInterface
 
 		if (!$isViewable) {
 			return new ResolvedTarget(
-				title: $nodeTitle !== '' ? $nodeTitle : sprintf('(Restricted Page #%d)', (int) $page->id),
+				title: $nodeTitle !== '' ? $nodeTitle : sprintf(ResolvedTarget::text(__('(Restricted Page #%d)', __FILE__)), (int) $page->id),
 				url: '#',
 				visible: false,
 				targetPublished: false,

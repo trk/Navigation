@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace Totoglu\Navigation\Resolution;
 
+use ProcessWire\Language;
 use ProcessWire\Page;
+use ProcessWire\PageArray;
+use ProcessWire\Pagefile;
+use ProcessWire\Pagefiles;
 use ProcessWire\Wire;
 use ProcessWire\Entries;
+use Totoglu\Entries\Entity\EntryArray;
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
+use Totoglu\Entries\Language\EntryLanguageValue;
 use Totoglu\Entries\Schema\Blueprint;
 use Totoglu\Entries\Schema\FieldSensitivityPolicy;
 use Totoglu\Navigation\Contracts\NodeTargetResolverInterface;
@@ -66,7 +72,6 @@ final class TreeBuilder extends Wire
 		$sanitizer = $this->wire()->sanitizer;
 		$config = $this->wire()->config;
 		$input = $this->wire()->input;
-		$languages = $this->wire()->languages;
 		$user = $this->wire()->user;
 
 		$currentPage = $options['currentPage'] ?? $this->wire()->page;
@@ -76,31 +81,11 @@ final class TreeBuilder extends Wire
 
 		$rawLang = $options['language'] ?? $user->language ?? null;
 		$language = ($rawLang instanceof Page || is_int($rawLang) || is_string($rawLang)) ? $rawLang : null;
-
-		$targetLangObj = null;
-		if ($language instanceof \ProcessWire\Language && $language->id > 0) {
-			$targetLangObj = $language;
-		} elseif ($languages !== null && $language !== null) {
-			$candidate = null;
-			if ($language instanceof Page && $language->id > 0) {
-				$candidate = $languages->get($language->id);
-			} elseif (is_int($language) && $language > 0) {
-				$candidate = $languages->get($language);
-			} elseif (is_string($language) && $language !== '') {
-				$langKey = $sanitizer->pageName($language);
-				if ($langKey === 'default') {
-					$candidate = $languages->getDefault();
-				} elseif ($langKey !== '') {
-					$candidate = $languages->get($langKey);
-				}
-			}
-			if ($candidate instanceof \ProcessWire\Language && $candidate->id > 0) {
-				$targetLangObj = $candidate;
-			}
-		}
+		$targetLangObj = ResolutionContext::resolveLanguage($this->wire(), $options['language'] ?? null, $user->language ?? null);
+		$urlLang = $targetLangObj ?? $language;
 
 		if ($currentPage instanceof Page) {
-			$defaultCurrentUrl = ResolutionContext::resolvePageUrl($currentPage, $language);
+			$defaultCurrentUrl = ResolutionContext::resolvePageUrl($currentPage, $urlLang);
 		} else {
 			$defaultCurrentUrl = (string) $input->url();
 		}
@@ -152,7 +137,7 @@ final class TreeBuilder extends Wire
 				$currParentId = array_shift($queue);
 				foreach ($byParent[$currParentId] ?? [] as $childItem) {
 					$childId = strtolower($childItem->id);
-					if ($childItem->isUnpublished() || isset($seenParents[$childId])) {
+					if (!$childItem->isPublished() || $childItem->isTrash() || isset($seenParents[$childId])) {
 						continue;
 					}
 					$seenParents[$childId] = true;
@@ -168,6 +153,8 @@ final class TreeBuilder extends Wire
 		// Batch-preload target ProcessWire Pages and Entries items in single queries to avoid N+1 lookups
 		$pageIdsToPreload = [];
 		$entryIdsToPreload = [];
+		/** @var array<string, array<string, string>> $entrySlugsToPreload */
+		$entrySlugsToPreload = [];
 		$referencedEntryKeys = [];
 		$childrenParentIds = [];
 		foreach ($activeRawItems as $rawItem) {
@@ -181,7 +168,8 @@ final class TreeBuilder extends Wire
 					}
 				}
 			} elseif ($nodeType === 'entry') {
-				$eid = strtolower(trim((string) $rawItem->getUnformatted('target_entry_id')));
+				$eidRaw = trim((string) $rawItem->getUnformatted('target_entry_id'));
+				$eid = strtolower($eidRaw);
 				$etype = strtolower(trim((string) $rawItem->getUnformatted('target_entry_type')));
 				if ($eid !== '' && !NavigationBlueprints::isInternalSystemType($this->entries, $etype)) {
 					$referencedEntryKeys[$eid] = $eid;
@@ -190,6 +178,11 @@ final class TreeBuilder extends Wire
 					}
 					if (Uuid::isValid($eid)) {
 						$entryIdsToPreload[$eid] = $eid;
+					} elseif ($etype !== '' && strpbrk($eidRaw, '=<>%*^$~|,') === false) {
+						$cleanType = $sanitizer->name($etype);
+						if ($cleanType !== '' && !NavigationBlueprints::isInternalSystemType($this->entries, $cleanType)) {
+							$entrySlugsToPreload[$cleanType][$eidRaw] = $eidRaw;
+						}
 					}
 				}
 			}
@@ -197,29 +190,91 @@ final class TreeBuilder extends Wire
 
 		/** @var array<int, Page> $preloadedPages */
 		$preloadedPages = [];
+		/** @var array<int, true> $queriedPageIds */
+		$queriedPageIds = [];
 		if ($pageIdsToPreload !== []) {
-			foreach ($pages->getById(array_values($pageIdsToPreload)) as $loadedPage) {
-				if ($loadedPage instanceof Page && $loadedPage->id > 0) {
-					$preloadedPages[(int) $loadedPage->id] = $loadedPage;
+			foreach (array_chunk(array_values($pageIdsToPreload), 200) as $pageChunk) {
+				foreach ($pageChunk as $chunkPid) {
+					$queriedPageIds[$chunkPid] = true;
+				}
+				foreach ($pages->getById($pageChunk) as $loadedPage) {
+					if ($loadedPage instanceof Page && $loadedPage->id > 0) {
+						$preloadedPages[(int) $loadedPage->id] = $loadedPage;
+					}
 				}
 			}
 		}
 
 		/** @var array<string, EntryItem> $preloadedEntries */
 		$preloadedEntries = [];
+		/** @var array<string, true> $queriedEntryKeys */
+		$queriedEntryKeys = [];
 		if ($entryIdsToPreload !== []) {
-			$foundEntries = $this->entries->getMany(array_values($entryIdsToPreload));
-			foreach ($foundEntries as $loadedEntry) {
-				if (
-					$loadedEntry instanceof EntryItem
-					&& !$loadedEntry->isNull()
-					&& !NavigationBlueprints::isInternalSystemType($this->entries, $loadedEntry->type)
-				) {
-					$preloadedEntries[strtolower($loadedEntry->id)] = $loadedEntry;
-					$loadedSlug = strtolower(trim((string) $loadedEntry->name));
-					if ($loadedSlug !== '') {
-						$pair = strtolower($loadedEntry->type) . ':' . $loadedSlug;
-						$referencedEntryKeys[$pair] = $pair;
+			foreach (array_chunk(array_values($entryIdsToPreload), 250) as $entryChunk) {
+				foreach ($entryChunk as $chunkEid) {
+					$queriedEntryKeys[$chunkEid] = true;
+				}
+				$foundEntries = $this->entries->getMany($entryChunk);
+				foreach ($foundEntries as $loadedEntry) {
+					if (
+						$loadedEntry instanceof EntryItem
+						&& !$loadedEntry->isNull()
+						&& !NavigationBlueprints::isInternalSystemType($this->entries, $loadedEntry->type)
+					) {
+						$preloadedEntries[strtolower($loadedEntry->id)] = $loadedEntry;
+						$loadedTypeIdKey = strtolower($loadedEntry->type) . ':' . strtolower($loadedEntry->id);
+						$referencedEntryKeys[$loadedTypeIdKey] = $loadedTypeIdKey;
+						if (!$loadedEntry->hasStatus(EntryItem::STATUS_TRASH)) {
+							$loadedSlug = strtolower(trim((string) $loadedEntry->name));
+							if ($loadedSlug !== '') {
+								$pair = strtolower($loadedEntry->type) . ':' . $loadedSlug;
+								if (
+									!isset($preloadedEntries[$pair])
+									|| $this->entryPreloadPriority($loadedEntry) > $this->entryPreloadPriority($preloadedEntries[$pair])
+								) {
+									$preloadedEntries[$pair] = $loadedEntry;
+								}
+								$referencedEntryKeys[$pair] = $pair;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		foreach ($entrySlugsToPreload as $cleanType => $slugMap) {
+			$safeType = $sanitizer->selectorValue($cleanType);
+			$typeLower = strtolower($cleanType);
+			foreach (array_keys($slugMap) as $slugVal) {
+				$queriedEntryKeys[$typeLower . ':' . strtolower($slugVal)] = true;
+			}
+			foreach (array_chunk(array_values($slugMap), 100) as $slugChunk) {
+				$safeSlugs = implode('|', array_map(
+					static fn (string $s): string => $sanitizer->selectorValue($s),
+					$slugChunk
+				));
+				$foundSlugEntries = $this->entries->find("type={$safeType}, name={$safeSlugs}, status!=trash, include=all, limit=250");
+				foreach ($foundSlugEntries as $loadedEntry) {
+					if (
+						$loadedEntry instanceof EntryItem
+						&& !$loadedEntry->isNull()
+						&& !$loadedEntry->hasStatus(EntryItem::STATUS_TRASH)
+						&& !NavigationBlueprints::isInternalSystemType($this->entries, $loadedEntry->type)
+					) {
+						$preloadedEntries[strtolower($loadedEntry->id)] = $loadedEntry;
+						$loadedTypeIdKey = strtolower($loadedEntry->type) . ':' . strtolower($loadedEntry->id);
+						$referencedEntryKeys[$loadedTypeIdKey] = $loadedTypeIdKey;
+						$loadedSlug = strtolower(trim((string) $loadedEntry->name));
+						if ($loadedSlug !== '') {
+							$pair = strtolower($loadedEntry->type) . ':' . $loadedSlug;
+							if (
+								!isset($preloadedEntries[$pair])
+								|| $this->entryPreloadPriority($loadedEntry) > $this->entryPreloadPriority($preloadedEntries[$pair])
+							) {
+								$preloadedEntries[$pair] = $loadedEntry;
+							}
+							$referencedEntryKeys[$pair] = $pair;
+						}
 					}
 				}
 			}
@@ -232,7 +287,7 @@ final class TreeBuilder extends Wire
 			$blueprint = $this->entries->registry()->get($bpName);
 			if ($blueprint instanceof Blueprint) {
 				foreach ($blueprint->fields as $bpFieldName => $bpFieldDef) {
-					if (FieldSensitivityPolicy::isSensitive($bpFieldDef)) {
+					if (FieldSensitivityPolicy::isSensitive($bpFieldDef) || !$bpFieldDef->isViewableBy($user)) {
 						$sensitiveLookup[$bpFieldName] = true;
 					}
 				}
@@ -252,20 +307,22 @@ final class TreeBuilder extends Wire
 			preloadedPages: $preloadedPages,
 			preloadedEntries: $preloadedEntries,
 			depth: 0,
-			language: $language,
+			language: $urlLang,
+			queriedPageIds: $queriedPageIds,
+			queriedEntryKeys: $queriedEntryKeys,
 		);
 
 		$visited = [];
 		$prevUserLang = $user->language ?? null;
 		$shouldRestoreLang = $targetLangObj !== null
-			&& (!$prevUserLang instanceof \ProcessWire\Language || (int) $prevUserLang->id !== (int) $targetLangObj->id);
+			&& (!$prevUserLang instanceof Language || (int) $prevUserLang->id !== (int) $targetLangObj->id);
 		if ($shouldRestoreLang) {
 			$user->language = $targetLangObj;
 		}
 		try {
 			$rootNodes = $this->buildBranch('', 0, $byParent, $context, $visited, $sensitiveLookup);
 		} finally {
-			if ($shouldRestoreLang && $prevUserLang instanceof \ProcessWire\Language) {
+			if ($shouldRestoreLang && $prevUserLang instanceof Language) {
 				$user->language = $prevUserLang;
 			}
 		}
@@ -314,20 +371,69 @@ final class TreeBuilder extends Wire
 
 		$total = 0;
 		foreach (NavigationBlueprints::registeredNodeTypes($this->entries, $menu) as $nodeType) {
-			$selector = sprintf(
-				'type=%s, menu_handle=%s, status!=%d',
-				$nodeType,
-				$safeHandle,
-				EntryItem::STATUS_TRASH
-			);
-			if ($includeUnpublished) {
-				$selector .= ', include=all';
-			}
+			$selector = $includeUnpublished
+				? sprintf('type=%s, menu_handle=%s, status!=trash, include=all', $nodeType, $safeHandle)
+				: sprintf('type=%s, menu_handle=%s, status=published', $nodeType, $safeHandle);
 
 			$total += $this->entries->count($selector);
 		}
 
 		return $total;
+	}
+
+	/**
+	 * Count persisted navigation nodes across `$menus` in a single grouped `Entries::groupBy()` query.
+	 *
+	 * @param array<int|string, MenuDefinition> $menus
+	 * @return array<string, int>
+	 */
+	public function countRawNodesByMenus(array $menus, bool $includeUnpublished = true): array
+	{
+		if ($menus === []) {
+			return [];
+		}
+
+		/** @var array<string, int> $counts */
+		$counts = [];
+		/** @var array<string, MenuDefinition> $normalizedMenus */
+		$normalizedMenus = [];
+		foreach ($menus as $key => $menu) {
+			$handle = $menu->handle !== '' ? $menu->handle : MenuDefinition::normalizeHandle((string) $key);
+			if ($handle === '') {
+				continue;
+			}
+			$counts[$handle] = 0;
+			$normalizedMenus[$handle] = $menu;
+			NavigationBlueprints::registerMenuNodeBlueprint($this->entries, $menu);
+		}
+
+		if ($normalizedMenus === []) {
+			return [];
+		}
+
+		$nodeTypes = NavigationBlueprints::registeredNodeTypes($this->entries, null, $normalizedMenus);
+		if ($nodeTypes === []) {
+			return $counts;
+		}
+
+		$sanitizer = $this->wire()->sanitizer;
+		$typesSpec = implode('|', array_map(
+			static fn (string $type): string => $sanitizer->selectorValue($type),
+			$nodeTypes
+		));
+		$selector = $includeUnpublished
+			? "type={$typesSpec}, status!=trash, include=all"
+			: "type={$typesSpec}, status=published";
+
+		$grouped = $this->entries->groupBy($selector, 'menu_handle', 'COUNT');
+		foreach ($grouped as $rawHandle => $cnt) {
+			$normalized = MenuDefinition::normalizeHandle((string) $rawHandle);
+			if ($normalized !== '' && array_key_exists($normalized, $counts)) {
+				$counts[$normalized] += max(0, (int) $cnt);
+			}
+		}
+
+		return $counts;
 	}
 
 	/**
@@ -341,19 +447,13 @@ final class TreeBuilder extends Wire
 
 		$itemsById = [];
 		foreach (NavigationBlueprints::registeredNodeTypes($this->entries, $menu) as $nodeType) {
-			$selector = sprintf(
-				'type=%s, menu_handle=%s, status!=%d, sort=sort, limit=5000',
-				$nodeType,
-				$safeHandle,
-				EntryItem::STATUS_TRASH
-			);
-			if ($includeUnpublished) {
-				$selector .= ', include=all';
-			}
+			$selector = $includeUnpublished
+				? sprintf('type=%s, menu_handle=%s, status!=trash, sort=sort, limit=5000, include=all', $nodeType, $safeHandle)
+				: sprintf('type=%s, menu_handle=%s, status=published, sort=sort, limit=5000', $nodeType, $safeHandle);
 
 			$found = $this->entries->find($selector);
 			foreach ($found as $item) {
-				if (!$item instanceof EntryItem) {
+				if (!$item instanceof EntryItem || $item->isTrash()) {
 					continue;
 				}
 				if (!$includeUnpublished && !$item->isPublished()) {
@@ -397,8 +497,8 @@ final class TreeBuilder extends Wire
 			}
 			$visited[$itemId] = true;
 
-			$isNodePublished = !$rawItem->isUnpublished();
-			if (!$isNodePublished && !$context->includeHiddenNodes) {
+			$isNodePublished = $rawItem->isPublished();
+			if ((!$isNodePublished || $rawItem->isTrash()) && !$context->includeHiddenNodes) {
 				continue;
 			}
 
@@ -437,7 +537,7 @@ final class TreeBuilder extends Wire
 				if (isset($sensitiveLookup[$fieldKey])) {
 					continue;
 				}
-				$customData[$fieldKey] = $rawItem->get($fieldKey);
+				$customData[$fieldKey] = $this->normalizeCustomFieldValue($rawItem->get($fieldKey));
 			}
 
 			$rawDescription = $rawItem->get('description');
@@ -479,6 +579,67 @@ final class TreeBuilder extends Wire
 		}
 
 		return $nodes;
+	}
+
+	private function normalizeCustomFieldValue(mixed $val): mixed
+	{
+		if ($val === null || is_scalar($val)) {
+			return $val;
+		}
+		if ($val instanceof EntryLanguageValue) {
+			return (string) $val;
+		}
+		if ($val instanceof Page) {
+			return $val->id > 0 ? (int) $val->id : 0;
+		}
+		if ($val instanceof PageArray) {
+			$ids = [];
+			foreach ($val as $page) {
+				if ($page->id > 0) {
+					$ids[] = (int) $page->id;
+				}
+			}
+			return $ids;
+		}
+		if ($val instanceof Pagefile) {
+			return (string) $val->url;
+		}
+		if ($val instanceof Pagefiles) {
+			$urls = [];
+			foreach ($val as $file) {
+				if ($file instanceof Pagefile) {
+					$urls[] = (string) $file->url;
+				}
+			}
+			return $urls;
+		}
+		if ($val instanceof EntryItem) {
+			return $val->id;
+		}
+		if ($val instanceof EntryArray) {
+			$ids = [];
+			foreach ($val as $item) {
+				if ($item->id !== '') {
+					$ids[] = $item->id;
+				}
+			}
+			return $ids;
+		}
+		if (is_array($val)) {
+			$normalized = [];
+			foreach ($val as $k => $v) {
+				$normalized[$k] = $this->normalizeCustomFieldValue($v);
+			}
+			return $normalized;
+		}
+		if ($val instanceof \JsonSerializable) {
+			return $val->jsonSerialize();
+		}
+		if ($val instanceof \Stringable) {
+			return (string) $val;
+		}
+
+		return null;
 	}
 
 	private function resolveAdapter(string $nodeType): NodeTargetResolverInterface
@@ -533,6 +694,15 @@ final class TreeBuilder extends Wire
 		}
 
 		return false;
+	}
+
+	private function entryPreloadPriority(EntryItem $entry): int
+	{
+		if (!$entry->isLive()) {
+			return 1;
+		}
+
+		return $entry->isHidden() ? 2 : 3;
 	}
 
 	private function normalizePath(string $url): string

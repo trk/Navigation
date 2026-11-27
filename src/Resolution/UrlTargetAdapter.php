@@ -8,6 +8,8 @@ use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Navigation\Contracts\NodeTargetResolverInterface;
 use Totoglu\Navigation\Security\NavigationSelectorGuard;
 
+use function ProcessWire\__;
+
 /**
  * Resolves custom URL navigation nodes (`node_type = 'url'`).
  */
@@ -33,7 +35,7 @@ final class UrlTargetAdapter implements NodeTargetResolverInterface
 		}
 
 		return new ResolvedTarget(
-			title: $title !== '' ? $title : ($safeUrl !== '' ? $safeUrl : 'Link'),
+			title: $title !== '' ? $title : ($safeUrl !== '' ? $safeUrl : ResolvedTarget::text(__('Link', __FILE__))),
 			url: $safeUrl !== '' ? $safeUrl : '#',
 			visible: true,
 			targetPublished: true,

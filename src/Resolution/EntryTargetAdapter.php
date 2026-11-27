@@ -10,6 +10,8 @@ use Totoglu\Navigation\Contracts\NodeTargetResolverInterface;
 use Totoglu\Navigation\Schema\NavigationBlueprints;
 use Totoglu\Navigation\Security\NavigationSelectorGuard;
 
+use function ProcessWire\__;
+
 /**
  * Resolves navigation nodes linked to a `Entries` `EntryItem` (`node_type = 'entry'`).
  */
@@ -31,7 +33,7 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 
 		if ($entryIdOrSlug === '') {
 			return new ResolvedTarget(
-				title: $nodeTitle !== '' ? $nodeTitle : '(Unlinked Entry)',
+				title: $nodeTitle !== '' ? $nodeTitle : ResolvedTarget::text(__('(Unlinked Entry)', __FILE__)),
 				url: '#',
 				visible: false,
 				targetPublished: false,
@@ -42,7 +44,7 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 
 		if ($entryType !== '' && NavigationBlueprints::isInternalSystemType($context->entries, $entryType)) {
 			return new ResolvedTarget(
-				title: $nodeTitle !== '' ? $nodeTitle : '(Restricted Entry)',
+				title: $nodeTitle !== '' ? $nodeTitle : ResolvedTarget::text(__('(Restricted Entry)', __FILE__)),
 				url: '#',
 				visible: false,
 				targetPublished: false,
@@ -51,17 +53,54 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 			);
 		}
 
-		$targetEntry = $context->preloadedEntries[strtolower($entryIdOrSlug)] ?? $context->entries->get($entryIdOrSlug);
-		if ((!$targetEntry instanceof EntryItem || $targetEntry->isNull()) && $entryType !== '') {
-			$safeType = $context->sanitizer->selectorValue($entryType);
-			$safeSlug = $context->sanitizer->selectorValue($entryIdOrSlug);
-			$targetEntry = $context->entries->findOne("type={$safeType}, name={$safeSlug}, include=all");
+		if (strpbrk($entryIdOrSlug, '=<>%*^$~|,') !== false) {
+			return new ResolvedTarget(
+				title: $nodeTitle !== '' ? $nodeTitle : ResolvedTarget::text(__('(Invalid Entry Target)', __FILE__)),
+				url: '#',
+				visible: false,
+				targetPublished: false,
+				entryId: '',
+				entryType: '',
+			);
+		}
+
+		$targetEntry = null;
+		if (Uuid::isValid($entryIdOrSlug)) {
+			$lookupUuid = strtolower($entryIdOrSlug);
+			$targetEntry = $context->preloadedEntries[$lookupUuid]
+				?? (isset($context->queriedEntryKeys[$lookupUuid]) ? null : $context->entries->get($entryIdOrSlug));
+		} elseif ($entryType !== '') {
+			$cleanType = $context->sanitizer->name($entryType);
+			if ($cleanType !== '' && !NavigationBlueprints::isInternalSystemType($context->entries, $cleanType)) {
+				$pairKey = strtolower($cleanType) . ':' . strtolower($entryIdOrSlug);
+				if (isset($context->preloadedEntries[$pairKey])) {
+					$targetEntry = $context->preloadedEntries[$pairKey];
+				} elseif (!isset($context->queriedEntryKeys[$pairKey])) {
+					$safeType = $context->sanitizer->selectorValue($cleanType);
+					$safeSlug = $context->sanitizer->selectorValue($entryIdOrSlug);
+					$targetEntry = $context->entries->findOne("type={$safeType}, name={$safeSlug}, status=live");
+					if (!$targetEntry instanceof EntryItem || $targetEntry->isNull()) {
+						$targetEntry = $context->entries->findOne("type={$safeType}, name={$safeSlug}, status!=trash, include=all");
+					}
+				}
+			}
+		}
+
+		if ($targetEntry instanceof EntryItem && !$targetEntry->isNull() && $entryType !== '' && strtolower($targetEntry->type) !== strtolower($entryType)) {
+			return new ResolvedTarget(
+				title: $nodeTitle !== '' ? $nodeTitle : ResolvedTarget::text(__('(Invalid Entry Target)', __FILE__)),
+				url: '#',
+				visible: false,
+				targetPublished: false,
+				entryId: '',
+				entryType: $entryType,
+			);
 		}
 
 		if (!$targetEntry instanceof EntryItem || $targetEntry->isNull() || $targetEntry->hasStatus(EntryItem::STATUS_TRASH)) {
 			$missingLabel = Uuid::isValid($entryIdOrSlug)
-				? '(Deleted Entry)'
-				: sprintf('(Missing Entry: %s)', $entryIdOrSlug);
+				? ResolvedTarget::text(__('(Deleted Entry)', __FILE__))
+				: sprintf(ResolvedTarget::text(__('(Missing Entry: %s)', __FILE__)), $entryIdOrSlug);
 
 			return new ResolvedTarget(
 				title: $nodeTitle !== '' ? $nodeTitle : $missingLabel,
@@ -75,7 +114,7 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 
 		if (NavigationBlueprints::isInternalSystemType($context->entries, $targetEntry->type)) {
 			return new ResolvedTarget(
-				title: $nodeTitle !== '' ? $nodeTitle : '(Restricted Entry)',
+				title: $nodeTitle !== '' ? $nodeTitle : ResolvedTarget::text(__('(Restricted Entry)', __FILE__)),
 				url: '#',
 				visible: false,
 				targetPublished: false,
@@ -88,14 +127,11 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 		$user = $context->entries->wire()->user;
 		$canViewNonLive = (int) $user->id > 0
 			&& !$user->isGuest()
-			&& (
-				$context->entries->can($targetEntry->type, 'view', $user)
-				|| ($context->includeHiddenNodes && ($user->hasPermission('navigation') || $user->hasPermission('navigation-admin')))
-			);
+			&& $context->entries->can($targetEntry->type, 'view', $user);
 
 		if (!$isLive && !$canViewNonLive) {
 			return new ResolvedTarget(
-				title: $nodeTitle !== '' ? $nodeTitle : '(Restricted Entry)',
+				title: $nodeTitle !== '' ? $nodeTitle : ResolvedTarget::text(__('(Restricted Entry)', __FILE__)),
 				url: '#',
 				visible: false,
 				targetPublished: false,
@@ -108,7 +144,7 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 		$targetOk = $isLive && $isHiddenAllowed;
 		$entryTitle = trim($targetEntry->title());
 		$entrySlug = trim((string) $targetEntry->name);
-		$slugFallback = ($entrySlug !== '' && !Uuid::isValid($entrySlug)) ? $entrySlug : '(Untitled Entry)';
+		$slugFallback = ($entrySlug !== '' && !Uuid::isValid($entrySlug)) ? $entrySlug : ResolvedTarget::text(__('(Untitled Entry)', __FILE__));
 
 		if ($syncStatus && !$targetOk && !$context->includeHiddenNodes) {
 			$hiddenFallback = $nodeTitle !== ''

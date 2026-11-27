@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Totoglu\Navigation\Resolution;
 
+use ProcessWire\Language;
 use ProcessWire\NullPage;
 use ProcessWire\Page;
 use ProcessWire\Wire;
@@ -24,8 +25,9 @@ final class BreadcrumbBuilder extends Wire
 	 *
 	 * @param list<NavigationTree> $trees Candidate navigation trees to inspect for a matching node trail
 	 * @param array{prependHome?: bool, homeLabel?: string, includeCurrent?: bool, language?: Page|int|string|null} $options
+	 * @param list<Page>|null $precomputedParents
 	 */
-	public function build(?Page $page = null, array $trees = [], array $options = []): NavigationBreadcrumbs
+	public function build(?Page $page = null, array $trees = [], array $options = [], ?array $precomputedParents = null): NavigationBreadcrumbs
 	{
 		$wire = $this->wire() ?? $page?->wire() ?? \ProcessWire\ProcessWire::getCurrentInstance();
 		if ($wire === null) {
@@ -49,65 +51,86 @@ final class BreadcrumbBuilder extends Wire
 
 		$rawLang = $options['language'] ?? $wire->user->language ?? null;
 		$language = ($rawLang instanceof Page || is_int($rawLang) || is_string($rawLang)) ? $rawLang : null;
+		$user = $wire->user;
+		$targetLang = ResolutionContext::resolveLanguage($wire, $options['language'] ?? null, $user->language ?? null);
+		$urlLang = $targetLang ?? $language;
 
 		$prependHome = (bool) ($options['prependHome'] ?? true);
 		$includeCurrent = (bool) ($options['includeCurrent'] ?? true);
 		$homePage = $pages->get(1);
-		$homeTitle = isset($options['homeLabel']) && is_string($options['homeLabel']) && trim($options['homeLabel']) !== ''
+		$explicitHomeLabel = isset($options['homeLabel']) && is_string($options['homeLabel']) && trim($options['homeLabel']) !== ''
 			? trim($options['homeLabel'])
-			: ($homePage instanceof Page && $homePage->id ? NavigationSelectorGuard::decodePageTitle($homePage, 'Home') : 'Home');
-		$homeUrl = $homePage instanceof Page && $homePage->id ? ResolutionContext::resolvePageUrl($homePage, $language) : '/';
+			: '';
 
-		$items = [];
+		$prevUserLang = $user->language ?? null;
+		$shouldRestoreLang = $targetLang !== null
+			&& (!$prevUserLang instanceof Language || (int) $prevUserLang->id !== (int) $targetLang->id);
+		if ($shouldRestoreLang) {
+			$user->language = $targetLang;
+		}
 
-		// 1. Attempt to resolve trail from candidate NavigationTrees
-		$matchedTreeTrail = $this->resolveFromTrees($currentPage, $trees);
+		try {
+			$defaultHomeTitle = $this->_('Home');
+			$homeTitle = $explicitHomeLabel !== ''
+				? $explicitHomeLabel
+				: ($homePage instanceof Page && $homePage->id ? NavigationSelectorGuard::decodePageTitle($homePage, $defaultHomeTitle, $targetLang) : $defaultHomeTitle);
+			$homeUrl = $homePage instanceof Page && $homePage->id ? ResolutionContext::resolvePageUrl($homePage, $urlLang) : '/';
 
-		if ($matchedTreeTrail !== null) {
-			[$nodeChain, $remainingPages] = $matchedTreeTrail;
+			$items = [];
 
-			if ($prependHome) {
-				$firstNode = $nodeChain[0] ?? null;
-				$firstIsHome = $firstNode instanceof NavigationNode
-					&& ($firstNode->pageId === 1 || $firstNode->url === '/' || $firstNode->url === $homeUrl);
+			// 1. Attempt to resolve trail from candidate NavigationTrees
+			$matchedTreeTrail = $this->resolveFromTrees($currentPage, $trees, $precomputedParents);
 
-				if (!$firstIsHome) {
+			if ($matchedTreeTrail !== null) {
+				[$nodeChain, $remainingPages] = $matchedTreeTrail;
+
+				if ($prependHome) {
+					$firstNode = $nodeChain[0] ?? null;
+					$firstIsHome = $firstNode instanceof NavigationNode
+						&& ($firstNode->pageId === 1 || $firstNode->url === '/' || $firstNode->url === $homeUrl);
+
+					if (!$firstIsHome) {
+						$items[] = new BreadcrumbItem(
+							title: $homeTitle,
+							url: $homeUrl,
+							isCurrent: (int) $currentPage->id === 1,
+							pageId: 1,
+						);
+					}
+				}
+
+				foreach ($nodeChain as $node) {
+					if ($node->isDivider()) {
+						continue;
+					}
 					$items[] = new BreadcrumbItem(
-						title: $homeTitle,
-						url: $homeUrl,
-						isCurrent: (int) $currentPage->id === 1,
-						pageId: 1,
+						title: $node->title,
+						url: $node->url !== '' ? $node->url : '#',
+						isCurrent: false,
+						pageId: $node->pageId,
+						nodeId: $node->id,
 					);
 				}
-			}
 
-			foreach ($nodeChain as $node) {
-				if ($node->isDivider()) {
-					continue;
+				foreach ($remainingPages as $remPage) {
+					if (!$this->isAllowedBreadcrumbPage($remPage)) {
+						continue;
+					}
+					$items[] = new BreadcrumbItem(
+						title: NavigationSelectorGuard::decodePageTitle($remPage, '', $targetLang),
+						url: ResolutionContext::resolvePageUrl($remPage, $urlLang),
+						isCurrent: false,
+						pageId: (int) $remPage->id,
+					);
 				}
-				$items[] = new BreadcrumbItem(
-					title: $node->title,
-					url: $node->url !== '' ? $node->url : '#',
-					isCurrent: false,
-					pageId: $node->pageId,
-					nodeId: $node->id,
-				);
+			} else {
+				// 2. Fallback to ProcessWire $currentPage->parents() + $currentPage
+				$items = $this->buildFromPageAncestors($currentPage, $prependHome, $homeTitle, $homeUrl, $urlLang, $targetLang, $precomputedParents);
 			}
-
-			foreach ($remainingPages as $remPage) {
-				if (!$this->isAllowedBreadcrumbPage($remPage)) {
-					continue;
-				}
-				$items[] = new BreadcrumbItem(
-					title: NavigationSelectorGuard::decodePageTitle($remPage),
-					url: ResolutionContext::resolvePageUrl($remPage, $language),
-					isCurrent: false,
-					pageId: (int) $remPage->id,
-				);
+		} finally {
+			if ($shouldRestoreLang && $prevUserLang instanceof Language) {
+				$user->language = $prevUserLang;
 			}
-		} else {
-			// 2. Fallback to ProcessWire $currentPage->parents() + $currentPage
-			$items = $this->buildFromPageAncestors($currentPage, $prependHome, $homeTitle, $homeUrl, $language);
 		}
 
 		if ($items === []) {
@@ -115,18 +138,20 @@ final class BreadcrumbBuilder extends Wire
 		}
 
 		// Mark last item as current (or strip it when includeCurrent is false)
-		$lastIndex = count($items) - 1;
-		if (!$includeCurrent && count($items) > 1) {
-			array_pop($items);
-			$lastIndex = count($items) - 1;
+		if (!$includeCurrent && count($items) > 0) {
+			$lastItem = $items[count($items) - 1];
+			if ($lastItem->pageId === (int) $currentPage->id) {
+				array_pop($items);
+			}
 		}
 
+		$lastIndex = count($items) - 1;
 		$finalItems = [];
 		foreach ($items as $idx => $item) {
 			$finalItems[] = new BreadcrumbItem(
 				title: $item->title,
 				url: $item->url,
-				isCurrent: $idx === $lastIndex,
+				isCurrent: $includeCurrent && $idx === $lastIndex,
 				pageId: $item->pageId,
 				nodeId: $item->nodeId,
 			);
@@ -139,6 +164,7 @@ final class BreadcrumbBuilder extends Wire
 	 * Build fallback breadcrumbs from `$currentPage->parents()` while skipping trashed,
 	 * unpublished, forbidden-template, and unviewable ancestors.
 	 *
+	 * @param list<Page>|null $precomputedParents
 	 * @return list<BreadcrumbItem>
 	 */
 	private function buildFromPageAncestors(
@@ -147,10 +173,21 @@ final class BreadcrumbBuilder extends Wire
 		string $homeTitle,
 		string $homeUrl,
 		Page|int|string|null $language,
+		?Language $targetLang = null,
+		?array $precomputedParents = null,
 	): array {
 		$items = [];
+		$homePage = $this->wire()->pages->get(1);
+		if ($precomputedParents !== null) {
+			$parents = $precomputedParents;
+			if ($prependHome && (int) $currentPage->id !== 1 && $homePage instanceof Page && $homePage->id === 1 && $this->isAllowedBreadcrumbPage($homePage)) {
+				array_unshift($parents, $homePage);
+			}
+		} else {
+			$parents = $currentPage->parents();
+		}
 
-		foreach ($currentPage->parents() as $parent) {
+		foreach ($parents as $parent) {
 			if (!$parent instanceof Page || !$this->isAllowedBreadcrumbPage($parent)) {
 				continue;
 			}
@@ -159,7 +196,7 @@ final class BreadcrumbBuilder extends Wire
 			}
 			$title = (int) $parent->id === 1
 				? $homeTitle
-				: NavigationSelectorGuard::decodePageTitle($parent);
+				: NavigationSelectorGuard::decodePageTitle($parent, '', $targetLang);
 			$url = (int) $parent->id === 1
 				? $homeUrl
 				: ResolutionContext::resolvePageUrl($parent, $language);
@@ -175,7 +212,7 @@ final class BreadcrumbBuilder extends Wire
 			$items[] = new BreadcrumbItem(
 				title: (int) $currentPage->id === 1
 					? $homeTitle
-					: NavigationSelectorGuard::decodePageTitle($currentPage),
+					: NavigationSelectorGuard::decodePageTitle($currentPage, '', $targetLang),
 				url: (int) $currentPage->id === 1
 					? $homeUrl
 					: ResolutionContext::resolvePageUrl($currentPage, $language),
@@ -185,6 +222,44 @@ final class BreadcrumbBuilder extends Wire
 		}
 
 		return $items;
+	}
+
+	/**
+	 * Determine whether `$tree` contains `$currentPage` or any allowed ancestor page.
+	 *
+	 * @param list<Page>|null $precomputedParents
+	 */
+	public function treeContainsTrail(?Page $currentPage, NavigationTree $tree, ?array $precomputedParents = null): bool
+	{
+		if (!$currentPage instanceof Page || $currentPage instanceof NullPage || !$currentPage->id) {
+			return false;
+		}
+		if ($tree->findByPage((int) $currentPage->id) !== null) {
+			return true;
+		}
+
+		foreach (($precomputedParents ?? $this->allowedBreadcrumbParents($currentPage)) as $parent) {
+			if ($tree->findByPage((int) $parent->id) !== null) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @return list<Page>
+	 */
+	public function allowedBreadcrumbParents(Page $currentPage): array
+	{
+		$parents = [];
+		foreach ($currentPage->parents() as $parent) {
+			if ($parent instanceof Page && $parent->id > 1 && $this->isAllowedBreadcrumbPage($parent)) {
+				$parents[] = $parent;
+			}
+		}
+
+		return $parents;
 	}
 
 	private function isAllowedBreadcrumbPage(Page $candidate): bool
@@ -204,11 +279,13 @@ final class BreadcrumbBuilder extends Wire
 
 	/**
 	 * @param list<NavigationTree> $trees
+	 * @param list<Page>|null $precomputedParents
 	 * @return array{0: list<NavigationNode>, 1: list<Page>}|null
 	 */
-	private function resolveFromTrees(Page $currentPage, array $trees): ?array
+	private function resolveFromTrees(Page $currentPage, array $trees, ?array $precomputedParents = null): ?array
 	{
 		$currentPageId = (int) $currentPage->id;
+		$parents = $precomputedParents;
 
 		foreach ($trees as $tree) {
 			// Direct match on currentPage
@@ -218,12 +295,7 @@ final class BreadcrumbBuilder extends Wire
 			}
 
 			// Match on closest ancestor page in the tree
-			$parents = [];
-			foreach ($currentPage->parents() as $parent) {
-				if ($parent instanceof Page && $parent->id > 1 && $this->isAllowedBreadcrumbPage($parent)) {
-					$parents[] = $parent;
-				}
-			}
+			$parents ??= $this->allowedBreadcrumbParents($currentPage);
 
 			for ($i = count($parents) - 1; $i >= 0; $i--) {
 				$ancestorPage = $parents[$i];

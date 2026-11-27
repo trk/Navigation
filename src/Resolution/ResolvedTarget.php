@@ -28,4 +28,14 @@ readonly class ResolvedTarget
 		public array $dynamicChildren = [],
 	) {
 	}
+
+	/**
+	 * Normalize a translation return value to a string.
+	 *
+	 * @param array<mixed>|string $value
+	 */
+	public static function text(array|string $value): string
+	{
+		return is_string($value) ? $value : '';
+	}
 }
