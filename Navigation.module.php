@@ -159,7 +159,7 @@ class Navigation extends WireData implements Module
 	{
 		return [
 			'title' => 'Navigation',
-			'version' => 13,
+			'version' => 14,
 			'summary' => 'Multi-menu, hierarchical navigation tree, and breadcrumb management service.',
 			'href' => 'https://github.com/trk/Navigation',
 			'author' => 'Iskender TOTOGLU @trk @ukyo',
