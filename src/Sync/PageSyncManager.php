@@ -6,11 +6,14 @@ namespace Totoglu\Navigation\Sync;
 
 use ProcessWire\HookEvent;
 use ProcessWire\Page;
+use ProcessWire\Template;
 use ProcessWire\Wire;
 use ProcessWire\Entries;
 use ProcessWire\Navigation;
 use Totoglu\Entries\Entity\EntryItem;
+use Totoglu\Entries\Entity\Uuid;
 use Totoglu\Entries\Storage\TableManager;
+use Totoglu\Navigation\Cache\NavigationTreeCache;
 use Totoglu\Navigation\Entity\MenuDefinition;
 use Totoglu\Navigation\Schema\MenuRegistry;
 use Totoglu\Navigation\Schema\NavigationBlueprints;
@@ -38,9 +41,27 @@ final class PageSyncManager extends Wire
 	 */
 	private array $pendingDeletesByKey = [];
 
+	/** @var array<int, int> */
+	private array $activeSaveManyObjectIds = [];
+
+	private int $saveManyDepth = 0;
+
+	private bool $pendingSaveManyClearAll = false;
+
+	/** @var array<string, bool> */
+	private array $pendingSaveManyMenuHandles = [];
+
+	/** @var array<string, true> */
+	private array $pendingSaveManyEntryKeys = [];
+
+	/**
+	 * @param \Closure(): MenuRegistry $menuRegistryResolver
+	 * @param \Closure(): NavigationTreeCache $treeCacheResolver
+	 */
 	public function __construct(
 		private readonly Navigation $navigation,
 		private readonly \Closure $menuRegistryResolver,
+		private readonly \Closure $treeCacheResolver,
 	) {
 		parent::__construct();
 		if (!$this->wire()) {
@@ -51,6 +72,11 @@ final class PageSyncManager extends Wire
 	private function resolveMenuRegistry(): MenuRegistry
 	{
 		return ($this->menuRegistryResolver)();
+	}
+
+	private function resolveTreeCache(): NavigationTreeCache
+	{
+		return ($this->treeCacheResolver)();
 	}
 
 	public function unregisterHooks(): void
@@ -64,6 +90,30 @@ final class PageSyncManager extends Wire
 		$this->hooksRegistered = false;
 		$this->deletingPageParentIds = [];
 		$this->pendingDeletesByKey = [];
+		$this->activeSaveManyObjectIds = [];
+		$this->saveManyDepth = 0;
+		$this->pendingSaveManyClearAll = false;
+		$this->pendingSaveManyMenuHandles = [];
+		$this->pendingSaveManyEntryKeys = [];
+	}
+
+	private function isIgnoredSyncPage(Page $page): bool
+	{
+		if ($page->isTrash()) {
+			$tpl = $page->template;
+			$tplName = $tpl instanceof Template ? strtolower((string) $tpl->name) : strtolower((string) $tpl);
+			if (in_array($tplName, NavigationSelectorGuard::FORBIDDEN_TEMPLATES, true)) {
+				return true;
+			}
+			$cfg = $this->wire()->config;
+			$adminRootId = max(2, (int) ($cfg->adminRootPageID ?: 2));
+			$trashId = max(7, (int) ($cfg->trashPageID ?: 7));
+			$pageId = (int) $page->id;
+
+			return $pageId === 2 || $pageId === $adminRootId || $pageId === 7 || $pageId === $trashId;
+		}
+
+		return NavigationSelectorGuard::isSystemPage($page, $this->wire()->config);
 	}
 
 	public function registerHooks(): void
@@ -78,7 +128,7 @@ final class PageSyncManager extends Wire
 				return;
 			}
 			$page = $event->arguments(0);
-			if (!$page instanceof Page || !$page->id || NavigationSelectorGuard::isSystemPage($page, $this->wire()->config)) {
+			if (!$page instanceof Page || !$page->id || $this->isIgnoredSyncPage($page)) {
 				return;
 			}
 			$pageId = (int) $page->id;
@@ -102,7 +152,7 @@ final class PageSyncManager extends Wire
 				return;
 			}
 			$page = $event->arguments(0);
-			if ($page instanceof Page && $page->id > 0 && !NavigationSelectorGuard::isSystemPage($page, $this->wire()->config)) {
+			if ($page instanceof Page && $page->id > 0 && !$this->isIgnoredSyncPage($page)) {
 				if (count($this->deletingPageParentIds) >= 200) {
 					$this->deletingPageParentIds = [];
 				}
@@ -121,7 +171,7 @@ final class PageSyncManager extends Wire
 			$pageId = (int) $page->id;
 			$parentId = (int) ($page->parent_id ?: ($this->deletingPageParentIds[$pageId] ?? 0));
 			unset($this->deletingPageParentIds[$pageId]);
-			if (NavigationSelectorGuard::isSystemPage($page, $this->wire()->config)) {
+			if ($this->isIgnoredSyncPage($page)) {
 				return;
 			}
 			$this->handlePageDeleted($pageId, $parentId);
@@ -130,20 +180,182 @@ final class PageSyncManager extends Wire
 		$this->registerEntriesLifecycleHooks();
 	}
 
+	/**
+	 * Flush any deferred `Entries::saveMany()` L2 invalidation buffers and reset batch state.
+	 */
+	public function flushPendingSaveMany(): void
+	{
+		$clearAll = $this->pendingSaveManyClearAll;
+		$handles = array_keys($this->pendingSaveManyMenuHandles);
+		$entryKeys = array_keys($this->pendingSaveManyEntryKeys);
+		$this->pendingSaveManyClearAll = false;
+		$this->pendingSaveManyMenuHandles = [];
+		$this->pendingSaveManyEntryKeys = [];
+		$this->activeSaveManyObjectIds = [];
+		$this->saveManyDepth = 0;
+
+		if ($clearAll) {
+			$this->navigation->clearCache();
+			return;
+		}
+		foreach ($handles as $handle) {
+			$this->navigation->clearCache($handle);
+		}
+		if ($entryKeys !== []) {
+			$this->resolveTreeCache()->invalidateForEntryKeys($entryKeys);
+		}
+	}
+
+	private function hasPendingSaveMany(): bool
+	{
+		return $this->activeSaveManyObjectIds !== []
+			|| $this->pendingSaveManyClearAll
+			|| $this->pendingSaveManyMenuHandles !== []
+			|| $this->pendingSaveManyEntryKeys !== [];
+	}
+
+	/**
+	 * @param list<int> $batchOids
+	 */
+	private function releaseSaveManyBatch(array $batchOids): void
+	{
+		foreach ($batchOids as $oid) {
+			if (!isset($this->activeSaveManyObjectIds[$oid])) {
+				continue;
+			}
+			$this->activeSaveManyObjectIds[$oid]--;
+			if ($this->activeSaveManyObjectIds[$oid] <= 0) {
+				unset($this->activeSaveManyObjectIds[$oid]);
+			}
+		}
+		if ($this->saveManyDepth > 0) {
+			$this->saveManyDepth--;
+		}
+		if ($this->saveManyDepth === 0) {
+			$this->flushPendingSaveMany();
+		}
+	}
+
 	private function registerEntriesLifecycleHooks(): void
 	{
-		$handleMutatedItem = function (EntryItem $item, Entries $entries): void {
+		$handleMutatedItem = function (EntryItem $item, Entries $entries, bool $fromSaveMany): void {
 			if ($item->type === NavigationBlueprints::TYPE_MENUS) {
 				$handle = MenuDefinition::normalizeHandle((string) ($item->getUnformatted('handle') ?? ''));
+				if ($fromSaveMany) {
+					$this->resolveMenuRegistry()->clearCache();
+					$this->resolveTreeCache()->invalidateMemoryOnly($handle !== '' ? $handle : null);
+					if ($handle !== '') {
+						$this->pendingSaveManyMenuHandles[$handle] = true;
+					} else {
+						$this->pendingSaveManyClearAll = true;
+					}
+					return;
+				}
 				$this->resolveMenuRegistry()->clearCache();
 				$this->navigation->clearCache($handle !== '' ? $handle : null);
 			} elseif (NavigationBlueprints::isNodeType($item->type)) {
 				$handle = MenuDefinition::normalizeHandle((string) $item->getUnformatted('menu_handle'));
+				if ($fromSaveMany) {
+					$this->resolveTreeCache()->invalidateMemoryOnly($handle !== '' ? $handle : null);
+					if ($handle !== '') {
+						$this->pendingSaveManyMenuHandles[$handle] = true;
+					} else {
+						$this->pendingSaveManyClearAll = true;
+					}
+					return;
+				}
 				$this->navigation->clearCache($handle !== '' ? $handle : null);
 			} elseif (!NavigationBlueprints::isInternalSystemType($entries, $item->type)) {
+				if ($fromSaveMany) {
+					$keys = NavigationTreeCache::extractEntryLookupKeys($item);
+					$matchedHandles = $this->resolveTreeCache()->invalidateEntryMemoryOnly($keys);
+					foreach ($matchedHandles as $matchedHandle) {
+						$this->pendingSaveManyMenuHandles[$matchedHandle] = true;
+					}
+					foreach ($keys as $key) {
+						$this->pendingSaveManyEntryKeys[$key] = true;
+					}
+					return;
+				}
 				$this->navigation->invalidateForEntry($item);
 			}
 		};
+
+		$this->hookIds[] = $this->addHookBefore('Entries::save', function (HookEvent $event): void {
+			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+				return;
+			}
+			if ($this->saveManyDepth === 0 && $this->hasPendingSaveMany()) {
+				$this->flushPendingSaveMany();
+			}
+		});
+
+		$this->hookIds[] = $this->addHookBefore('Entries::saveMany', function (HookEvent $event): void {
+			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+				return;
+			}
+			if ($this->saveManyDepth === 0 && $this->hasPendingSaveMany()) {
+				$this->flushPendingSaveMany();
+			}
+			$this->saveManyDepth++;
+			$items = $event->arguments(0);
+			if ($items instanceof \Traversable && !$items instanceof \ProcessWire\WireArray) {
+				$items = iterator_to_array($items, false);
+				$event->arguments(0, $items);
+			}
+			/** @var list<int> $batchOids */
+			$batchOids = [];
+			if (is_iterable($items)) {
+				foreach ($items as $batchItem) {
+					if ($batchItem instanceof EntryItem && !$batchItem->isNull()) {
+						$oid = spl_object_id($batchItem);
+						$batchOids[] = $oid;
+						$this->activeSaveManyObjectIds[$oid] = ($this->activeSaveManyObjectIds[$oid] ?? 0) + 1;
+					}
+				}
+			}
+			$onRelease = function () use ($batchOids): void {
+				$this->releaseSaveManyBatch($batchOids);
+			};
+			$event->set('_navSaveManyScope', new class($onRelease) {
+				private bool $released = false;
+
+				public function __construct(private readonly \Closure $onRelease)
+				{
+				}
+
+				public function release(): void
+				{
+					if ($this->released) {
+						return;
+					}
+					$this->released = true;
+					($this->onRelease)();
+				}
+
+				public function __destruct()
+				{
+					$this->release();
+				}
+			});
+		});
+
+		$this->hookIds[] = $this->addHookAfter('Entries::saveMany', function (HookEvent $event): void {
+			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+				return;
+			}
+			$scope = $event->get('_navSaveManyScope');
+			if (is_object($scope) && method_exists($scope, 'release')) {
+				$scope->release();
+				return;
+			}
+			if ($this->saveManyDepth > 0) {
+				$this->saveManyDepth--;
+			}
+			if ($this->saveManyDepth === 0) {
+				$this->flushPendingSaveMany();
+			}
+		});
 
 		$this->hookIds[] = $this->addHookAfter('Entries::saved', function (HookEvent $event) use ($handleMutatedItem): void {
 			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
@@ -154,7 +366,12 @@ final class PageSyncManager extends Wire
 				return;
 			}
 			$entries = $event->object instanceof Entries ? $event->object : $this->navigation->entries();
-			$handleMutatedItem($item, $entries);
+			$oid = spl_object_id($item);
+			$fromSaveMany = ($this->activeSaveManyObjectIds[$oid] ?? 0) > 0;
+			if (!$fromSaveMany && $this->saveManyDepth === 0 && $this->hasPendingSaveMany()) {
+				$this->flushPendingSaveMany();
+			}
+			$handleMutatedItem($item, $entries, $fromSaveMany);
 		});
 
 		foreach (['Entries::publishDraft', 'Entries::restoreRevision', 'Entries::restoreRevisionFields'] as $itemHook) {
@@ -177,7 +394,7 @@ final class PageSyncManager extends Wire
 					}
 				}
 				if ($item !== null) {
-					$handleMutatedItem($item, $entries);
+					$handleMutatedItem($item, $entries, false);
 				}
 			});
 		}
@@ -189,11 +406,21 @@ final class PageSyncManager extends Wire
 			$entries = $event->object instanceof Entries ? $event->object : $this->navigation->entries();
 			$selector = (string) $event->arguments(0);
 			$explicitType = $this->extractSelectorType($selector);
-			if ($explicitType !== '' && !NavigationBlueprints::isNavigationType($explicitType) && NavigationBlueprints::isInternalSystemType($entries, $explicitType)) {
-				return;
-			}
-			if ($explicitType === '' || NavigationBlueprints::isNavigationType($explicitType)) {
-				$this->resolveMenuRegistry()->clearCache();
+			if ($explicitType !== '' && !NavigationBlueprints::isNavigationType($explicitType)) {
+				if (NavigationBlueprints::isInternalSystemType($entries, $explicitType)) {
+					return;
+				}
+				$typePrefix = strtolower($explicitType) . ':';
+				$hasTracked = false;
+				foreach (array_keys($this->resolveTreeCache()->trackedEntryKeyMap()) as $trackedKey) {
+					if (str_starts_with($trackedKey, $typePrefix)) {
+						$hasTracked = true;
+						break;
+					}
+				}
+				if (!$hasTracked) {
+					return;
+				}
 			}
 			$this->navigation->clearCache();
 		});
@@ -215,9 +442,6 @@ final class PageSyncManager extends Wire
 			if ($argType !== '' && !NavigationBlueprints::isNavigationType($argType) && NavigationBlueprints::isInternalSystemType($entries, $argType)) {
 				return;
 			}
-			if ($argType === '' || NavigationBlueprints::isNavigationType($argType)) {
-				$this->resolveMenuRegistry()->clearCache();
-			}
 			$this->navigation->clearCache();
 		});
 
@@ -236,16 +460,17 @@ final class PageSyncManager extends Wire
 				}
 
 				if ($item instanceof EntryItem && !$item->isNull()) {
-					if (NavigationBlueprints::isNavigationType($item->type)) {
-						$this->resolveMenuRegistry()->clearCache();
+					if ($item->type === NavigationBlueprints::TYPE_MENUS) {
 						$this->navigation->clearCache();
+					} elseif (NavigationBlueprints::isNodeType($item->type)) {
+						$handle = MenuDefinition::normalizeHandle((string) $item->getUnformatted('menu_handle'));
+						$this->navigation->clearCache($handle !== '' ? $handle : null);
 					} elseif (!NavigationBlueprints::isInternalSystemType($entries, $item->type)) {
 						$this->navigation->invalidateForEntry($item);
 					}
 					return;
 				}
 
-				$this->resolveMenuRegistry()->clearCache();
 				$this->navigation->clearCache();
 			});
 		}
@@ -359,11 +584,40 @@ final class PageSyncManager extends Wire
 					}
 				}
 			} elseif (!NavigationBlueprints::isInternalSystemType($entries, $cleanType)) {
-				$sanitizer = $event->wire()->sanitizer;
-				$safeType = $sanitizer->selectorValue($cleanType);
-				foreach ($entries->find('type=' . $safeType . ', include=trash, limit=5000') as $trashedEntry) {
-					if ($cutoff === null || ($trashedEntry instanceof EntryItem && $trashedEntry->modified < $cutoff)) {
-						$candidates[] = $trashedEntry;
+				$trackedKeys = $this->resolveTreeCache()->trackedEntryKeyMap();
+				if ($trackedKeys !== []) {
+					$sanitizer = $event->wire()->sanitizer;
+					$safeType = $sanitizer->selectorValue($cleanType);
+					$rawRows = $entries->findRaw('type=' . $safeType . ', include=trash, limit=5000', ['id', 'name', 'modified']);
+					$cleanLower = strtolower($cleanType);
+					$matchingIds = [];
+					foreach ($rawRows as $rawRow) {
+						$rawId = strtolower(trim((string) ($rawRow['id'] ?? '')));
+						if ($rawId === '' || !Uuid::isValid($rawId)) {
+							continue;
+						}
+						if ($cutoff !== null) {
+							$rawMod = $rawRow['modified'] ?? 0;
+							$modTs = is_numeric($rawMod) ? (int) $rawMod : (int) strtotime((string) $rawMod);
+							if ($modTs >= $cutoff) {
+								continue;
+							}
+						}
+						$rawSlug = strtolower(trim((string) ($rawRow['name'] ?? '')));
+						if (
+							isset($trackedKeys[$rawId])
+							|| isset($trackedKeys[$cleanLower . ':' . $rawId])
+							|| ($rawSlug !== '' && (isset($trackedKeys[$rawSlug]) || isset($trackedKeys[$cleanLower . ':' . $rawSlug])))
+						) {
+							$matchingIds[] = $rawId;
+						}
+					}
+					if ($matchingIds !== []) {
+						foreach (array_chunk($matchingIds, 250) as $idChunk) {
+							foreach ($entries->getMany($idChunk) as $trashedEntry) {
+								$candidates[] = $trashedEntry;
+							}
+						}
 					}
 				}
 			}
@@ -439,17 +693,39 @@ final class PageSyncManager extends Wire
 		$menus = [];
 		$handles = [];
 		$contentEntries = [];
+		$resolvedItems = [];
+		$stringIds = [];
 		foreach ($candidates as $candidate) {
-			$item = null;
 			if ($candidate instanceof EntryItem) {
-				$item = $candidate;
+				if (!$candidate->isNull()) {
+					$resolvedItems[] = $candidate;
+				}
 			} elseif (is_string($candidate) && trim($candidate) !== '') {
-				NavigationBlueprints::register($entries);
-				$item = $entries->get(trim($candidate));
+				$cleanId = strtolower(trim($candidate));
+				if (Uuid::isValid($cleanId)) {
+					$stringIds[$cleanId] = $cleanId;
+				} else {
+					NavigationBlueprints::register($entries);
+					$item = $entries->get(trim($candidate));
+					if ($item instanceof EntryItem && !$item->isNull()) {
+						$resolvedItems[] = $item;
+					}
+				}
 			}
-			if (!$item instanceof EntryItem || $item->isNull()) {
-				continue;
+		}
+
+		if ($stringIds !== []) {
+			NavigationBlueprints::register($entries);
+			foreach (array_chunk(array_values($stringIds), 250) as $idChunk) {
+				foreach ($entries->getMany($idChunk) as $loadedItem) {
+					if ($loadedItem instanceof EntryItem && !$loadedItem->isNull()) {
+						$resolvedItems[] = $loadedItem;
+					}
+				}
 			}
+		}
+
+		foreach ($resolvedItems as $item) {
 			if ($item->type === NavigationBlueprints::TYPE_MENUS) {
 				$menuDef = MenuDefinition::fromEntryItem($item);
 				if ($menuDef !== null && $menuDef->handle !== '') {
@@ -474,8 +750,8 @@ final class PageSyncManager extends Wire
 	 */
 	private function finalizeEntriesDelete(Entries $entries, array $captured): void
 	{
-		foreach ($captured['entries'] as $deletedEntry) {
-			$this->navigation->invalidateForEntry($deletedEntry);
+		if ($captured['entries'] !== []) {
+			$this->resolveTreeCache()->invalidateForEntries($captured['entries']);
 		}
 
 		if ($captured['clearAll']) {
@@ -523,16 +799,39 @@ final class PageSyncManager extends Wire
 				}
 				NavigationBlueprints::registerMenuNodeBlueprint($entries, $menuDef);
 				foreach (NavigationBlueprints::registeredNodeTypes($entries, $menuDef) as $nodeType) {
+					$offset = 0;
 					while (true) {
 						$nodes = $entries->find(sprintf(
-							'type=%s, menu_handle=%s, include=all, limit=500',
+							'type=%s, menu_handle=%s, include=all, start=%d, limit=500',
 							$nodeType,
-							$safeHandle
+							$safeHandle,
+							$offset
 						));
 						if ($nodes->count() === 0) {
 							break;
 						}
-						if ($entries->deleteMany($nodes) <= 0) {
+						$unlocked = [];
+						$lockedCount = 0;
+						foreach ($nodes as $nodeItem) {
+							if (!$nodeItem instanceof EntryItem || $nodeItem->isNull()) {
+								continue;
+							}
+							if ($nodeItem->hasStatus(EntryItem::STATUS_LOCKED)) {
+								$lockedCount++;
+								continue;
+							}
+							$unlocked[] = $nodeItem;
+						}
+						if ($unlocked !== []) {
+							$deleted = $entries->deleteMany($unlocked);
+							$offset += $lockedCount;
+							if ($deleted <= 0 && $lockedCount === 0) {
+								break;
+							}
+						} else {
+							$offset += $lockedCount;
+						}
+						if ($nodes->count() < 500) {
 							break;
 						}
 					}
@@ -579,6 +878,9 @@ final class PageSyncManager extends Wire
 				if ($menuHandle !== '') {
 					$affectedMenus[$menuHandle] = $menuHandle;
 				}
+				if ($node->hasStatus(EntryItem::STATUS_LOCKED)) {
+					continue;
+				}
 				$syncStatus = $node->get('sync_status') === null ? true : (bool) $node->get('sync_status');
 				if ($syncStatus) {
 					$node->addStatus(EntryItem::STATUS_UNPUBLISHED);
@@ -595,23 +897,28 @@ final class PageSyncManager extends Wire
 						break;
 					} catch (\Throwable $e) {
 						$isDeadlock = TableManager::isDeadlock($e);
-
-						if ($isDeadlock && $attempt < $maxRetries) {
-							usleep(random_int(10000, 50000));
-							continue;
-						}
-
-						// If an outer transaction exists and deadlocks, or retries are exhausted,
-						// log safely rather than aborting ProcessWire core page deletion.
 						$database = $this->wire()->database;
-						if ($database->inTransaction()) {
+
+						if ($isDeadlock && !$database->inTransaction()) {
+							if ($attempt < $maxRetries) {
+								usleep(random_int(10000, 50000));
+								continue;
+							}
 							$this->wire()->log->error(sprintf(
-								'PageSyncManager: Deadlock updating navigation nodes for deleted page %d: %s',
+								'PageSyncManager: Deadlock updating navigation nodes for deleted page %d after %d attempts: %s',
 								$deletedPageId,
+								$maxRetries,
 								$e->getMessage()
 							));
 							break;
 						}
+
+						$this->wire()->log->error(sprintf(
+							'PageSyncManager: Failed updating navigation nodes for deleted page %d: [%s] %s',
+							$deletedPageId,
+							$e::class,
+							$e->getMessage()
+						));
 						throw $e;
 					}
 				}
