@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace Totoglu\Navigation\Transfer;
 
+use ProcessWire\Page;
+use ProcessWire\PageArray;
+use ProcessWire\Pagefile;
+use ProcessWire\Pagefiles;
+use ProcessWire\User;
 use ProcessWire\Wire;
 use ProcessWire\Entries;
 use ProcessWire\WireException;
+use Totoglu\Entries\Entity\EntryArray;
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
+use Totoglu\Entries\Language\EntryLanguageValue;
 use Totoglu\Entries\Schema\Blueprint;
 use Totoglu\Entries\Schema\FieldSensitivityPolicy;
 use Totoglu\Navigation\Entity\MenuDefinition;
@@ -24,6 +31,9 @@ use Totoglu\Navigation\Security\NavigationSelectorGuard;
 final class NavigationPorter extends Wire
 {
 	public const int MAX_IMPORT_BYTES = 10_485_760;
+	public const int MAX_IMPORT_MENUS = 500;
+	public const int MAX_IMPORT_NODES_PER_MENU = 5000;
+	public const int MAX_IMPORT_TOTAL_NODES = 20000;
 
 	public function __construct(
 		private readonly Entries $entries,
@@ -51,6 +61,7 @@ final class NavigationPorter extends Wire
 		}
 
 		$baseNodeFields = NavigationBlueprints::baseNodeFieldNames();
+		$restrictedUser = $this->resolveRestrictedWebUser();
 		$exportedMenus = [];
 		foreach ($allMenus as $menu) {
 			$bpName = NavigationBlueprints::registerMenuNodeBlueprint($this->entries, $menu);
@@ -61,7 +72,10 @@ final class NavigationPorter extends Wire
 			$sensitiveLookup = [];
 			if ($blueprint instanceof Blueprint) {
 				foreach ($blueprint->fields as $bpFieldName => $bpFieldDef) {
-					if (FieldSensitivityPolicy::isSensitive($bpFieldDef)) {
+					if (
+						FieldSensitivityPolicy::isSensitive($bpFieldDef)
+						|| ($restrictedUser !== null && !$bpFieldDef->isViewableBy($restrictedUser))
+					) {
 						$sensitiveLookup[$bpFieldName] = true;
 					}
 				}
@@ -80,9 +94,37 @@ final class NavigationPorter extends Wire
 						continue;
 					}
 					$val = $node->get($fieldKey);
-					if ($val instanceof \ProcessWire\Page) {
-						$val = (int) $val->id;
-					} elseif ($val instanceof \Totoglu\Entries\Language\EntryLanguageValue) {
+					if ($val instanceof Page) {
+						$val = $val->id > 0 ? (int) $val->id : 0;
+					} elseif ($val instanceof PageArray) {
+						$pageIds = [];
+						foreach ($val as $pageRef) {
+							if ($pageRef->id > 0) {
+								$pageIds[] = (int) $pageRef->id;
+							}
+						}
+						$val = $pageIds;
+					} elseif ($val instanceof Pagefile) {
+						$val = $val->basename();
+					} elseif ($val instanceof Pagefiles) {
+						$files = [];
+						foreach ($val as $file) {
+							if ($file instanceof Pagefile) {
+								$files[] = $file->basename();
+							}
+						}
+						$val = $files;
+					} elseif ($val instanceof EntryItem) {
+						$val = $val->id;
+					} elseif ($val instanceof EntryArray) {
+						$entryIds = [];
+						foreach ($val as $entryRef) {
+							if ($entryRef->id !== '') {
+								$entryIds[] = $entryRef->id;
+							}
+						}
+						$val = $entryIds;
+					} elseif ($val instanceof EntryLanguageValue) {
 						$val = $val->jsonSerialize();
 					}
 					$fieldsData[$fieldKey] = $val;
@@ -141,30 +183,60 @@ final class NavigationPorter extends Wire
 	{
 		if (is_string($payload)) {
 			if (strlen($payload) > self::MAX_IMPORT_BYTES) {
-				throw new WireException('Import JSON payload exceeds the 10 MB maximum size limit.');
+				throw new WireException($this->_('Import JSON payload exceeds the 10 MB maximum size limit.'));
 			}
 			try {
 				$decoded = json_decode($payload, true, 64, JSON_THROW_ON_ERROR);
 			} catch (\JsonException $e) {
-				throw new WireException('Invalid JSON payload for Navigation import: ' . $e->getMessage(), 0, $e);
+				throw new WireException(sprintf($this->_('Invalid JSON payload for Navigation import: %s'), $e->getMessage()), 0, $e);
 			}
 			if (!is_array($decoded)) {
-				throw new WireException('Invalid JSON payload for Navigation import.');
+				throw new WireException($this->_('Invalid JSON payload for Navigation import.'));
 			}
 			$payload = $decoded;
 		}
 
 		$mode = strtolower(trim($mode));
 		if (!in_array($mode, ['upsert', 'replace', 'skip'], true)) {
-			throw new WireException("Invalid import mode '{$mode}'. Allowed modes: upsert, replace, skip.");
+			throw new WireException(sprintf($this->_("Invalid import mode '%s'. Allowed modes: upsert, replace, skip."), $mode));
 		}
 
 		if (!isset($payload['menus']) || !is_array($payload['menus'])) {
-			throw new WireException('Invalid Navigation JSON payload: missing "menus" array.');
+			throw new WireException($this->_('Invalid Navigation JSON payload: missing "menus" array.'));
 		}
 		$menusList = $payload['menus'];
+		if (count($menusList) > self::MAX_IMPORT_MENUS) {
+			throw new WireException(sprintf(
+				$this->_('Navigation import exceeds maximum allowed menu count (%d).'),
+				self::MAX_IMPORT_MENUS
+			));
+		}
 
-		$runImport = function () use ($menusList, $mode, $dryRun): array {
+		$totalImportNodes = 0;
+		foreach ($menusList as $menuBlockCheck) {
+			if (!is_array($menuBlockCheck)) {
+				continue;
+			}
+			$blockNodes = isset($menuBlockCheck['nodes']) && is_array($menuBlockCheck['nodes']) ? $menuBlockCheck['nodes'] : [];
+			$menuNodeCount = count($blockNodes);
+			if ($menuNodeCount > self::MAX_IMPORT_NODES_PER_MENU) {
+				throw new WireException(sprintf(
+					$this->_('Navigation menu import exceeds maximum allowed nodes per menu (%d).'),
+					self::MAX_IMPORT_NODES_PER_MENU
+				));
+			}
+			$totalImportNodes += $menuNodeCount;
+			if ($totalImportNodes > self::MAX_IMPORT_TOTAL_NODES) {
+				throw new WireException(sprintf(
+					$this->_('Navigation import exceeds maximum total nodes (%d).'),
+					self::MAX_IMPORT_TOTAL_NODES
+				));
+			}
+		}
+
+		$restrictedUser = $this->resolveRestrictedWebUser();
+
+		$runImport = function () use ($menusList, $mode, $dryRun, $restrictedUser): array {
 			$importedMenus = 0;
 			$importedNodes = 0;
 			$skippedNodes = 0;
@@ -180,10 +252,22 @@ final class NavigationPorter extends Wire
 				}
 
 				$existingMenu = $this->menuRegistry->get($handle);
-				$mergedMenuData = ($existingMenu !== null && !isset($menuData['fields']) && $existingMenu->fields !== [])
-					? array_merge($menuData, ['fields' => $existingMenu->fields])
-					: $menuData;
-				$menuDef = $existingMenu !== null && $mode === 'skip'
+				$isMenuLocked = false;
+				if ($existingMenu !== null && $existingMenu->entryId !== '') {
+					$existingMenuEntry = $this->entries->get($existingMenu->entryId);
+					if ($existingMenuEntry instanceof EntryItem && !$existingMenuEntry->isNull() && $existingMenuEntry->hasStatus(EntryItem::STATUS_LOCKED)) {
+						$isMenuLocked = true;
+						if ($mode === 'replace') {
+							throw new WireException($this->_('This record is locked and cannot be modified.'));
+						}
+					}
+				}
+
+				unset($menuData['fields']);
+				$mergedMenuData = array_merge($menuData, [
+					'fields' => $existingMenu !== null ? $existingMenu->fields : [],
+				]);
+				$menuDef = $existingMenu !== null && (!$existingMenu->isDatabaseBacked() || $mode === 'skip' || ($mode === 'upsert' && $isMenuLocked))
 					? $existingMenu
 					: MenuDefinition::fromArray(
 						$handle,
@@ -193,6 +277,7 @@ final class NavigationPorter extends Wire
 						$existingMenu->entryId ?? '',
 					);
 				$bpName = NavigationBlueprints::registerMenuNodeBlueprint($this->entries, $menuDef);
+				$blueprint = $this->entries->registry()->get($bpName);
 
 				$existingNodes = $mode === 'replace' ? $this->treeBuilder->loadRawNodes($menuDef, true) : [];
 				if ($mode === 'replace') {
@@ -204,6 +289,27 @@ final class NavigationPorter extends Wire
 				}
 
 				$nodesList = isset($menuBlock['nodes']) && is_array($menuBlock['nodes']) ? $menuBlock['nodes'] : [];
+				$candidateIds = [];
+				foreach ($nodesList as $rawNode) {
+					if (is_array($rawNode) && isset($rawNode['id']) && is_string($rawNode['id'])) {
+						$cleanRawId = strtolower(trim($rawNode['id']));
+						if ($cleanRawId !== '' && Uuid::isValid($cleanRawId)) {
+							$candidateIds[$cleanRawId] = $cleanRawId;
+						}
+					}
+				}
+				/** @var array<string, EntryItem> $preloadedNodesById */
+				$preloadedNodesById = [];
+				if ($candidateIds !== []) {
+					foreach (array_chunk(array_values($candidateIds), 250) as $idChunk) {
+						foreach ($this->entries->getMany($idChunk) as $loadedExisting) {
+							if ($loadedExisting instanceof EntryItem && !$loadedExisting->isNull()) {
+								$preloadedNodesById[strtolower($loadedExisting->id)] = $loadedExisting;
+							}
+						}
+					}
+				}
+
 				$toSave = [];
 				$remappedIds = [];
 
@@ -216,7 +322,7 @@ final class NavigationPorter extends Wire
 						? $rawIdStr
 						: Uuid::v7();
 
-					$existingNode = $this->entries->get($nodeId);
+					$existingNode = $preloadedNodesById[$nodeId] ?? null;
 					if ($existingNode instanceof EntryItem && !$existingNode->isNull()) {
 						if (!NavigationBlueprints::isNodeType($existingNode->type)) {
 							$skippedNodes++;
@@ -260,6 +366,20 @@ final class NavigationPorter extends Wire
 					$rawFields = isset($rawNode['fields']) && is_array($rawNode['fields']) ? $rawNode['fields'] : [];
 					$safeFields = NavigationSelectorGuard::filterAllowedNodeFields($rawFields, $menuDef);
 					foreach ($safeFields as $fKey => $fVal) {
+						if ($restrictedUser !== null && $blueprint instanceof Blueprint) {
+							$fDef = $blueprint->fields[$fKey] ?? null;
+							if (
+								$fDef !== null
+								&& (
+									FieldSensitivityPolicy::isSensitive($fDef)
+									|| !$fDef->isViewableBy($restrictedUser)
+									|| !$fDef->isEditableBy($restrictedUser)
+									|| $fDef->isReadOnlyFor($item, $restrictedUser)
+								)
+							) {
+								continue;
+							}
+						}
 						$item->set($fKey, $fVal);
 					}
 					$item->set('menu_handle', $handle);
@@ -273,15 +393,19 @@ final class NavigationPorter extends Wire
 							|| $item->kind !== 'collection'
 							|| $item->parent_id !== null
 						) {
-							throw new WireException('Invalid node entry classification during Navigation import.');
+							throw new WireException($this->_('Invalid node entry classification during Navigation import.'));
 						}
 						$this->hierarchyManager->normalizeAndValidateNode($item, $menuDef, true);
 					}
 
 					$parentMap = [];
+					/** @var array<string, EntryItem> $existingById */
+					$existingById = [];
 					if ($mode !== 'replace') {
 						foreach ($this->treeBuilder->loadRawNodes($menuDef, true) as $existingItem) {
-							$parentMap[strtolower($existingItem->id)] = strtolower(trim((string) $existingItem->get('parent_node_id')));
+							$existingItemId = strtolower($existingItem->id);
+							$existingById[$existingItemId] = $existingItem;
+							$parentMap[$existingItemId] = strtolower(trim((string) $existingItem->get('parent_node_id')));
 						}
 					}
 					foreach ($toSave as $item) {
@@ -302,19 +426,38 @@ final class NavigationPorter extends Wire
 
 					$depths = $this->hierarchyManager->resolveHierarchyDepths($parentMap, $menuDef, true);
 
+					/** @var array<string, true> $savedIds */
+					$savedIds = [];
 					foreach ($toSave as $item) {
 						$id = strtolower($item->id);
+						$savedIds[$id] = true;
 						$item->set('parent_node_id', $parentMap[$id] ?? '');
 						$item->set('node_depth', $depths[$id] ?? 0);
+					}
+
+					foreach ($existingById as $existingId => $existingNodeItem) {
+						if (isset($savedIds[$existingId])) {
+							continue;
+						}
+						$newDepth = $depths[$existingId] ?? 0;
+						if ((int) $existingNodeItem->get('node_depth') !== $newDepth) {
+							if ($existingNodeItem->hasStatus(EntryItem::STATUS_LOCKED)) {
+								throw new WireException($this->_('This record is locked and cannot be modified.'));
+							}
+							$existingNodeItem->set('node_depth', $newDepth);
+							$toSave[] = $existingNodeItem;
+						}
 					}
 				}
 
 				if ($existingMenu === null || $existingMenu->isDatabaseBacked()) {
-					if ($existingMenu === null || $mode !== 'skip') {
+					if ($existingMenu === null || ($mode !== 'skip' && !($mode === 'upsert' && $isMenuLocked))) {
 						if (!$dryRun) {
 							$this->menuRegistry->saveMenu($menuDef);
 						}
 						$importedMenus++;
+					} elseif ($mode === 'upsert' && $isMenuLocked) {
+						$skippedNodes++;
 					}
 				}
 
@@ -342,5 +485,21 @@ final class NavigationPorter extends Wire
 		}
 
 		return $stats;
+	}
+
+	/**
+	 * Return the active ProcessWire user when field-level RBAC restrictions apply, or `null` for superuser/CLI guest.
+	 */
+	private function resolveRestrictedWebUser(): ?User
+	{
+		$user = $this->wire()->user;
+		if ($user->isSuperuser()) {
+			return null;
+		}
+		if (PHP_SAPI === 'cli' && $user->isGuest()) {
+			return null;
+		}
+
+		return $user;
 	}
 }

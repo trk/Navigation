@@ -133,19 +133,11 @@ final class NavigationNode implements \JsonSerializable
 	}
 
 	/**
-	 * Access custom field value defined on the menu's node schema.
+	 * Access custom field value exposed in this node's filtered `customData` map.
 	 */
 	public function getCustom(string $field, mixed $default = null): mixed
 	{
-		if (array_key_exists($field, $this->customData)) {
-			return $this->customData[$field];
-		}
-
-		if ($this->entryItem instanceof EntryItem) {
-			return $this->entryItem->get($field) ?? $default;
-		}
-
-		return $default;
+		return array_key_exists($field, $this->customData) ? $this->customData[$field] : $default;
 	}
 
 	/**
@@ -270,6 +262,32 @@ final class NavigationNode implements \JsonSerializable
 			'customData' => $this->customData,
 			'children' => array_map(static fn (self $child): array => $child->toArray(), $this->children),
 		];
+	}
+
+	/**
+	 * Serialize this visible node and recursively filter out any invisible (`!$child->visible`) descendants.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public function toPublicArray(): ?array
+	{
+		if (!$this->visible) {
+			return null;
+		}
+
+		$publicChildren = [];
+		foreach ($this->children as $child) {
+			$childData = $child->toPublicArray();
+			if ($childData !== null) {
+				$publicChildren[] = $childData;
+			}
+		}
+
+		$data = $this->toArray();
+		$data['hasChildren'] = $publicChildren !== [];
+		$data['children'] = $publicChildren;
+
+		return $data;
 	}
 
 	/**

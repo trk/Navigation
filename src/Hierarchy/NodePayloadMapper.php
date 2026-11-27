@@ -366,7 +366,7 @@ final class NodePayloadMapper extends Wire
 
 		$resolvedPage = NavigationSelectorGuard::resolveViewablePage($this->wire()->pages, $this->wire()->sanitizer, $candidate);
 		if ($resolvedPage === null) {
-			throw new WireException('Target page does not exist or is not viewable.');
+			throw new WireException($this->_('Target page does not exist or is not viewable.'));
 		}
 		$node->set('target_page', (int) $resolvedPage->id);
 
@@ -379,24 +379,37 @@ final class NodePayloadMapper extends Wire
 		$targetEntryId = trim((string) $node->get('target_entry_id'));
 
 		if ($targetEntryType !== '' && NavigationBlueprints::isInternalSystemType($this->entries, $targetEntryType)) {
-			throw new WireException('Internal system blueprints cannot be linked as navigation items.');
+			throw new WireException($this->_('Internal system blueprints cannot be linked as navigation items.'));
 		}
 
 		if ($targetEntryId === '') {
 			return null;
 		}
 
-		if (NavigationBlueprints::isInternalSystemType($this->entries, $targetEntryId)) {
-			throw new WireException('Internal system blueprints cannot be linked as navigation items.');
+		if (strpbrk($targetEntryId, '=<>%*^$~|,') !== false) {
+			throw new WireException($this->_('Invalid target entry identifier.'));
 		}
 
-		$candidateEntry = $this->entries->get($targetEntryId);
-		if ((!$candidateEntry instanceof EntryItem || $candidateEntry->isNull()) && $targetEntryType !== '') {
-			$sanitizer = $this->wire()->sanitizer;
-			$safeType = $sanitizer->selectorValue($targetEntryType);
+		if (NavigationBlueprints::isInternalSystemType($this->entries, $targetEntryId)) {
+			throw new WireException($this->_('Internal system blueprints cannot be linked as navigation items.'));
+		}
+
+		$candidateEntry = null;
+		$sanitizer = $this->wire()->sanitizer;
+		if (Uuid::isValid($targetEntryId)) {
+			$candidateEntry = $this->entries->get($targetEntryId);
+		} elseif ($targetEntryType !== '') {
+			$cleanType = $sanitizer->name($targetEntryType);
+			if ($cleanType === '' || NavigationBlueprints::isInternalSystemType($this->entries, $cleanType)) {
+				throw new WireException($this->_('Internal system blueprints cannot be linked as navigation items.'));
+			}
+			$safeType = $sanitizer->selectorValue($cleanType);
 			$safeRef = $sanitizer->selectorValue($targetEntryId);
 			try {
-				$candidateEntry = $this->entries->findOne("type={$safeType}, name={$safeRef}, include=all");
+				$candidateEntry = $this->entries->findOne("type={$safeType}, name={$safeRef}, status=live");
+				if (!$candidateEntry instanceof EntryItem || $candidateEntry->isNull()) {
+					$candidateEntry = $this->entries->findOne("type={$safeType}, name={$safeRef}, status!=trash, include=all");
+				}
 			} catch (\Throwable $e) {
 				$this->wire()->log->error(sprintf(
 					"Navigation: Entry lookup failed for '%s:%s': %s",
@@ -408,12 +421,20 @@ final class NodePayloadMapper extends Wire
 			}
 		}
 
-		if ($candidateEntry instanceof EntryItem && !$candidateEntry->isNull()) {
+		if ($candidateEntry instanceof EntryItem && !$candidateEntry->isNull() && !$candidateEntry->hasStatus(EntryItem::STATUS_TRASH)) {
 			if (NavigationBlueprints::isInternalSystemType($this->entries, $candidateEntry->type)) {
-				throw new WireException('Internal system blueprints cannot be linked as navigation items.');
+				throw new WireException($this->_('Internal system blueprints cannot be linked as navigation items.'));
+			}
+			if ($targetEntryType !== '' && strtolower($candidateEntry->type) !== strtolower($targetEntryType)) {
+				throw new WireException($this->_('Target entry does not match target entry type.'));
 			}
 
-			return $candidateEntry;
+			$user = $this->wire()->user;
+			if ($candidateEntry->isLive() || ($user->id > 0 && !$user->isGuest() && $this->entries->can($candidateEntry->type, 'view', $user))) {
+				return $candidateEntry;
+			}
+
+			return null;
 		}
 
 		return null;
@@ -485,9 +506,9 @@ final class NodePayloadMapper extends Wire
 			$resolvedTitle = match ($nodeType) {
 				NodeType::Url => $this->resolveUrlFallbackTitle($node),
 				NodeType::Passive => '---',
-				NodeType::Children => 'Page Children',
+				NodeType::Children => $this->_('Page Children'),
 				NodeType::Entry => '',
-				NodeType::Page => '(Unlinked Page)',
+				NodeType::Page => $this->_('(Unlinked Page)'),
 			};
 		}
 
@@ -510,7 +531,7 @@ final class NodePayloadMapper extends Wire
 			? trim($rawUrlAfterSanitize->getLanguageValue('default'))
 			: trim((string) ($rawUrlAfterSanitize ?? ''));
 
-		return $safeUrl !== '' ? $safeUrl : 'Link';
+		return $safeUrl !== '' ? $safeUrl : $this->_('Link');
 	}
 
 	private static function assignCustomUrlValue(EntryItem $node, string $defaultValue): void

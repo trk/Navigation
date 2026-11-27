@@ -9,6 +9,7 @@ use ProcessWire\Entries;
 use ProcessWire\WireException;
 use ProcessWire\Navigation;
 use Totoglu\Entries\Entity\EntryItem;
+use Totoglu\Entries\Entity\Uuid;
 use Totoglu\Entries\Schema\YamlParser;
 use Totoglu\Navigation\Entity\MenuDefinition;
 
@@ -56,6 +57,9 @@ final class MenuRegistry extends Wire
 	 */
 	public function addPath(string $path): self
 	{
+		if (str_contains($path, "\0")) {
+			return $this;
+		}
 		$normalized = rtrim(str_replace('\\', '/', trim($path)), '/');
 		if ($normalized !== '' && !in_array($normalized, $this->paths, true)) {
 			$this->paths[] = $normalized;
@@ -105,9 +109,11 @@ final class MenuRegistry extends Wire
 	 */
 	public function all(): array
 	{
+		$inTransaction = $this->wire()->database->inTransaction();
 		$filesSignature = $this->computeFilesSignature();
 		if (
-			$this->resolvedMenus !== null
+			!$inTransaction
+			&& $this->resolvedMenus !== null
 			&& $this->resolvedEpoch === self::$cacheEpoch
 			&& $this->resolvedSignature === $filesSignature
 		) {
@@ -156,11 +162,11 @@ final class MenuRegistry extends Wire
 			NavigationBlueprints::registerMenuNodeBlueprint($this->entries, $menu);
 		}
 
-		if (!$discoveryFailed) {
+		if (!$discoveryFailed && !$inTransaction) {
 			$this->resolvedMenus = $menus;
 			$this->resolvedSignature = $filesSignature;
 			$this->resolvedEpoch = self::$cacheEpoch;
-		} else {
+		} elseif ($discoveryFailed) {
 			$this->resolvedMenus = null;
 		}
 
@@ -348,13 +354,16 @@ final class MenuRegistry extends Wire
 
 		if (is_array($menu)) {
 			$rawHandle = isset($menu['handle']) && is_string($menu['handle']) ? $menu['handle'] : '';
-			$menuDef = MenuDefinition::fromArray($rawHandle, $menu, 'db');
+			$rawEntryId = isset($menu['entryId']) && is_string($menu['entryId'])
+				? trim($menu['entryId'])
+				: (isset($menu['id']) && is_string($menu['id']) ? trim($menu['id']) : '');
+			$menuDef = MenuDefinition::fromArray($rawHandle, $menu, 'db', '', $rawEntryId);
 		} else {
 			$menuDef = $menu;
 		}
 
 		if ($menuDef->handle === '') {
-			throw new WireException('Menu handle cannot be empty.');
+			throw new WireException($this->_('Menu handle cannot be empty.'));
 		}
 
 		$sanitizer = $this->wire()->sanitizer;
@@ -362,7 +371,7 @@ final class MenuRegistry extends Wire
 
 		$existing = null;
 		$previousHandle = '';
-		if ($menuDef->entryId !== '') {
+		if ($menuDef->entryId !== '' && Uuid::isValid($menuDef->entryId)) {
 			$byId = $this->entries->get($menuDef->entryId);
 			if ($byId instanceof EntryItem && !$byId->isNull() && $byId->type === NavigationBlueprints::TYPE_MENUS) {
 				$existing = $byId;
@@ -386,12 +395,14 @@ final class MenuRegistry extends Wire
 		if ($isRenaming) {
 			$colliding = $this->all()[$menuDef->handle] ?? null;
 			if ($colliding !== null && $colliding->entryId !== $existing->id) {
-				throw new WireException(sprintf('A navigation menu with handle "%s" already exists.', $menuDef->handle));
+				throw new WireException(sprintf($this->_('A navigation menu with handle "%s" already exists.'), $menuDef->handle));
 			}
 		}
 
 		if (!$existing instanceof EntryItem || $existing->isNull()) {
 			$existing = $this->entries->create(NavigationBlueprints::TYPE_MENUS);
+		} elseif ($existing->hasStatus(EntryItem::STATUS_LOCKED)) {
+			throw new WireException($this->_('This navigation menu is locked and cannot be modified.'));
 		}
 
 		$saveAndMigrate = function () use ($existing, $menuDef, $saveMeta, $isRenaming, $previousHandle, $sanitizer): void {
@@ -409,8 +420,8 @@ final class MenuRegistry extends Wire
 				$existing->setExpectedModified($saveMeta['expectedModified']);
 			}
 
-			$this->entries->save($existing);
-
+			$renameTypes = [];
+			$safeOldHandle = '';
 			if ($isRenaming) {
 				$safeOldHandle = $sanitizer->selectorValue($previousHandle);
 				$renameTypes = NavigationBlueprints::registeredNodeTypes($this->entries, $menuDef);
@@ -418,6 +429,22 @@ final class MenuRegistry extends Wire
 				if ($this->entries->registry()->has($oldCustomType) && !in_array($oldCustomType, $renameTypes, true)) {
 					$renameTypes[] = $oldCustomType;
 				}
+				foreach ($renameTypes as $checkType) {
+					$lockedCount = $this->entries->count(sprintf(
+						'type=%s, menu_handle=%s, status=%d, include=all',
+						$checkType,
+						$safeOldHandle,
+						EntryItem::STATUS_LOCKED
+					));
+					if ($lockedCount > 0) {
+						throw new WireException($this->_('Cannot rename a navigation menu that contains locked items.'));
+					}
+				}
+			}
+
+			$this->entries->save($existing);
+
+			if ($isRenaming) {
 				foreach ($renameTypes as $nodeType) {
 					while (true) {
 						$nodes = $this->entries->find(sprintf(
@@ -468,31 +495,54 @@ final class MenuRegistry extends Wire
 		$safeHandle = $sanitizer->selectorValue($normalized);
 
 		$deleted = (bool) $this->entries->transaction(function () use ($deleteNodes, $normalized, $safeHandle): bool {
-			if ($deleteNodes) {
-				$menuDef = $this->get($normalized);
-				foreach (NavigationBlueprints::registeredNodeTypes($this->entries, $menuDef) as $nodeType) {
-					while (true) {
-						$nodes = $this->entries->find(sprintf(
-							'type=%s, menu_handle=%s, include=all, limit=500',
-							$nodeType,
-							$safeHandle
-						));
-						if ($nodes->count() === 0) {
-							break;
-						}
-						if ($this->entries->deleteMany($nodes) <= 0) {
-							break;
-						}
-					}
-				}
-			}
-
-			$deleted = false;
 			$existing = $this->entries->findOne(sprintf(
 				'type=%s, handle=%s, include=all',
 				NavigationBlueprints::TYPE_MENUS,
 				$safeHandle
 			));
+			if ($existing instanceof EntryItem && !$existing->isNull() && $existing->hasStatus(EntryItem::STATUS_LOCKED)) {
+				throw new WireException($this->_('This navigation menu is locked and cannot be deleted.'));
+			}
+
+			if ($deleteNodes) {
+				$menuDef = $this->get($normalized);
+				$nodeBatchesToDelete = [];
+				foreach (NavigationBlueprints::registeredNodeTypes($this->entries, $menuDef) as $nodeType) {
+					$offset = 0;
+					while (true) {
+						$nodes = $this->entries->find(sprintf(
+							'type=%s, menu_handle=%s, include=all, start=%d, limit=500',
+							$nodeType,
+							$safeHandle,
+							$offset
+						));
+						if ($nodes->count() === 0) {
+							break;
+						}
+						$batch = [];
+						foreach ($nodes as $nodeItem) {
+							if ($nodeItem instanceof EntryItem && !$nodeItem->isNull()) {
+								if ($nodeItem->hasStatus(EntryItem::STATUS_LOCKED)) {
+									throw new WireException($this->_('Cannot delete a navigation menu that contains locked items.'));
+								}
+								$batch[] = $nodeItem;
+							}
+						}
+						if ($batch !== []) {
+							$nodeBatchesToDelete[] = $batch;
+						}
+						if ($nodes->count() < 500) {
+							break;
+						}
+						$offset += 500;
+					}
+				}
+				foreach ($nodeBatchesToDelete as $batch) {
+					$this->entries->deleteMany($batch);
+				}
+			}
+
+			$deleted = false;
 			if ($existing instanceof EntryItem && !$existing->isNull()) {
 				$this->suppressedCascadeHandles[$normalized] = true;
 				try {

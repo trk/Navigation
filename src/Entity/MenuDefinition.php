@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Totoglu\Navigation\Entity;
 
 use Totoglu\Entries\Entity\EntryItem;
+use Totoglu\Entries\Schema\FieldSensitivityPolicy;
 use Totoglu\Navigation\Security\NavigationSelectorGuard;
 
 /**
@@ -216,13 +217,29 @@ readonly class MenuDefinition implements \JsonSerializable
 	 */
 	public function toPublicArray(): array
 	{
+		$publicCustomFields = [];
+		foreach ($this->fields as $fieldKey => $spec) {
+			if (is_array($spec)) {
+				$nestedSettings = is_array($spec['settings'] ?? null) ? $spec['settings'] : [];
+				$effective = array_merge($nestedSettings, $spec);
+				$fieldType = (string) ($effective['type'] ?? '');
+				if (FieldSensitivityPolicy::isSensitiveTypeAndSettings($fieldType, $effective)) {
+					continue;
+				}
+				if (!empty($effective['viewRoles']) || !empty($effective['roles']) || !empty($effective['permission'])) {
+					continue;
+				}
+			}
+			$publicCustomFields[] = $fieldKey;
+		}
+
 		return [
 			'handle' => $this->handle,
 			'title' => $this->title,
 			'description' => $this->description,
 			'icon' => $this->icon,
 			'maxDepth' => $this->maxDepth,
-			'customFields' => array_keys($this->fields),
+			'customFields' => $publicCustomFields,
 		];
 	}
 

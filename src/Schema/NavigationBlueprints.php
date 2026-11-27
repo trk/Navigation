@@ -8,6 +8,7 @@ use ProcessWire\Entries;
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Schema\Blueprint;
 use Totoglu\Navigation\Entity\MenuDefinition;
+use Totoglu\Navigation\Security\NavigationSelectorGuard;
 use function ProcessWire\__;
 
 /**
@@ -502,7 +503,7 @@ final class NavigationBlueprints
 				'valueLabel' => __('Value', __FILE__),
 				'keyPlaceholder' => 'data-mega',
 				'valuePlaceholder' => 'products',
-				'keyPattern' => '/^(?:id|class|title|target|rel|lang|hreflang|download|aria-[a-z0-9\\-]+|data-(?!hx(?:-|$)|x(?:-|$))[a-z0-9_\\-]+)$/i',
+				'keyPattern' => NavigationSelectorGuard::ALLOWED_ATTRIBUTE_PATTERN,
 				'keyPatternMessage' => __('Only id, class, title, target, rel, lang, hreflang, download, aria-*, and safe data-* attributes are allowed.', __FILE__),
 				'maxItems' => 32,
 				'columnWidth' => 100,

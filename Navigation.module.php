@@ -204,16 +204,22 @@ class Navigation extends WireData implements Module
 	public function __construct()
 	{
 		parent::__construct();
-		$classLoader = $this->wire()->classLoader;
-		$classLoader->addNamespace('Totoglu\\Navigation', __DIR__ . '/src/');
-		$classLoader->addNamespace('Totoglu\\Navigation\\Commands', __DIR__ . '/commands/');
+		$this->registerAutoloading();
 	}
 
 	public function wired(): void
 	{
 		parent::wired();
+		$this->registerAutoloading();
 		$this->uninstalling = false;
 		$this->wire('navigation', $this);
+	}
+
+	private function registerAutoloading(): void
+	{
+		$classLoader = $this->wire()->classLoader;
+		$classLoader->addNamespace('Totoglu\\Navigation', __DIR__ . '/src/');
+		$classLoader->addNamespace('Totoglu\\Navigation\\Commands', __DIR__ . '/commands/');
 	}
 
 	public function init(): void
@@ -252,6 +258,7 @@ class Navigation extends WireData implements Module
 			$this->resetPullDiscoveryCache();
 		});
 		$this->hookIds[] = (string) $this->addHookAfter('ProcessWire::finished', function (): void {
+			$this->pageSyncManager?->flushPendingSaveMany();
 			$this->treeCache?->flushPendingWireCache();
 			$this->menuRegistry?->flushPendingWireCache();
 		});
@@ -733,6 +740,38 @@ class Navigation extends WireData implements Module
 	}
 
 	/**
+	 * Batch-count persisted navigation nodes across multiple menus (`handle => count`) in one grouped SQL query.
+	 *
+	 * @param array<int|string, MenuDefinition|string> $menus
+	 * @return array<string, int>
+	 */
+	public function countNodesByMenus(array $menus, bool $includeUnpublished = true): array
+	{
+		if ($menus === []) {
+			return [];
+		}
+
+		$menuRegistry = $this->menuRegistry();
+		/** @var array<string, MenuDefinition> $resolvedMenus */
+		$resolvedMenus = [];
+		foreach ($menus as $key => $menuOrHandle) {
+			if ($menuOrHandle instanceof MenuDefinition) {
+				$handle = $menuOrHandle->handle !== '' ? $menuOrHandle->handle : MenuDefinition::normalizeHandle((string) $key);
+				if ($handle !== '') {
+					$resolvedMenus[$handle] = $menuOrHandle;
+				}
+			} elseif (is_string($menuOrHandle)) {
+				$handle = MenuDefinition::normalizeHandle($menuOrHandle);
+				if ($handle !== '') {
+					$resolvedMenus[$handle] = $menuRegistry->get($handle) ?? MenuDefinition::fromArray($handle, []);
+				}
+			}
+		}
+
+		return $this->treeBuilder()->countRawNodesByMenus($resolvedMenus, $includeUnpublished);
+	}
+
+	/**
 	 * Check whether `$user` (or the current user) has permission to administer navigation schemas (`navigation-admin`).
 	 */
 	public function canAdminister(?User $user = null): bool
@@ -762,7 +801,10 @@ class Navigation extends WireData implements Module
 		}
 
 		$menuDef = $menu instanceof MenuDefinition ? $menu : $this->menu($menu);
-		if ($menuDef !== null && $menuDef->permission !== '') {
+		if ($menuDef === null) {
+			return false;
+		}
+		if ($menuDef->permission !== '') {
 			$safePermName = NavigationSelectorGuard::sanitizePermissionName($menuDef->permission);
 			if ($safePermName === '') {
 				return false;
@@ -819,6 +861,11 @@ class Navigation extends WireData implements Module
 	public function ___breadcrumbs(?Page $page = null, array $options = []): NavigationBreadcrumbs
 	{
 		$targetPage = $page ?? $this->wire()->page;
+		$builder = $this->breadcrumbBuilder();
+		if (!$targetPage instanceof Page || !$targetPage->id) {
+			return $builder->build($targetPage, [], $options);
+		}
+
 		$trees = [];
 		$treeOptions = ['currentPage' => $targetPage];
 		if (array_key_exists('language', $options)) {
@@ -826,15 +873,29 @@ class Navigation extends WireData implements Module
 		}
 
 		$menuHandle = isset($options['menu']) && is_string($options['menu']) ? trim($options['menu']) : '';
+		$allowedParents = null;
 		if ($menuHandle !== '') {
 			$trees[] = $this->tree($menuHandle, $treeOptions);
 		} else {
+			$allowedParents = $builder->allowedBreadcrumbParents($targetPage);
+			$candidatePageIds = [(int) $targetPage->id];
+			foreach ($allowedParents as $allowedParent) {
+				$candidatePageIds[] = (int) $allowedParent->id;
+			}
+
 			foreach ($this->menus() as $handle => $menuDef) {
-				$trees[] = $this->tree($handle, $treeOptions);
+				$candidateTree = $this->tree($handle, $treeOptions);
+				if (array_intersect($candidatePageIds, $candidateTree->referencedPageIds()) === []) {
+					continue;
+				}
+				if ($builder->treeContainsTrail($targetPage, $candidateTree, $allowedParents)) {
+					$trees[] = $candidateTree;
+					break;
+				}
 			}
 		}
 
-		return $this->breadcrumbBuilder()->build($targetPage, $trees, $options);
+		return $builder->build($targetPage, $trees, $options, $allowedParents);
 	}
 
 	/**
@@ -1199,6 +1260,7 @@ class Navigation extends WireData implements Module
 			$this->pageSyncManager = new PageSyncManager(
 				$this,
 				fn(): MenuRegistry => $this->menuRegistry(),
+				fn(): NavigationTreeCache => $this->treeCache(),
 			);
 			$this->wire($this->pageSyncManager);
 		}
@@ -1332,7 +1394,7 @@ class Navigation extends WireData implements Module
 			try {
 				if ($entries->tableManager()->tablesExist()) {
 					$database = $this->wire()->database;
-					foreach (['entries_items', 'entries_history'] as $tableName) {
+					foreach (['entries_items', 'entries_index', 'entries_history'] as $tableName) {
 						$safeTable = $database->escapeTable($tableName);
 						$stmt = $database->prepare("SELECT DISTINCT `type` FROM `{$safeTable}` WHERE `type` LIKE 'navigation-%'");
 						$database->execute($stmt);

@@ -151,6 +151,7 @@ final class NavigationSelectorGuard
 	 */
 	public static function resolveViewablePage(Pages $pages, ?Sanitizer $sanitizer, int|string $idOrPath): ?Page
 	{
+		$sanitizer ??= $pages->wire()->sanitizer;
 		$candidate = null;
 
 		if (is_int($idOrPath) || ctype_digit(trim($idOrPath))) {
@@ -161,15 +162,11 @@ final class NavigationSelectorGuard
 		} else {
 			$trimmed = trim($idOrPath);
 			if ($trimmed !== '') {
-				$cleanPath = $sanitizer !== null
-					? '/' . trim($sanitizer->pagePathName($trimmed), '/')
-					: '/' . trim($trimmed, '/');
+				$cleanPath = '/' . trim($sanitizer->pagePathName($trimmed), '/');
 				if ($cleanPath !== '/') {
 					$cleanPath .= '/';
 				}
-				$safePath = $sanitizer !== null
-					? $sanitizer->selectorValue($cleanPath)
-					: addslashes($cleanPath);
+				$safePath = $sanitizer->selectorValue($cleanPath);
 				$candidate = $pages->get("path={$safePath}");
 			}
 		}
@@ -311,7 +308,12 @@ final class NavigationSelectorGuard
 	{
 		$current = (string) preg_replace('/[\x00-\x20\x7f]+/', '', $value);
 		for ($i = 0; $i < 6; $i++) {
-			$withSemicolons = (string) preg_replace('/(&#(?:x[0-9a-fA-F]{1,16}|[0-9]{1,16}))(?![0-9a-fA-F;])/', '$1;', $current);
+			$normalizedHexPrefix = str_replace('&#X', '&#x', $current);
+			$withSemicolons = (string) preg_replace(
+				['/(&#x[0-9a-fA-F]+)(?![0-9a-fA-F;])/', '/(&#[0-9]+)(?![0-9;])/'],
+				'$1;',
+				$normalizedHexPrefix
+			);
 			$decoded = html_entity_decode($withSemicolons, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 			$stripped = (string) preg_replace('/[\x00-\x20\x7f]+/', '', $decoded);
 			if ($stripped === $current) {
@@ -419,17 +421,32 @@ final class NavigationSelectorGuard
 	}
 
 	/**
-	 * Decode a ProcessWire Page title cleanly, falling back to `$fallback` or `$page->name`.
+	 * Decode a ProcessWire Page title cleanly (optionally localized for `$language`),
+	 * falling back to `$fallback` or `$page->name`.
 	 */
-	public static function decodePageTitle(Page $page, string $fallback = ''): string
+	public static function decodePageTitle(Page $page, string $fallback = '', ?Page $language = null): string
 	{
-		$decoded = trim(html_entity_decode((string) $page->get('title'), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+		$rawTitle = '';
+		if ($language instanceof \ProcessWire\Language && $language->id > 0 && $page->hasHook('getLanguageValue()')) {
+			$rawTitle = (string) $page->getLanguageValue($language, 'title');
+		}
+		if ($rawTitle === '') {
+			$rawTitle = (string) $page->get('title');
+		}
+
+		$decoded = trim(html_entity_decode($rawTitle, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 		if ($decoded !== '') {
 			return $decoded;
 		}
 
 		return $fallback !== '' ? $fallback : (string) $page->name;
 	}
+
+	/**
+	 * Single canonical regex pattern matching allowed custom HTML attribute names
+	 * (`id`, `class`, `title`, `target`, `rel`, `lang`, `hreflang`, `download`, `aria-*`, and `data-*` excluding `data-hx*` / `data-x*`).
+	 */
+	public const string ALLOWED_ATTRIBUTE_PATTERN = '/^(?:id|class|title|target|rel|lang|hreflang|download|aria-[a-z0-9\-]+|data-(?!hx(?:-|$)|x(?:-|$))[a-z0-9_\-]+)$/i';
 
 	/**
 	 * Explicit allowlist of exact custom HTML attribute names allowed on navigation nodes.
@@ -582,9 +599,10 @@ final class NavigationSelectorGuard
 			return 'sort';
 		}
 
-		$root = strtolower(explode('.', $clean, 2)[0]);
-		if (in_array($root, self::FORBIDDEN_SORT_FIELDS, true)) {
-			return 'sort';
+		foreach (explode('.', $clean, 2) as $part) {
+			if (in_array(strtolower($part), self::FORBIDDEN_SORT_FIELDS, true)) {
+				return 'sort';
+			}
 		}
 
 		return $clean;
@@ -602,10 +620,16 @@ final class NavigationSelectorGuard
 		}
 
 		if ($fields !== null) {
-			$root = explode('.', $clean, 2)[0];
-			$fieldObj = $fields->get($root);
-			if (!$fieldObj instanceof Field) {
+			$parts = explode('.', $clean, 2);
+			$fieldObj = $fields->get($parts[0]);
+			if (!$fieldObj instanceof Field || $fieldObj->type instanceof \ProcessWire\FieldtypePassword) {
 				return 'sort';
+			}
+			if (isset($parts[1])) {
+				$subFieldObj = $fields->get($parts[1]);
+				if ($subFieldObj instanceof Field && $subFieldObj->type instanceof \ProcessWire\FieldtypePassword) {
+					return 'sort';
+				}
 			}
 		}
 
