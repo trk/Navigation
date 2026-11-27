@@ -1447,12 +1447,20 @@ class Navigation extends WireData implements Module
 		$this->treeCache = null;
 		$this->menuRegistry?->clearCache();
 		$this->resetServices(null);
-		React::forgetSharedWorkspace('navigation');
-		React::forgetSharedWidget('navigation-overview');
+		React::forgetSharedWorkspace('navigation', $this->wire());
+		React::forgetSharedWidget('navigation-overview', $this->wire());
 		React::forgetDeferredRegistrations($this);
 		$reactFuel = $this->wire()->fuel->get('react');
-		if ($reactFuel instanceof React && $reactFuel->isCommandSearchResolved()) {
-			$reactFuel->commandSearch()->unregister('navigation');
+		if ($reactFuel instanceof React) {
+			if ($reactFuel->isWorkspacesResolved()) {
+				$reactFuel->workspaces()->unregister('navigation');
+			}
+			if ($reactFuel->isWidgetsResolved()) {
+				$reactFuel->widgets()->unregister('navigation-overview');
+			}
+			if ($reactFuel->isCommandSearchResolved()) {
+				$reactFuel->commandSearch()->unregister('navigation');
+			}
 		}
 		$this->wire()->cache->deleteFor(self::CACHE_NAMESPACE);
 		$this->wire()->log->delete('navigation');
