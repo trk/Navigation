@@ -661,3 +661,167 @@ test('P1-1: enforces standalone collection boundaries, blueprint view ACL, and s
 		$nav->clearCache();
 	}
 });
+
+test('Pass 1 audit locks: fail-closed invalid menu permission, unregistered entry blueprint ACL, menu trash block, URL authority/sort ACL, Headless null-page isolation, and drawer status options', function (): void {
+	$entries = bootNavigationForTesting();
+	$pw = wire();
+	/** @var \ProcessWire\Navigation $nav */
+	$nav = $pw->navigation;
+	$roles = $pw->roles;
+	$users = $pw->users;
+	$permissions = $pw->permissions;
+	$fields = $pw->fields;
+	$suffix = substr(bin2hex(random_bytes(3)), 0, 6);
+
+	$prevUser = $pw->user;
+	$prevPage = $pw->page;
+	$navOnlyRole = null;
+	$navOnlyUser = null;
+	$restrictedField = null;
+	$menuHandle = "audit_sec_{$suffix}";
+	$orphanBp = "nav_orphan_bp_{$suffix}";
+	$orphanEntryId = '';
+
+	try {
+		// 1. P1-1: MenuDefinition::fromArray() with numeric/invalid permission fails CLOSED in canEditMenu() and saveMenu() rejects it
+		$navPerm = $permissions->get('navigation') ?: $permissions->add('navigation');
+		if (!$navPerm->id) {
+			$permissions->save($navPerm);
+		}
+		$navOnlyRole = $roles->add("nav_only_role_{$suffix}");
+		$navOnlyRole->addPermission('page-view');
+		$navOnlyRole->addPermission($navPerm);
+		$roles->save($navOnlyRole);
+
+		$navOnlyUser = $users->add("nav_only_user_{$suffix}");
+		$navOnlyUser->pass = 'Str0ngPass!_' . $suffix;
+		$navOnlyUser->addRole($navOnlyRole);
+		$users->save($navOnlyUser);
+
+		$hydratedNumericPerm = \Totoglu\Navigation\Entity\MenuDefinition::fromArray('num_perm', ['permission' => '29']);
+		$hydratedInvalidPerm = \Totoglu\Navigation\Entity\MenuDefinition::fromArray('bad_perm', ['permission' => 'billing.edit']);
+		expect($hydratedNumericPerm->permission)->toBe('')
+			->and($hydratedNumericPerm->hasInvalidPermission)->toBeTrue()
+			->and($nav->canEditMenu($hydratedNumericPerm, $navOnlyUser))->toBeFalse()
+			->and($hydratedInvalidPerm->hasInvalidPermission)->toBeTrue()
+			->and($nav->canEditMenu($hydratedInvalidPerm, $navOnlyUser))->toBeFalse();
+
+		expect(static fn() => $nav->saveMenu(['handle' => $menuHandle, 'title' => 'Bad Perm', 'permission' => '29']))
+			->toThrow(\ProcessWire\WireException::class);
+
+		// 2. P1-3: MenuRegistry::saveMenu() rejects STATUS_TRASH so menus cannot be orphaned
+		$nav->saveMenu(['handle' => $menuHandle, 'title' => 'Audit Sec Menu']);
+		expect(static fn() => $nav->saveMenu(
+			['handle' => $menuHandle, 'title' => 'Audit Sec Menu'],
+			['status' => \Totoglu\Entries\Entity\EntryItem::STATUS_PUBLISHED | \Totoglu\Entries\Entity\EntryItem::STATUS_TRASH]
+		))->toThrow(\ProcessWire\WireException::class);
+		expect($nav->menu($menuHandle))->not->toBeNull();
+
+		// 3. P1-2: Unregistered entry blueprint fails CLOSED in EntryTargetAdapter
+		$entries->registry()->register($orphanBp, [
+			'title' => 'Orphan Blueprint',
+			'kind' => 'collection',
+			'hidden' => false,
+			'fields' => ['title' => ['type' => 'text', 'label' => 'Title']],
+		], 'collection', true);
+		$orphanEntry = $entries->create($orphanBp, ['title' => 'Orphan Target']);
+		$entries->save($orphanEntry);
+		$orphanEntryId = $orphanEntry->id;
+
+		$entryNode = $nav->createNode($menuHandle, [
+			'title' => 'Orphan Entry Link',
+			'node_type' => 'entry',
+			'target_entry_type' => $orphanBp,
+			'target_entry_id' => $orphanEntryId,
+		]);
+		$nav->saveNode($entryNode);
+
+		// Unregister blueprint from registry -> EntryTargetAdapter must fail closed (omitted from guest tree)
+		$entries->registry()->unregister($orphanBp);
+		$users->setCurrentUser($users->getGuestUser());
+		$treeAfterUnreg = $nav->tree($menuHandle, ['noCache' => true]);
+		expect($treeAfterUnreg->findById($entryNode->id))->toBeNull();
+		$users->setCurrentUser($prevUser);
+
+		// 4. P2-1: NavigationSelectorGuard::sanitizeUrl() blocks authority backslash, userinfo @, and encoded /\
+		expect(\Totoglu\Navigation\Security\NavigationSelectorGuard::sanitizeUrl('https://evil.com\\@trusted.com/'))->toBe('#')
+			->and(\Totoglu\Navigation\Security\NavigationSelectorGuard::sanitizeUrl('https://trusted.com@evil.com/'))->toBe('#')
+			->and(\Totoglu\Navigation\Security\NavigationSelectorGuard::sanitizeUrl('https://user:pass@example.com/'))->toBe('#')
+			->and(\Totoglu\Navigation\Security\NavigationSelectorGuard::sanitizeUrl('&#47;\\evil.com'))->toBe('#')
+			->and(\Totoglu\Navigation\Security\NavigationSelectorGuard::sanitizeUrl('https://example.com/path?email=a@b'))->toBe('https://example.com/path?email=a@b');
+
+		// 5. P2-3: resolveChildrenSortField() blocks role-restricted Field::useRoles fields for non-viewable users
+		$restrictedField = new \ProcessWire\Field();
+		$restrictedField->type = $pw->modules->get('FieldtypeInteger');
+		$restrictedField->name = "nav_secret_sort_{$suffix}";
+		$restrictedField->useRoles = true;
+		$restrictedField->viewRoles = [$roles->get('superuser')->id];
+		$fields->save($restrictedField);
+
+		$users->setCurrentUser($users->getGuestUser());
+		expect(\Totoglu\Navigation\Security\NavigationSelectorGuard::resolveChildrenSortField($restrictedField->name, $fields))->toBe('sort');
+		$users->setCurrentUser($prevUser);
+		expect(\Totoglu\Navigation\Security\NavigationSelectorGuard::resolveChildrenSortField($restrictedField->name, $fields))->toBe($restrictedField->name);
+
+		// 6. P2-6: Node drawer Settings tab hides Hidden (5) & Trash (9), and NodePayloadMapper maps STATUS_HIDDEN to unpublished
+		$builder = new \Totoglu\Navigation\Support\NodeEditorFormBuilder($nav);
+		$pw->wire($builder);
+		$menuDef = $nav->menu($menuHandle);
+		expect($menuDef)->not->toBeNull();
+		$nodeBp = $entries->registry()->get($menuDef->nodeBlueprintName());
+		expect($nodeBp)->not->toBeNull();
+		$drawerForm = $builder->buildForm($entryNode, $nodeBp, $menuDef, false);
+		$statusInput = $drawerForm->getChildByName('_entries_item_status');
+		expect($statusInput)->toBeInstanceOf(\ProcessWire\InputfieldSelect::class);
+		$statusOptions = array_keys($statusInput->getOptions());
+		expect($statusOptions)->not->toContain((string) (\Totoglu\Entries\Entity\EntryItem::STATUS_PUBLISHED | \Totoglu\Entries\Entity\EntryItem::STATUS_HIDDEN))
+			->and($statusOptions)->not->toContain((string) (\Totoglu\Entries\Entity\EntryItem::STATUS_PUBLISHED | \Totoglu\Entries\Entity\EntryItem::STATUS_TRASH));
+
+		$hiddenNode = $nav->createNode($menuHandle, [
+			'title' => 'Hidden Status Node',
+			'node_type' => 'url',
+			'custom_url' => '/hidden-test/',
+		]);
+		$hiddenNode->status = \Totoglu\Entries\Entity\EntryItem::STATUS_PUBLISHED | \Totoglu\Entries\Entity\EntryItem::STATUS_HIDDEN;
+		$nav->saveNode($hiddenNode);
+		$reloadedHidden = $entries->get($hiddenNode->id);
+		expect($reloadedHidden)->not->toBeNull()
+			->and($reloadedHidden->isUnpublished())->toBeTrue();
+
+		// 7. P2-2: Headless /breadcrumbs and /{handle} do not leak ambient $wire->page when page_id is forbidden
+		if ($pw->modules->isInstalled('Headless')) {
+			$pw->modules->get('Headless');
+			$pw->wire('page', $pw->pages->get(1));
+			$provider = new \Totoglu\Navigation\Integration\Headless\NavigationHeadlessProvider($nav);
+			$ctx = new \Totoglu\Headless\Context\TransformationContext();
+			$req = new \Totoglu\Headless\Http\HeadlessRequest('GET', '/navigation/breadcrumbs', ['page_id' => '2']);
+			$res = $provider->handle('breadcrumbs', $req, $ctx);
+			expect($res->status)->toBe(200)
+				->and($res->data['breadcrumbs'] ?? null)->toBe([]);
+		}
+
+		// 8. P3: Navigation::getModuleInfo()['entriesHooks'] includes Entries::save
+		$info = \ProcessWire\Navigation::getModuleInfo();
+		expect($info['entriesHooks'] ?? [])->toContain('Entries::save');
+	} finally {
+		$pw->wire('page', $prevPage);
+		if ($prevUser && $prevUser->id) {
+			$users->setCurrentUser($prevUser);
+		}
+		$nav->deleteMenu($menuHandle, true);
+		if ($orphanEntryId !== '') {
+			$entries->delete($orphanEntryId);
+		}
+		$entries->purgeTypes([$orphanBp]);
+		if ($restrictedField instanceof \ProcessWire\Field && $restrictedField->id) {
+			$fields->delete($restrictedField);
+		}
+		if ($navOnlyUser && $navOnlyUser->id) {
+			$users->delete($navOnlyUser, true);
+		}
+		if ($navOnlyRole && $navOnlyRole->id) {
+			$roles->delete($navOnlyRole);
+		}
+		$nav->clearCache();
+	}
+});

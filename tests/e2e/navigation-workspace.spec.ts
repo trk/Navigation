@@ -5,7 +5,6 @@ import { attachRuntimeErrorTracker, getAdminUrl, runWirePhp } from '../../../../
 async function assertWcag21AaClean(page: Page, contextLabel: string, selector = '#app'): Promise<void> {
 	const axeResults = await new AxeBuilder({ page })
 		.include(selector)
-		.exclude('input.sr-only[type="file"][tabindex="-1"]')
 		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 		.analyze();
 	expect(axeResults.violations, `WCAG 2.1 AA violations on ${contextLabel}`).toEqual([]);
