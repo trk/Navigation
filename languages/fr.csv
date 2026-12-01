@@ -89,11 +89,13 @@ Source,Source,,site/modules/Navigation/ProcessNavigation.module.php,f31bbdd1b3e8
 "Save Menu","Enregistrer le menu",,site/modules/Navigation/ProcessNavigation.module.php,c68caf956130db5c50be10516b6d1e2a
 "Menu Configuration","Configuration du menu",,site/modules/Navigation/ProcessNavigation.module.php,375be0580a6f60437a4e20cd0dcbe705
 "State-changing actions are disabled in demo mode.","Les actions modifiant l’état sont désactivées en mode démo.",,site/modules/Navigation/ProcessNavigation.module.php,0dc36b32fb6da7b3f218a6bb72bd46bb
+"Navigation menus cannot be moved to Trash. Use Delete in the Danger Zone instead.","Les menus de navigation ne peuvent pas être déplacés vers la corbeille. Utilisez plutôt Supprimer dans la zone de danger.",,site/modules/Navigation/ProcessNavigation.module.php,556bb95402d1009e3aca2e80f4b04e35
+"Menu permission must be a valid non-numeric ProcessWire permission name.","La permission du menu doit être un nom de permission ProcessWire valide et non numérique.",,site/modules/Navigation/ProcessNavigation.module.php,a4f0e5f98366526f8351b829b494e1e5
 "Menu handle is required.","L’identifiant du menu est obligatoire.",,site/modules/Navigation/ProcessNavigation.module.php,96bef0ffd357fafaf9b9da88c6fd16c2
 "File-backed menu handles cannot be renamed here.","Les identifiants de menu définis par fichier ne peuvent pas être renommés ici.",,site/modules/Navigation/ProcessNavigation.module.php,9b4fd679bef4464be1f097f2e8beeff7
 "A navigation menu with this handle already exists.","Un menu de navigation avec cet identifiant existe déjà.",,site/modules/Navigation/ProcessNavigation.module.php,9e86d8b3e7a123598f4d9cf61fc5dc70
 Overview,"Vue d’ensemble",,site/modules/Navigation/ProcessNavigation.module.php,3b878279a04dc47d60932cb294d96259
-"Import JSON payload exceeds the 10 MB maximum size limit.","La charge utile JSON importée dépasse la limite maximale de 10 Mo.",,site/modules/Navigation/ProcessNavigation.module.php,20ef9b5ec8049a80d4bd4b030fc17a09
+"Import JSON payload exceeds the 10 MB maximum size limit.","Les données JSON importées dépassent la limite maximale de 10 Mo.",,site/modules/Navigation/ProcessNavigation.module.php,20ef9b5ec8049a80d4bd4b030fc17a09
 "Imported %d menu(s), %d node(s) (%d skipped).","%d menu(s), %d nœud(s) importé(s) (%d ignoré(s)).",,site/modules/Navigation/ProcessNavigation.module.php,89db5de7ec23cccbe6c4680b67c2124c
 "No active navigation menu selected.","Aucun menu de navigation actif sélectionné.",,site/modules/Navigation/ProcessNavigation.module.php,e57c9aa847c8a89f9346883c757e4936
 "Navigation tree refreshed.","L'arborescence de navigation a été actualisée.",,site/modules/Navigation/ProcessNavigation.module.php,67870ed5dfb1620fb6633c6d6eb016a0
@@ -162,6 +164,8 @@ Home,Accueil,,site/modules/Navigation/src/Resolution/BreadcrumbBuilder.php,8cf04
 "(Restricted Page #%d)","(Page restreinte #%d)",,site/modules/Navigation/src/Resolution/PageTargetAdapter.php,b5391b80aca9c45444eb3fc58904196e
 Link,Lien,,site/modules/Navigation/src/Resolution/UrlTargetAdapter.php,97e7c9a7d06eac006a28bf05467fcc8b
 "Menu handle cannot be empty.","L’identifiant du menu ne peut pas être vide.",,site/modules/Navigation/src/Schema/MenuRegistry.php,2b7adfb80442a278ca672b4e5c47e990
+"Menu permission must be a valid non-numeric ProcessWire permission name.","La permission du menu doit être un nom de permission ProcessWire valide et non numérique.",,site/modules/Navigation/src/Schema/MenuRegistry.php,a4f0e5f98366526f8351b829b494e1e5
+"Navigation menus cannot be moved to Trash. Use Delete in the Danger Zone instead.","Les menus de navigation ne peuvent pas être déplacés vers la corbeille. Utilisez plutôt Supprimer dans la zone de danger.",,site/modules/Navigation/src/Schema/MenuRegistry.php,556bb95402d1009e3aca2e80f4b04e35
 "A navigation menu with handle ""%s"" already exists.","Un menu de navigation avec l’identifiant « %s » existe déjà.",,site/modules/Navigation/src/Schema/MenuRegistry.php,499e5c8b2b3c75ec0e3fcd84b094e9dd
 "This navigation menu is locked and cannot be modified.","Ce menu de navigation est verrouillé et ne peut pas être modifié.",,site/modules/Navigation/src/Schema/MenuRegistry.php,eff419a36006d9eb3d86b3eb6efd9fec
 "Cannot rename a navigation menu that contains locked items.","Impossible de renommer un menu de navigation contenant des éléments verrouillés.",,site/modules/Navigation/src/Schema/MenuRegistry.php,cde5fc22dcc7e382f34dae9153317fda

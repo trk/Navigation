@@ -89,6 +89,8 @@ Source,Source,,site/modules/Navigation/ProcessNavigation.module.php,f31bbdd1b3e8
 "Save Menu","Save Menu",,site/modules/Navigation/ProcessNavigation.module.php,c68caf956130db5c50be10516b6d1e2a
 "Menu Configuration","Menu Configuration",,site/modules/Navigation/ProcessNavigation.module.php,375be0580a6f60437a4e20cd0dcbe705
 "State-changing actions are disabled in demo mode.","State-changing actions are disabled in demo mode.",,site/modules/Navigation/ProcessNavigation.module.php,0dc36b32fb6da7b3f218a6bb72bd46bb
+"Navigation menus cannot be moved to Trash. Use Delete in the Danger Zone instead.","Navigation menus cannot be moved to Trash. Use Delete in the Danger Zone instead.",,site/modules/Navigation/ProcessNavigation.module.php,556bb95402d1009e3aca2e80f4b04e35
+"Menu permission must be a valid non-numeric ProcessWire permission name.","Menu permission must be a valid non-numeric ProcessWire permission name.",,site/modules/Navigation/ProcessNavigation.module.php,a4f0e5f98366526f8351b829b494e1e5
 "Menu handle is required.","Menu handle is required.",,site/modules/Navigation/ProcessNavigation.module.php,96bef0ffd357fafaf9b9da88c6fd16c2
 "File-backed menu handles cannot be renamed here.","File-backed menu handles cannot be renamed here.",,site/modules/Navigation/ProcessNavigation.module.php,9b4fd679bef4464be1f097f2e8beeff7
 "A navigation menu with this handle already exists.","A navigation menu with this handle already exists.",,site/modules/Navigation/ProcessNavigation.module.php,9e86d8b3e7a123598f4d9cf61fc5dc70
@@ -162,6 +164,8 @@ Home,Home,,site/modules/Navigation/src/Resolution/BreadcrumbBuilder.php,8cf04a97
 "(Restricted Page #%d)","(Restricted Page #%d)",,site/modules/Navigation/src/Resolution/PageTargetAdapter.php,b5391b80aca9c45444eb3fc58904196e
 Link,Link,,site/modules/Navigation/src/Resolution/UrlTargetAdapter.php,97e7c9a7d06eac006a28bf05467fcc8b
 "Menu handle cannot be empty.","Menu handle cannot be empty.",,site/modules/Navigation/src/Schema/MenuRegistry.php,2b7adfb80442a278ca672b4e5c47e990
+"Menu permission must be a valid non-numeric ProcessWire permission name.","Menu permission must be a valid non-numeric ProcessWire permission name.",,site/modules/Navigation/src/Schema/MenuRegistry.php,a4f0e5f98366526f8351b829b494e1e5
+"Navigation menus cannot be moved to Trash. Use Delete in the Danger Zone instead.","Navigation menus cannot be moved to Trash. Use Delete in the Danger Zone instead.",,site/modules/Navigation/src/Schema/MenuRegistry.php,556bb95402d1009e3aca2e80f4b04e35
 "A navigation menu with handle ""%s"" already exists.","A navigation menu with handle ""%s"" already exists.",,site/modules/Navigation/src/Schema/MenuRegistry.php,499e5c8b2b3c75ec0e3fcd84b094e9dd
 "This navigation menu is locked and cannot be modified.","This navigation menu is locked and cannot be modified.",,site/modules/Navigation/src/Schema/MenuRegistry.php,eff419a36006d9eb3d86b3eb6efd9fec
 "Cannot rename a navigation menu that contains locked items.","Cannot rename a navigation menu that contains locked items.",,site/modules/Navigation/src/Schema/MenuRegistry.php,cde5fc22dcc7e382f34dae9153317fda
