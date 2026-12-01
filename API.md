@@ -58,6 +58,9 @@
 | `manageableMenus` | `$navigation->manageableMenus(?User $user = null)` | `array<string, MenuDefinition>` | Return all `MenuDefinition` schemas editable/manageable by `$user` (or current user), keyed by handle. |
 | `___dispatchEvent` | `$navigation->dispatchEvent(string $event, array $payload = [])` | `void` | Hookable lifecycle seam for `'navigation.saved'`, `'navigation.reordered'`, and `'navigation.deleted'`. |
 | `___panelOptions` | `$navigation->panelOptions(MenuDefinition $menu)` | `array<string, string>` | Hookable seam returning selectable `panel_handle => label` options for root-level nodes (`depth === 0`). |
+| `discoverPullModules` | `$navigation->discoverPullModules()` | `array<string, array<string, mixed>>` | Discover installed modules declaring `'navigationHooks'` pull-discovery metadata. |
+| `pullHookModulesForTarget` | `$navigation->pullHookModulesForTarget(string $target)` | `void` | Lazily boot pull-discovery modules hooked to `$target` (e.g. `Navigation::panelOptions`). |
+| `resetPullDiscoveryCache` | `$navigation->resetPullDiscoveryCache()` | `void` | Clear cached `'navigationHooks'` pull-discovery metadata. |
 
 ---
 
