@@ -315,7 +315,7 @@ final class NavigationTree implements \Countable, \IteratorAggregate, \JsonSeria
 	}
 
 	/**
-	 * Serialize this tree using the public Headless-safe menu representation (omitting internal configuration metadata).
+	 * Serialize this tree using the public API-safe menu representation (omitting internal configuration metadata).
 	 *
 	 * @return array<string, mixed>
 	 */

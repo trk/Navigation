@@ -332,7 +332,7 @@ final class NavigationTreeCache extends Wire
 			$candidateParentIds[$parentPageId] = $parentPageId;
 		} else {
 			$pageObj = $this->wire()->pages->get($pageId);
-			if ($pageObj instanceof Page && $pageObj->id > 0 && (int) $pageObj->parent_id > 0) {
+			if ($pageObj->id > 0 && (int) $pageObj->parent_id > 0) {
 				$pid = (int) $pageObj->parent_id;
 				$candidateParentIds[$pid] = $pid;
 			}

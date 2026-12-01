@@ -73,8 +73,8 @@ final class BreadcrumbBuilder extends Wire
 			$defaultHomeTitle = $this->_('Home');
 			$homeTitle = $explicitHomeLabel !== ''
 				? $explicitHomeLabel
-				: ($homePage instanceof Page && $homePage->id ? NavigationSelectorGuard::decodePageTitle($homePage, $defaultHomeTitle, $targetLang) : $defaultHomeTitle);
-			$homeUrl = $homePage instanceof Page && $homePage->id ? ResolutionContext::resolvePageUrl($homePage, $urlLang) : '/';
+				: ($homePage->id ? NavigationSelectorGuard::decodePageTitle($homePage, $defaultHomeTitle, $targetLang) : $defaultHomeTitle);
+			$homeUrl = $homePage->id ? ResolutionContext::resolvePageUrl($homePage, $urlLang) : '/';
 
 			$items = [];
 
@@ -180,7 +180,7 @@ final class BreadcrumbBuilder extends Wire
 		$homePage = $this->wire()->pages->get(1);
 		if ($precomputedParents !== null) {
 			$parents = $precomputedParents;
-			if ($prependHome && (int) $currentPage->id !== 1 && $homePage instanceof Page && $homePage->id === 1 && $this->isAllowedBreadcrumbPage($homePage)) {
+			if ($prependHome && (int) $currentPage->id !== 1 && $homePage->id === 1 && $this->isAllowedBreadcrumbPage($homePage)) {
 				array_unshift($parents, $homePage);
 			}
 		} else {

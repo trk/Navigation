@@ -124,7 +124,7 @@ final class PageSyncManager extends Wire
 		$this->hooksRegistered = true;
 
 		$invalidate = function (HookEvent $event): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+			if ($this->navigation !== Navigation::instance($event->wire())) {
 				return;
 			}
 			$page = $event->arguments(0);
@@ -148,7 +148,7 @@ final class PageSyncManager extends Wire
 		$this->hookIds[] = $this->addHookAfter('Pages::restored', $invalidate);
 
 		$this->hookIds[] = $this->addHookAfter('Pages::deleteReady', function (HookEvent $event): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+			if ($this->navigation !== Navigation::instance($event->wire())) {
 				return;
 			}
 			$page = $event->arguments(0);
@@ -161,7 +161,7 @@ final class PageSyncManager extends Wire
 		});
 
 		$this->hookIds[] = $this->addHookAfter('Pages::deleted', function (HookEvent $event): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+			if ($this->navigation !== Navigation::instance($event->wire())) {
 				return;
 			}
 			$page = $event->arguments(0);
@@ -282,7 +282,7 @@ final class PageSyncManager extends Wire
 		};
 
 		$this->hookIds[] = $this->addHookBefore('Entries::save', function (HookEvent $event): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+			if ($this->navigation !== Navigation::instance($event->wire())) {
 				return;
 			}
 			if ($this->saveManyDepth === 0 && $this->hasPendingSaveMany()) {
@@ -291,7 +291,7 @@ final class PageSyncManager extends Wire
 		});
 
 		$this->hookIds[] = $this->addHookBefore('Entries::saveMany', function (HookEvent $event): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+			if ($this->navigation !== Navigation::instance($event->wire())) {
 				return;
 			}
 			if ($this->saveManyDepth === 0 && $this->hasPendingSaveMany()) {
@@ -341,7 +341,7 @@ final class PageSyncManager extends Wire
 		});
 
 		$this->hookIds[] = $this->addHookAfter('Entries::saveMany', function (HookEvent $event): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+			if ($this->navigation !== Navigation::instance($event->wire())) {
 				return;
 			}
 			$scope = $event->get('_navSaveManyScope');
@@ -358,7 +358,7 @@ final class PageSyncManager extends Wire
 		});
 
 		$this->hookIds[] = $this->addHookAfter('Entries::saved', function (HookEvent $event) use ($handleMutatedItem): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+			if ($this->navigation !== Navigation::instance($event->wire())) {
 				return;
 			}
 			$item = $event->arguments(0);
@@ -376,7 +376,7 @@ final class PageSyncManager extends Wire
 
 		foreach (['Entries::publishDraft', 'Entries::restoreRevision', 'Entries::restoreRevisionFields'] as $itemHook) {
 			$this->hookIds[] = $this->addHookAfter($itemHook, function (HookEvent $event) use ($handleMutatedItem): void {
-				if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+				if ($this->navigation !== Navigation::instance($event->wire())) {
 					return;
 				}
 				$returned = $event->return;
@@ -400,7 +400,7 @@ final class PageSyncManager extends Wire
 		}
 
 		$this->hookIds[] = $this->addHookAfter('Entries::updateMany', function (HookEvent $event): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this) || (int) $event->return <= 0) {
+			if ($this->navigation !== Navigation::instance($event->wire()) || (int) $event->return <= 0) {
 				return;
 			}
 			$entries = $event->object instanceof Entries ? $event->object : $this->navigation->entries();
@@ -426,7 +426,7 @@ final class PageSyncManager extends Wire
 		});
 
 		$this->hookIds[] = $this->addHookAfter('Entries::processScheduledPublications', function (HookEvent $event): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this)) {
+			if ($this->navigation !== Navigation::instance($event->wire())) {
 				return;
 			}
 			$result = $event->return;
@@ -447,7 +447,7 @@ final class PageSyncManager extends Wire
 
 		foreach (['Entries::trash', 'Entries::restore'] as $statusHook) {
 			$this->hookIds[] = $this->addHookAfter($statusHook, function (HookEvent $event): void {
-				if ($this->navigation !== Navigation::instance($event->wire() ?? $this) || !$event->return) {
+				if ($this->navigation !== Navigation::instance($event->wire()) || !$event->return) {
 					return;
 				}
 				$entries = $event->object instanceof Entries ? $event->object : $this->navigation->entries();
@@ -498,7 +498,7 @@ final class PageSyncManager extends Wire
 		};
 
 		$this->hookIds[] = $this->addHookBefore('Entries::delete', function (HookEvent $event) use ($deleteKeyForSingle): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this) || $this->cascadingMenuNodes) {
+			if ($this->navigation !== Navigation::instance($event->wire()) || $this->cascadingMenuNodes) {
 				return;
 			}
 			$entries = $event->object instanceof Entries ? $event->object : $this->navigation->entries();
@@ -507,7 +507,7 @@ final class PageSyncManager extends Wire
 		});
 
 		$this->hookIds[] = $this->addHookAfter('Entries::delete', function (HookEvent $event) use ($deleteKeyForSingle): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this) || $this->cascadingMenuNodes) {
+			if ($this->navigation !== Navigation::instance($event->wire()) || $this->cascadingMenuNodes) {
 				return;
 			}
 			$key = $deleteKeyForSingle($event->arguments(0));
@@ -520,7 +520,7 @@ final class PageSyncManager extends Wire
 		});
 
 		$this->hookIds[] = $this->addHookBefore('Entries::deleteMany', function (HookEvent $event) use ($deleteKeyForBatch): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this) || $this->cascadingMenuNodes) {
+			if ($this->navigation !== Navigation::instance($event->wire()) || $this->cascadingMenuNodes) {
 				return;
 			}
 			$entries = $event->object instanceof Entries ? $event->object : $this->navigation->entries();
@@ -534,7 +534,7 @@ final class PageSyncManager extends Wire
 		}, ['priority' => 50]);
 
 		$this->hookIds[] = $this->addHookAfter('Entries::deleteMany', function (HookEvent $event) use ($deleteKeyForBatch): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this) || $this->cascadingMenuNodes) {
+			if ($this->navigation !== Navigation::instance($event->wire()) || $this->cascadingMenuNodes) {
 				return;
 			}
 			$items = $event->arguments(0);
@@ -548,7 +548,7 @@ final class PageSyncManager extends Wire
 		});
 
 		$this->hookIds[] = $this->addHookBefore('Entries::emptyTrash', function (HookEvent $event): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this) || $this->cascadingMenuNodes) {
+			if ($this->navigation !== Navigation::instance($event->wire()) || $this->cascadingMenuNodes) {
 				return;
 			}
 			$entries = $event->object instanceof Entries ? $event->object : $this->navigation->entries();
@@ -629,7 +629,7 @@ final class PageSyncManager extends Wire
 		});
 
 		$this->hookIds[] = $this->addHookAfter('Entries::emptyTrash', function (HookEvent $event): void {
-			if ($this->navigation !== Navigation::instance($event->wire() ?? $this) || $this->cascadingMenuNodes) {
+			if ($this->navigation !== Navigation::instance($event->wire()) || $this->cascadingMenuNodes) {
 				return;
 			}
 			$typeArg = $event->arguments(0);
