@@ -228,8 +228,34 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 	const [localImportError, setLocalImportError] = useState<string>('');
 	const [dismissedServerImportError, setDismissedServerImportError] = useState<boolean>(false);
 	const importFileInputRef = useRef<HTMLInputElement | null>(null);
+	const importTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+	const importReadSeqRef = useRef<number>(0);
 	const returnFocusSelectorRef = useRef<string | null>(null);
 	const lastReorderedHandleIdRef = useRef<string | null>(null);
+	const prevGrabbedIdRef = useRef<string | null>(null);
+	const pendingGrabReorderRef = useRef<{
+		items: TreeNodeItem[];
+		payload: Array<{ id: string; parent_id: string; sort: number }>;
+		movedId: string;
+	} | null>(null);
+
+	const focusFirstMatching = (selectors: string[]) => {
+		if (typeof document === 'undefined' || typeof requestAnimationFrame !== 'function') {
+			return;
+		}
+		requestAnimationFrame(() => {
+			for (const selector of selectors) {
+				if (!selector) {
+					continue;
+				}
+				const el = document.querySelector<HTMLElement>(selector);
+				if (el && el.isConnected && !el.hasAttribute('disabled') && typeof el.focus === 'function') {
+					el.focus();
+					return;
+				}
+			}
+		});
+	};
 
 	const restoreFocusToOrigin = () => {
 		const selector = returnFocusSelectorRef.current;
@@ -357,35 +383,45 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 			}
 			return activeMenu?.actionUrl || baseUrl;
 		})();
-		router.post(
-			postUrl,
-			{
-				[csrf.name]: csrf.value,
-				menu: activeMenu?.handle || '',
-				nav_action: action,
-				...extra,
-			},
-			{
-				preserveScroll: true,
-				onStart: () => setPendingAction(action),
-				onFinish: () => {
-					pendingActionRef.current = false;
-					setPendingAction(null);
-					options?.onFinish?.();
+		let visitStarted = false;
+		try {
+			router.post(
+				postUrl,
+				{
+					[csrf.name]: csrf.value,
+					menu: activeMenu?.handle || '',
+					nav_action: action,
+					...extra,
 				},
-				onSuccess: (page) => {
-					setDismissedFlashError(false);
-					setDismissedFlashMessage(false);
-					options?.onSuccess?.(page);
-				},
-				onError: () => notifyFailure(),
-				onHttpException: () => notifyFailure(),
-				onNetworkError: () => notifyFailure(),
-				onCancel: () => {
-					options?.onCancel?.();
-				},
+				{
+					preserveScroll: true,
+					onStart: () => {
+						visitStarted = true;
+						setPendingAction(action);
+					},
+					onFinish: () => {
+						pendingActionRef.current = false;
+						setPendingAction(null);
+						options?.onFinish?.();
+					},
+					onSuccess: (page) => {
+						setDismissedFlashError(false);
+						setDismissedFlashMessage(false);
+						options?.onSuccess?.(page);
+					},
+					onError: () => notifyFailure(),
+					onHttpException: () => notifyFailure(),
+					onNetworkError: () => notifyFailure(),
+					onCancel: () => {
+						options?.onCancel?.();
+					},
+				}
+			);
+		} finally {
+			if (!visitStarted) {
+				pendingActionRef.current = false;
 			}
-		);
+		}
 	};
 
 	const openCreateDrawer = (mode: DrawerPresetMode = 'link', parentId = '', focusSelector?: string) => {
@@ -433,12 +469,19 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		setImportDialogOpen(true);
 	};
 
+	useEffect(() => {
+		if (!importDialogOpen) {
+			importReadSeqRef.current += 1;
+		}
+	}, [importDialogOpen]);
+
 	const handleImportFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
 		const file = event.target.files?.[0];
 		event.target.value = '';
 		if (!file) {
 			return;
 		}
+		const readSeq = ++importReadSeqRef.current;
 		setDismissedServerImportError(true);
 		if (file.size > MAX_IMPORT_FILE_BYTES) {
 			setLocalImportError(t('editor.fileTooLarge', 'Selected JSON file exceeds the 10 MB maximum size limit.'));
@@ -446,10 +489,16 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		}
 		file.text()
 			.then((contents) => {
+				if (importReadSeqRef.current !== readSeq) {
+					return;
+				}
 				setImportJson(contents);
 				setLocalImportError('');
 			})
 			.catch(() => {
+				if (importReadSeqRef.current !== readSeq) {
+					return;
+				}
 				setLocalImportError(t('editor.fileReadError', 'Unable to read the selected JSON file. Please try again.'));
 			});
 	};
@@ -458,6 +507,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		const trimmed = importJson.trim();
 		if (trimmed === '') {
 			setLocalImportError(t('dialogs.importEmptyError', 'Please paste a JSON payload to import.'));
+			importTextareaRef.current?.focus();
 			return;
 		}
 		setLocalImportError('');
@@ -525,10 +575,54 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		? `nav-drawer-server-${activeServerDrawer.nodeId || 'new'}-${JSON.stringify(activeServerDrawer.form?.errors || {})}`
 		: `nav-drawer-create-${localCreateDrawer.mode}-${localCreateDrawer.parentId}-${localCreateDrawer.revision}`;
 
+	const commitTreeReorder = (
+		payload: Array<{ id: string; parent_id: string; sort: number }>,
+		movedId: string
+	) => {
+		lastReorderedHandleIdRef.current = movedId || null;
+		dispatchAction(
+			'reorderTree',
+			{
+				nav_tree_order_json: JSON.stringify(payload),
+			},
+			{
+				onError: () => setTreeNodes(serverFlatNodes),
+				onCancel: () => setTreeNodes(serverFlatNodes),
+				onFinish: () => {
+					const handleId = lastReorderedHandleIdRef.current;
+					lastReorderedHandleIdRef.current = null;
+					if (
+						handleId &&
+						typeof CSS !== 'undefined' &&
+						typeof CSS.escape === 'function'
+					) {
+						focusFirstMatching([`[data-rw-sortable-handle="${CSS.escape(handleId)}"]`]);
+					}
+				},
+			}
+		);
+	};
+
+	const serverOrderSignature = useMemo(
+		() => JSON.stringify(serverFlatNodes.map((n) => [n.id, n.parentId || ''])),
+		[serverFlatNodes]
+	);
+
+	const getRowDisplayTitle = (node: TreeNodeItem): string =>
+		node.title.trim() || resolveNodeTypeLabel(node);
+
+	const getRowAccessibleTitle = (node: TreeNodeItem): string => {
+		const trimmed = node.title.trim();
+		if (node.type === 'passive' && node.passiveKind === 'divider' && (trimmed === '' || trimmed === '—')) {
+			return resolveNodeTypeLabel(node);
+		}
+		return trimmed || resolveNodeTypeLabel(node);
+	};
+
 	const treeSortable = useSortableList<TreeNodeItem>({
 		items: treeNodes,
 		getId: (n) => n.id,
-		getLabel: (n) => n.title,
+		getLabel: (n) => getRowAccessibleTitle(n),
 		axis: 'vertical',
 		disabled: !props.canEdit || pendingAction !== null,
 		tree: {
@@ -538,51 +632,40 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 				if (pendingActionRef.current) {
 					return;
 				}
-				const activeHandleId =
-					typeof document !== 'undefined'
-						? document.activeElement?.getAttribute('data-rw-sortable-handle') || null
-						: null;
-				lastReorderedHandleIdRef.current = activeHandleId;
+				const normalizedPayload = projected.payload.map(({ id, parent_id, sort }) => ({
+					id,
+					parent_id,
+					sort,
+				}));
 				setTreeNodes(projected.items);
-				dispatchAction(
-					'reorderTree',
-					{
-						nav_tree_order_json: JSON.stringify(
-							projected.payload.map(({ id, parent_id, sort }) => ({
-								id,
-								parent_id,
-								sort,
-							}))
-						),
-					},
-					{
-						onError: () => setTreeNodes(serverFlatNodes),
-						onCancel: () => setTreeNodes(serverFlatNodes),
-						onFinish: () => {
-							const handleId = lastReorderedHandleIdRef.current;
-							lastReorderedHandleIdRef.current = null;
-							if (
-								handleId &&
-								typeof document !== 'undefined' &&
-								typeof requestAnimationFrame === 'function' &&
-								typeof CSS !== 'undefined' &&
-								typeof CSS.escape === 'function'
-							) {
-								requestAnimationFrame(() => {
-									const handleEl = document.querySelector<HTMLElement>(
-										`[data-rw-sortable-handle="${CSS.escape(handleId)}"]`
-									);
-									if (handleEl && handleEl.isConnected && !handleEl.hasAttribute('disabled')) {
-										handleEl.focus();
-									}
-								});
-							}
-						},
-					}
-				);
+				if (prevGrabbedIdRef.current !== null) {
+					pendingGrabReorderRef.current = {
+						items: projected.items,
+						payload: normalizedPayload,
+						movedId: projected.movedId,
+					};
+					return;
+				}
+				commitTreeReorder(normalizedPayload, projected.movedId);
 			},
 		},
 	});
+
+	useEffect(() => {
+		const prevGrabbed = prevGrabbedIdRef.current;
+		const nextGrabbed = treeSortable.grabbedId;
+		prevGrabbedIdRef.current = nextGrabbed;
+		if (prevGrabbed !== null && nextGrabbed === null) {
+			const pending = pendingGrabReorderRef.current;
+			pendingGrabReorderRef.current = null;
+			if (
+				pending &&
+				JSON.stringify(pending.payload.map((p) => [p.id, p.parent_id])) !== serverOrderSignature
+			) {
+				commitTreeReorder(pending.payload, pending.movedId || prevGrabbed);
+			}
+		}
+	}, [treeSortable.grabbedId, serverOrderSignature]);
 
 	const navItems = useMemo(
 		() => buildMenuNavItems(menus, activeMenu?.handle || ''),
@@ -936,7 +1019,14 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 																		? t('tree.hideItem', 'Hide Item')
 																		: t('tree.showItem', 'Show Item'),
 																	icon: node.published ? 'eye-off' : 'eye',
-																	onSelect: () => dispatchAction(`toggleNode:${node.id}`),
+																	onSelect: () =>
+																		dispatchAction(`toggleNode:${node.id}`, {}, {
+																			onFinish: () => {
+																				if (rowTriggerSelector) {
+																					focusFirstMatching([rowTriggerSelector]);
+																				}
+																			},
+																		}),
 																},
 															]
 														: []),
@@ -944,7 +1034,14 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 														key: 'duplicate',
 														label: t('tree.duplicate', 'Duplicate'),
 														icon: 'copy',
-														onSelect: () => dispatchAction(`duplicateNode:${node.id}`),
+														onSelect: () =>
+															dispatchAction(`duplicateNode:${node.id}`, {}, {
+																onFinish: () => {
+																	if (rowTriggerSelector) {
+																		focusFirstMatching([rowTriggerSelector]);
+																	}
+																},
+															}),
 													},
 													...(!isLocked
 														? [
@@ -964,6 +1061,12 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 														: []),
 												]
 											: [];
+										const displayTitle = getRowDisplayTitle(node);
+										const accessibleTitle = getRowAccessibleTitle(node);
+										const escapedNodeId =
+											typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+												? CSS.escape(node.id)
+												: '';
 										return (
 											<div
 												key={node.id}
@@ -1012,14 +1115,18 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 															type="button"
 															disabled={pendingAction !== null}
 															data-nav-node-edit={node.id}
+															aria-label={accessibleTitle !== displayTitle ? accessibleTitle : undefined}
 															onClick={() => openEditDrawer(node.id)}
 															className="rounded text-start text-sm font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60"
 														>
-															{node.title}
+															{displayTitle}
 														</button>
 													) : (
-														<span className="text-sm font-medium text-foreground">
-															{node.title}
+														<span
+															aria-label={accessibleTitle !== displayTitle ? accessibleTitle : undefined}
+															className="text-sm font-medium text-foreground"
+														>
+															{displayTitle}
 														</span>
 													)}
 													<Badge variant="outline" data-nav-node-type={node.type}>
@@ -1063,12 +1170,25 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 																variant="ghost"
 																size="icon"
 																disabled={pendingAction !== null}
+																data-nav-node-outdent={node.id}
 																className="size-9 md:size-8"
-																onClick={() => dispatchAction(`outdent:${node.id}`)}
+																onClick={() =>
+																	dispatchAction(`outdent:${node.id}`, {}, {
+																		onFinish: () => {
+																			if (escapedNodeId) {
+																				focusFirstMatching([
+																					`[data-nav-node-outdent="${escapedNodeId}"]`,
+																					`[data-nav-node-indent="${escapedNodeId}"]`,
+																					`[data-nav-node-edit="${escapedNodeId}"]`,
+																				]);
+																			}
+																		},
+																	})
+																}
 																title={t('tree.moveOutTitle', 'Move out one level')}
 																aria-label={t(
 																	'tree.moveOutAria',
-																	{ title: node.title },
+																	{ title: accessibleTitle },
 																	'Move {title} out one level'
 																)}
 															>
@@ -1081,12 +1201,25 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 																variant="ghost"
 																size="icon"
 																disabled={pendingAction !== null}
+																data-nav-node-indent={node.id}
 																className="size-9 md:size-8"
-																onClick={() => dispatchAction(`indent:${node.id}`)}
+																onClick={() =>
+																	dispatchAction(`indent:${node.id}`, {}, {
+																		onFinish: () => {
+																			if (escapedNodeId) {
+																				focusFirstMatching([
+																					`[data-nav-node-indent="${escapedNodeId}"]`,
+																					`[data-nav-node-outdent="${escapedNodeId}"]`,
+																					`[data-nav-node-edit="${escapedNodeId}"]`,
+																				]);
+																			}
+																		},
+																	})
+																}
 																title={t('tree.indentTitle', 'Move under previous item')}
 																aria-label={t(
 																	'tree.indentAria',
-																	{ title: node.title },
+																	{ title: accessibleTitle },
 																	'Indent {title}'
 																)}
 															>
@@ -1099,7 +1232,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 															triggerDataAttr={node.id}
 															triggerAriaLabel={t(
 																'tree.actionsForAria',
-																{ title: node.title },
+																{ title: accessibleTitle },
 																'Actions for {title}'
 															)}
 														/>
@@ -1282,9 +1415,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 								ref={importFileInputRef}
 								type="file"
 								accept=".json,application/json"
-								tabIndex={-1}
-								aria-hidden="true"
-								className="sr-only"
+								className="hidden"
 								onChange={handleImportFileChange}
 							/>
 							<Button
@@ -1335,8 +1466,11 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 							</p>
 							<Textarea
 								id="nav-import-json-input"
+								ref={importTextareaRef}
 								name="import_json"
 								rows={10}
+								spellCheck={false}
+								autoComplete="off"
 								value={importJson}
 								aria-describedby="nav-import-json-desc"
 								aria-invalid={Boolean(activeImportError) || undefined}
