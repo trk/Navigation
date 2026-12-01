@@ -6,6 +6,7 @@ namespace Totoglu\Navigation\Resolution;
 
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
+use Totoglu\Entries\Schema\Blueprint;
 use Totoglu\Entries\Schema\FieldSensitivityPolicy;
 use Totoglu\Entries\Support\EntriesAccessPolicy;
 use Totoglu\Navigation\Contracts\NodeTargetResolverInterface;
@@ -138,9 +139,9 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 
 		$isLive = $targetEntry->isLive();
 		$user = $context->entries->wire()->user;
-		$blueprint = $targetEntry->getBlueprint() ?? $context->entries->registry()->get($targetEntry->type);
-		$canViewBlueprint = $blueprint === null
-			|| EntriesAccessPolicy::canAccessEmbeddedBlueprint($blueprint, $user, 'view', $context->entries);
+		$blueprint = $context->entries->registry()->get($targetEntry->type);
+		$canViewBlueprint = $blueprint instanceof Blueprint
+			&& EntriesAccessPolicy::canAccessEmbeddedBlueprint($blueprint, $user, 'view', $context->entries);
 		$canViewNonLive = (int) $user->id > 0
 			&& !$user->isGuest()
 			&& $context->entries->can($targetEntry->type, 'view', $user);

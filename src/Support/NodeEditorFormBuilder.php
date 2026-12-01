@@ -390,6 +390,12 @@ final class NodeEditorFormBuilder extends Wire
 			'extraInfo' => $extraInfo,
 		]);
 
+		$statusField = $form->getChildByName('_entries_item_status');
+		if ($statusField instanceof InputfieldSelect) {
+			$statusField->removeOption((string) (EntryItem::STATUS_PUBLISHED | EntryItem::STATUS_HIDDEN));
+			$statusField->removeOption((string) (EntryItem::STATUS_PUBLISHED | EntryItem::STATUS_TRASH));
+		}
+
 		/** @var InputfieldSubmit $submit */
 		$submit = $modules->get('InputfieldSubmit');
 		$submit->attr('id+name', 'submit_save_node');
@@ -905,9 +911,9 @@ final class NodeEditorFormBuilder extends Wire
 		}
 
 		$user = $this->wire()->user;
-		$blueprint = $resolved->getBlueprint() ?? $entries->registry()->get($resolved->type);
-		$canViewBlueprint = $blueprint === null
-			|| EntriesAccessPolicy::canAccessEmbeddedBlueprint($blueprint, $user, 'view', $entries);
+		$blueprint = $entries->registry()->get($resolved->type);
+		$canViewBlueprint = $blueprint instanceof Blueprint
+			&& EntriesAccessPolicy::canAccessEmbeddedBlueprint($blueprint, $user, 'view', $entries);
 		if (!$canViewBlueprint) {
 			return $normLink;
 		}

@@ -22,11 +22,30 @@ final class CommandFileHelper
 
 	public static function atomicWriteFile(Navigation $nav, string $filePath, string $contents): bool
 	{
+		if ($filePath === '' || str_contains($filePath, "\0")) {
+			return false;
+		}
+		$baseName = basename($filePath);
+		if ($baseName === '' || $baseName === '.' || $baseName === '..') {
+			return false;
+		}
+
 		$dir = dirname($filePath);
 		if (is_link($dir) || is_link($filePath)) {
 			return false;
 		}
 		if (!self::ensureDirectory($nav, $dir)) {
+			return false;
+		}
+
+		$realDir = realpath($dir);
+		if (!is_string($realDir)) {
+			return false;
+		}
+
+		$files = $nav->wire()->files;
+		$safeTarget = rtrim($realDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $baseName;
+		if (is_link($safeTarget) || !$files->allowPath($safeTarget, $realDir)) {
 			return false;
 		}
 
@@ -36,16 +55,22 @@ final class CommandFileHelper
 			$suffix = uniqid('', true);
 		}
 
-		$tmpPath = $dir . '/.' . basename($filePath) . '.tmp.' . $suffix;
-		if (@file_put_contents($tmpPath, $contents, LOCK_EX) === false) {
-			@unlink($tmpPath);
+		$tmpPath = rtrim($realDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . '.' . $baseName . '.tmp.' . $suffix;
+		if (!$files->allowPath($tmpPath, $realDir)) {
 			return false;
 		}
 
-		if (!@rename($tmpPath, $filePath)) {
-			@unlink($tmpPath);
+		if ($files->filePutContents($tmpPath, $contents, LOCK_EX) === false) {
+			$files->unlink($tmpPath, $realDir);
 			return false;
 		}
+
+		if (!@rename($tmpPath, $safeTarget)) {
+			$files->unlink($tmpPath, $realDir);
+			return false;
+		}
+
+		$files->chmod($safeTarget);
 
 		return true;
 	}

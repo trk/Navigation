@@ -12,6 +12,7 @@ use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
 use Totoglu\Entries\Schema\YamlParser;
 use Totoglu\Navigation\Entity\MenuDefinition;
+use Totoglu\Navigation\Security\NavigationSelectorGuard;
 
 /**
  * Discovers, merges, and manages `MenuDefinition` schemas from `site/navigation/*.{yaml,yml,php}`
@@ -365,6 +366,12 @@ final class MenuRegistry extends Wire
 		if ($menuDef->handle === '') {
 			throw new WireException($this->_('Menu handle cannot be empty.'));
 		}
+		if ($menuDef->hasInvalidPermission || ($menuDef->permission !== '' && NavigationSelectorGuard::sanitizePermissionName($menuDef->permission) === '')) {
+			throw new WireException($this->_('Menu permission must be a valid non-numeric ProcessWire permission name.'));
+		}
+		if (isset($saveMeta['status']) && is_int($saveMeta['status']) && ($saveMeta['status'] & EntryItem::STATUS_TRASH) !== 0) {
+			throw new WireException($this->_('Navigation menus cannot be moved to Trash. Use Delete in the Danger Zone instead.'));
+		}
 
 		$sanitizer = $this->wire()->sanitizer;
 		$safeHandle = $sanitizer->selectorValue($menuDef->handle);
@@ -411,7 +418,7 @@ final class MenuRegistry extends Wire
 				$existing->set($fieldKey, $fieldVal);
 			}
 			if (isset($saveMeta['status']) && is_int($saveMeta['status']) && $saveMeta['status'] > 0) {
-				$existing->status = $saveMeta['status'];
+				$existing->status = EntryItem::STATUS_PUBLISHED | ($saveMeta['status'] & EntryItem::STATUS_LOCKED);
 			}
 			if (isset($saveMeta['revisionNote']) && is_string($saveMeta['revisionNote']) && trim($saveMeta['revisionNote']) !== '') {
 				$existing->setRevisionNote(trim($saveMeta['revisionNote']));

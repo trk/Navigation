@@ -247,14 +247,39 @@ final class NavigationSelectorGuard
 			preg_match('#^(?:https?://[^\s/\\\\]|mailto:|tel:)#i', $inspected) === 1
 			&& preg_match('#^(?:https?://[^\s/\\\\]|mailto:|tel:)#i', $cleanUrl) === 1
 		) {
+			if (preg_match('#^https?://#i', $cleanUrl) === 1) {
+				$inspectedRest = preg_replace('#^https?://#i', '', $inspected) ?? '';
+				$cleanRest = preg_replace('#^https?://#i', '', $cleanUrl) ?? '';
+				$inspectedParts = preg_split('#[/?\#]#', $inspectedRest, 2);
+				$cleanParts = preg_split('#[/?\#]#', $cleanRest, 2);
+				$inspectedAuthority = is_array($inspectedParts) ? $inspectedParts[0] : '';
+				$cleanAuthority = is_array($cleanParts) ? $cleanParts[0] : '';
+				if (
+					$inspectedAuthority === ''
+					|| $cleanAuthority === ''
+					|| str_contains($inspectedAuthority, '@')
+					|| str_contains($inspectedAuthority, '\\')
+					|| str_contains($cleanAuthority, '@')
+					|| str_contains($cleanAuthority, '\\')
+				) {
+					return '#';
+				}
+				$host = parse_url($cleanUrl, PHP_URL_HOST);
+				if (!is_string($host) || trim($host) === '') {
+					return '#';
+				}
+			}
+
 			return $cleanUrl;
 		}
 
 		// 4. Relative paths without any colon or protocol-relative prefix
 		if (
 			!str_starts_with($inspected, '//')
+			&& !str_starts_with($inspected, '/\\')
 			&& !str_starts_with($inspected, '\\')
 			&& !str_starts_with($cleanNoWs, '//')
+			&& !str_starts_with($cleanNoWs, '/\\')
 			&& !str_starts_with($cleanNoWs, '\\')
 			&& !str_contains($inspected, ':')
 			&& !str_contains($cleanNoWs, ':')
@@ -622,12 +647,22 @@ final class NavigationSelectorGuard
 		if ($fields !== null) {
 			$parts = explode('.', $clean, 2);
 			$fieldObj = $fields->get($parts[0]);
-			if (!$fieldObj instanceof Field || $fieldObj->type instanceof \ProcessWire\FieldtypePassword) {
+			if (
+				!$fieldObj instanceof Field
+				|| $fieldObj->type instanceof \ProcessWire\FieldtypePassword
+				|| ($fieldObj->useRoles && !$fieldObj->viewable())
+			) {
 				return 'sort';
 			}
 			if (isset($parts[1])) {
 				$subFieldObj = $fields->get($parts[1]);
-				if ($subFieldObj instanceof Field && $subFieldObj->type instanceof \ProcessWire\FieldtypePassword) {
+				if (
+					$subFieldObj instanceof Field
+					&& (
+						$subFieldObj->type instanceof \ProcessWire\FieldtypePassword
+						|| ($subFieldObj->useRoles && !$subFieldObj->viewable())
+					)
+				) {
 					return 'sort';
 				}
 			}

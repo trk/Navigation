@@ -184,6 +184,7 @@ class Navigation extends WireData implements Module
 			'reactCapabilities' => ['workspace', 'icons', 'commandSearch'],
 			'entriesBlueprints' => ['navigation-'],
 			'entriesHooks' => [
+				'Entries::save',
 				'Entries::saved',
 				'Entries::saveMany',
 				'Entries::updateMany',
@@ -777,7 +778,7 @@ class Navigation extends WireData implements Module
 	public function canAdminister(?User $user = null): bool
 	{
 		$user ??= $this->wire()->user;
-		if (!$user instanceof User || !$user->id || $user->isGuest()) {
+		if (!$user->id || $user->isGuest()) {
 			return false;
 		}
 
@@ -790,7 +791,7 @@ class Navigation extends WireData implements Module
 	public function canEditMenu(MenuDefinition|string $menu, ?User $user = null): bool
 	{
 		$user ??= $this->wire()->user;
-		if (!$user instanceof User || !$user->id || $user->isGuest()) {
+		if (!$user->id || $user->isGuest()) {
 			return false;
 		}
 		if ($user->isSuperuser() || $user->hasPermission('navigation-admin')) {
@@ -801,7 +802,7 @@ class Navigation extends WireData implements Module
 		}
 
 		$menuDef = $menu instanceof MenuDefinition ? $menu : $this->menu($menu);
-		if ($menuDef === null) {
+		if ($menuDef === null || $menuDef->hasInvalidPermission) {
 			return false;
 		}
 		if ($menuDef->permission !== '') {

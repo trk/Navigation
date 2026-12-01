@@ -543,6 +543,14 @@ class ProcessNavigation extends ProcessReact implements Module
 					if ((bool) $this->wire()->config->demo) {
 						throw new WireException($this->_('State-changing actions are disabled in demo mode.'));
 					}
+					if ($targetItem->hasStatus(EntryItem::STATUS_TRASH)) {
+						throw new WireException($this->_('Navigation menus cannot be moved to Trash. Use Delete in the Danger Zone instead.'));
+					}
+					$rawPermission = $targetItem->get('permission');
+					$rawPermissionStr = is_scalar($rawPermission) ? trim((string) $rawPermission) : '';
+					if ($rawPermissionStr !== '' && NavigationSelectorGuard::sanitizePermissionName($rawPermissionStr) === '') {
+						throw new WireException($this->_('Menu permission must be a valid non-numeric ProcessWire permission name.'));
+					}
 					$normalizedHandle = MenuDefinition::normalizeHandle(
 						(string) ($targetItem->get('handle') ?: $targetItem->get('title'))
 					);
@@ -625,10 +633,13 @@ class ProcessNavigation extends ProcessReact implements Module
 		if ($isDemo && $input->requestMethod('POST')) {
 			$this->validateCsrf();
 			$this->error($this->_('State-changing actions are disabled in demo mode.'));
+			$getInput = $this->wire(new WireInput());
+			$getInput->get->setArray($input->get->getArray());
+			$getInput->post->removeAll();
 			$prevRequestMethod = $_SERVER['REQUEST_METHOD'] ?? null;
 			$_SERVER['REQUEST_METHOD'] = 'GET';
 			try {
-				return $entries->recordEditor()->render($spec, $this, $input);
+				return $entries->recordEditor()->render($spec, $this, $getInput);
 			} finally {
 				if ($prevRequestMethod === null) {
 					unset($_SERVER['REQUEST_METHOD']);
@@ -1305,8 +1316,7 @@ class ProcessNavigation extends ProcessReact implements Module
 	{
 		$user = $this->wire()->user;
 		if (
-			!$user instanceof User
-			|| !$user->id
+			!$user->id
 			|| $user->isGuest()
 			|| (
 				!$user->isSuperuser()

@@ -147,7 +147,7 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 				: ($targetPage instanceof Page ? ResolutionContext::resolvePageUrl($targetPage, $context->language) : '');
 
 			$treeOptions = [
-				'currentPage' => $targetPage,
+				'currentPage' => $targetPage ?? $this->navigation->wire()->pages->newNullPage(),
 				'currentUrl' => $currentUrl,
 			];
 			if ($context->language !== null) {
@@ -182,7 +182,10 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 				$options['includeCurrent'] = filter_var($request->query['include_current'], FILTER_VALIDATE_BOOLEAN);
 			}
 
-			$breadcrumbs = $this->navigation->breadcrumbs($targetPage, $options);
+			$breadcrumbs = $this->navigation->breadcrumbs(
+				$targetPage ?? $this->navigation->wire()->pages->newNullPage(),
+				$options
+			);
 
 			return new HeadlessResponse(200, [
 				'breadcrumbs' => $breadcrumbs->toArray(),

@@ -12,6 +12,7 @@ use ProcessWire\WireException;
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Entity\Uuid;
 use Totoglu\Entries\Language\EntryLanguageValue;
+use Totoglu\Entries\Schema\Blueprint;
 use Totoglu\Entries\Support\EntriesAccessPolicy;
 use Totoglu\Navigation\Entity\MenuDefinition;
 use Totoglu\Navigation\Entity\NodeType;
@@ -57,7 +58,7 @@ final class NodePayloadMapper extends Wire
 
 		$lockBit = $node->status & EntryItem::STATUS_LOCKED;
 		$unpublishedMask = EntryItem::STATUS_PUBLISHED | EntryItem::STATUS_UNPUBLISHED;
-		$node->status = ((($node->status & EntryItem::STATUS_UNPUBLISHED) !== 0)
+		$node->status = ((($node->status & (EntryItem::STATUS_UNPUBLISHED | EntryItem::STATUS_HIDDEN)) !== 0)
 			? $unpublishedMask
 			: EntryItem::STATUS_PUBLISHED) | $lockBit;
 
@@ -427,9 +428,9 @@ final class NodePayloadMapper extends Wire
 			}
 
 			$user = $this->wire()->user;
-			$blueprint = $candidateEntry->getBlueprint() ?? $this->entries->registry()->get($candidateEntry->type);
-			$canViewBlueprint = $blueprint === null
-				|| EntriesAccessPolicy::canAccessEmbeddedBlueprint($blueprint, $user, 'view', $this->entries);
+			$blueprint = $this->entries->registry()->get($candidateEntry->type);
+			$canViewBlueprint = $blueprint instanceof Blueprint
+				&& EntriesAccessPolicy::canAccessEmbeddedBlueprint($blueprint, $user, 'view', $this->entries);
 			if (
 				$canViewBlueprint
 				&& ($candidateEntry->isLive() || ($user->id > 0 && !$user->isGuest() && $this->entries->can($candidateEntry->type, 'view', $user)))

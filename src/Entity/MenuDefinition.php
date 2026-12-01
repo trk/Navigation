@@ -29,6 +29,7 @@ readonly class MenuDefinition implements \JsonSerializable
 		public string $source = 'yaml',
 		public string $entryId = '',
 		public string $sourceFile = '',
+		public bool $hasInvalidPermission = false,
 	) {
 	}
 
@@ -64,9 +65,12 @@ readonly class MenuDefinition implements \JsonSerializable
 
 		$includeHidden = (bool) ($data['includeHiddenPages'] ?? false);
 
-		$permission = isset($data['permission'])
-			? NavigationSelectorGuard::sanitizePermissionName($data['permission'])
+		$rawPermission = $data['permission'] ?? '';
+		$rawPermissionStr = is_scalar($rawPermission) ? trim((string) $rawPermission) : '';
+		$permission = $rawPermissionStr !== ''
+			? NavigationSelectorGuard::sanitizePermissionName($rawPermissionStr)
 			: '';
+		$hasInvalidPermission = $rawPermissionStr !== '' && $permission === '';
 
 		$fields = isset($data['fields']) && is_array($data['fields']) ? $data['fields'] : [];
 
@@ -83,6 +87,7 @@ readonly class MenuDefinition implements \JsonSerializable
 			source: $source,
 			entryId: $entryId,
 			sourceFile: $sourceFile,
+			hasInvalidPermission: $hasInvalidPermission,
 		);
 	}
 
@@ -125,10 +130,13 @@ readonly class MenuDefinition implements \JsonSerializable
 			: ($yamlMenu->includeHiddenPages ?? false);
 
 		$rawPermission = $item->get('permission');
-		$sanitizedPermission = NavigationSelectorGuard::sanitizePermissionName($rawPermission);
+		$rawPermissionStr = is_scalar($rawPermission) ? trim((string) $rawPermission) : '';
+		$sanitizedPermission = NavigationSelectorGuard::sanitizePermissionName($rawPermissionStr);
+		$hasInvalidDbPermission = $rawPermissionStr !== '' && $sanitizedPermission === '';
 		$permission = $sanitizedPermission !== ''
 			? $sanitizedPermission
-			: ($yamlMenu->permission ?? '');
+			: ($hasInvalidDbPermission ? '' : ($yamlMenu->permission ?? ''));
+		$hasInvalidPermission = $hasInvalidDbPermission || ($rawPermissionStr === '' && ($yamlMenu->hasInvalidPermission ?? false));
 
 		return new self(
 			handle: $handle,
@@ -143,6 +151,7 @@ readonly class MenuDefinition implements \JsonSerializable
 			source: $yamlMenu !== null ? 'hybrid' : 'db',
 			entryId: $item->id,
 			sourceFile: $yamlMenu->sourceFile ?? '',
+			hasInvalidPermission: $hasInvalidPermission,
 		);
 	}
 
@@ -204,7 +213,7 @@ readonly class MenuDefinition implements \JsonSerializable
 	}
 
 	/**
-	 * Return public-safe menu metadata for unauthenticated headless discovery endpoints.
+	 * Return public-safe menu metadata for unauthenticated public API discovery endpoints.
 	 *
 	 * @return array{
 	 *   handle: string,
