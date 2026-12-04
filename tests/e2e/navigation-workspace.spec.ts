@@ -19,12 +19,16 @@ async function selectModuleNavItem(page: Page, labelPattern: RegExp): Promise<vo
 		return;
 	}
 
-	const moreBtn = page.locator('#app [data-rw-module-nav] button', { hasText: /More/i }).first();
-	await expect(moreBtn).toBeVisible();
-	await moreBtn.click();
-	const overflowItem = page.locator('[data-rw-module-nav-menu] [role="menuitem"]', { hasText: labelPattern }).first();
-	await expect(overflowItem).toBeVisible();
-	await overflowItem.click();
+	const mobileTrigger = page.locator('#app [data-rw-mobile-menu-trigger]').first();
+	await expect(mobileTrigger).toBeVisible();
+	await mobileTrigger.click();
+	const drawerItem = page
+		.locator('#app [data-rw-mobile-drawer] [data-rw-module-nav] button, #app [data-rw-mobile-drawer] [data-rw-module-nav] a', {
+			hasText: labelPattern,
+		})
+		.first();
+	await expect(drawerItem).toBeVisible();
+	await drawerItem.click();
 }
 
 const E2E_MENUS = [
@@ -272,7 +276,9 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 		await expect(targetPageField).toBeVisible();
 		await targetPageField.getByRole('button', { name: /Select from Page Tree/i }).click();
 		await targetPageField.locator('button', { hasText: /^Home(\s*\(\d+\))?$/i }).first().click();
-		await drawerForm.locator('input[name="children_sort_field"]').first().fill('title');
+		const sortFieldControl = drawerForm.locator('[data-field-name="children_sort_field"]');
+		await sortFieldControl.locator('button[aria-label], [role="combobox"]').first().click();
+		await page.locator('[role="option"]', { hasText: /Title \(title\)/i }).first().click();
 		await drawerForm.locator('[data-field-name="children_sort_dir"] [data-rw-segment="desc"]').click();
 		await drawerForm.locator('input[name="title"]').first().fill('Dynamic Subpages');
 		await drawerForm.locator('[data-field-name="nav_section_advanced"] > button').click();
@@ -360,19 +366,42 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 		await page.getByRole('button', { name: 'Move Node Beta out one level' }).click();
 		await expect(betaRow).toHaveAttribute('data-nav-node-depth', '0');
 
-		// 2. Keyboard Grab-Move-Drop on Node Beta SortableHandle to move it above Node Alpha
-		const betaId = (await betaRow.getAttribute('data-nav-node-id')) || '';
-		const betaHandle = treeList.locator(`[data-rw-sortable-handle="${betaId}"]`);
-		await betaHandle.focus();
-		await page.keyboard.press('Space');
-		await page.keyboard.press('ArrowUp');
-		const reorderResp = page.waitForResponse(
-			(res) => res.url().includes('navigation') && res.request().method() === 'POST'
-		);
-		await page.keyboard.press('Space');
-		await reorderResp;
+		// 2. Keyboard Grab-Move-Drop: Escape cancels with 0 POSTs, multi-step Space+ArrowUp+ArrowUp+Space emits 1 POST
+		const gammaRow = treeList.locator('[data-nav-node-id]', { hasText: 'Node Gamma' }).first();
+		const gammaId = (await gammaRow.getAttribute('data-nav-node-id')) || '';
+		const gammaHandle = treeList.locator(`[data-rw-sortable-handle="${gammaId}"]`);
+		let reorderPostCount = 0;
+		const countReorderPost = (req: import('@playwright/test').Request) => {
+			if (req.url().includes('navigation') && req.method() === 'POST') {
+				reorderPostCount++;
+			}
+		};
+		page.on('request', countReorderPost);
+		try {
+			await gammaHandle.focus();
+			await page.keyboard.press('Space');
+			await page.keyboard.press('ArrowUp');
+			await page.keyboard.press('Escape');
+			await page.waitForTimeout(150);
+			expect(reorderPostCount).toBe(0);
+			expect(await treeList.locator('[data-nav-node-id]').last().textContent()).toContain('Node Gamma');
 
-		// Reload via Refresh button inside Actions dropdown and verify persisted order starts with Node Beta
+			await gammaHandle.focus();
+			await page.keyboard.press('Space');
+			await page.keyboard.press('ArrowUp');
+			await page.keyboard.press('ArrowUp');
+			expect(reorderPostCount).toBe(0);
+			const reorderResp = page.waitForResponse(
+				(res) => res.url().includes('navigation') && res.request().method() === 'POST'
+			);
+			await page.keyboard.press('Space');
+			await reorderResp;
+			expect(reorderPostCount).toBe(1);
+		} finally {
+			page.off('request', countReorderPost);
+		}
+
+		// Reload via Refresh button inside Actions dropdown and verify persisted order starts with Node Gamma
 		const refreshResp = page.waitForResponse(
 			(res) => res.url().includes('navigation') && res.request().method() === 'POST'
 		);
@@ -381,7 +410,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 		await refreshResp;
 		await expect(page.locator('[role="alert"]')).toContainText(/Navigation tree refreshed/i);
 		const firstRowText = await treeList.locator('[data-nav-node-id]').first().textContent();
-		expect(firstRowText).toContain('Node Beta');
+		expect(firstRowText).toContain('Node Gamma');
 
 		// 3. Row actions menu: Hide Item -> Hidden badge -> Show Item -> Duplicate -> ConfirmDialog Delete
 		const alphaRow = treeList.locator('[data-nav-node-id]', { hasText: /^.*Node Alpha(?! \(Copy\)).*$/ }).first();
@@ -728,14 +757,9 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 		`);
 
 		await page.goto(getAdminUrl('setup/navigation/'), { waitUntil: 'networkidle' });
-		const shellLayout = await page.locator('#app [data-rw-app-shell]').first().getAttribute('data-rw-shell-layout');
-		const headerLocator =
-			shellLayout === 'sidebar'
-				? page.locator('#app [data-rw-sidebar-header]').first()
-				: page.locator('#app [data-rw-module-header]').first();
-		if (shellLayout === 'sidebar') {
-			await expect(page.locator('#app [data-rw-sidebar]').first()).toBeVisible();
-		}
+		await expect(page.locator('#app [data-rw-app-shell][data-rw-shell-layout="sidebar"]').first()).toBeVisible();
+		const headerLocator = page.locator('#app [data-rw-sidebar-header]').first();
+		await expect(page.locator('#app [data-rw-sidebar]').first()).toBeVisible();
 		await expect(headerLocator).toBeVisible();
 		if ((await page.locator('#app [data-rw-module-nav]:visible').count()) > 0) {
 			await expect(page.locator('#app [data-rw-module-nav]:visible').first()).toBeVisible();
@@ -869,17 +893,10 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 
 		// 4. Standalone Full Workspace mode (?ws=1)
 		await page.goto(getAdminUrl('setup/navigation/?ws=1'), { waitUntil: 'networkidle' });
-		const fullShellLayout = await page.locator('#app [data-rw-app-shell]').first().getAttribute('data-rw-shell-layout');
-		if (fullShellLayout === 'sidebar') {
-			await expect(page.locator('#app [data-rw-sidebar]').first()).toBeVisible();
-			await expect(page.locator('#app [data-rw-sidebar-header]').first()).toBeVisible();
-		} else {
-			await expect(page.locator('#app [data-rw-global-bar]').first()).toBeVisible();
-			await expect(page.locator('#app [data-rw-module-header]').first()).toBeVisible();
-		}
-		if (fullShellLayout === 'sidebar' || (await page.locator('#app [data-rw-module-nav]:visible').count()) > 0) {
-			await expect(page.locator('#app [data-rw-module-nav]:visible').first()).toBeVisible();
-		}
+		await expect(page.locator('#app [data-rw-app-shell][data-rw-shell-layout="sidebar"]').first()).toBeVisible();
+		await expect(page.locator('#app [data-rw-sidebar]').first()).toBeVisible();
+		await expect(page.locator('#app [data-rw-sidebar-header]').first()).toBeVisible();
+		await expect(page.locator('#app [data-rw-module-nav]:visible').first()).toBeVisible();
 		await assertWcag21AaClean(page, 'Navigation Full Workspace Mode');
 
 		tracker.assertNoErrors();

@@ -101,9 +101,14 @@ final class LayeringScanner
 		'Sanity',
 		'Strapi',
 		'WordPress',
+		'ACF',
+		'Eloquent',
+		'Artisan',
+		'Blade',
 		'Tabler',
 		'Lucide',
 		'shadcn',
+		'Figma',
 		'Iconify',
 	];
 

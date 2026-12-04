@@ -825,3 +825,373 @@ test('Pass 1 audit locks: fail-closed invalid menu permission, unregistered entr
 		$nav->clearCache();
 	}
 });
+
+test('Production skill-audit regressions: L2 invalid permission cache, custom node_type preservation, UUID title leak, localized slug, non-scalar inputs, Schema.org BreadcrumbList, and dry-run parity', function (): void {
+	$pw = \ProcessWire\wire();
+	$nav = \ProcessWire\Navigation::instance();
+	$entries = $nav->entries();
+	$users = $pw->users;
+	$roles = $pw->roles;
+	$prevUser = $users->getCurrentUser();
+	$prevPage = $pw->page;
+	$suffix = substr(bin2hex(random_bytes(4)), 0, 6);
+	$yamlDir = $pw->config->paths->cache . 'nav_audit_yaml_' . $suffix . '/';
+	$yamlHandle = "yaml_perm_{$suffix}";
+	$menuHandle = "audit_prod_{$suffix}";
+	$entryBp = "nav_ent_{$suffix}";
+	$navOnlyRole = null;
+	$navOnlyUser = null;
+	$createdEntryIds = [];
+
+	try {
+		$navOnlyRole = $roles->add("nav_aud2_role_{$suffix}");
+		$navOnlyRole->addPermission('navigation');
+		$navOnlyRole->save();
+
+		$navOnlyUser = $users->add("nav_aud2_user_{$suffix}");
+		$navOnlyUser->pass = 'NavTestPass#987654';
+		$navOnlyUser->addRole($navOnlyRole);
+		$navOnlyUser->save();
+
+		// 1. P1 Security: YAML invalid permission persists across L2 WireCache hit
+		$pw->files->mkdir($yamlDir, true);
+		$pw->files->filePutContents(
+			$yamlDir . $yamlHandle . '.yaml',
+			"title: Restricted YAML Menu\npermission: '41'\nmaxDepth: 2\n"
+		);
+
+		$reg1 = new \Totoglu\Navigation\Schema\MenuRegistry($entries);
+		$pw->wire($reg1);
+		$reg1->addPath($yamlDir);
+		$firstDef = $reg1->get($yamlHandle);
+		expect($firstDef)->not->toBeNull()
+			->and($firstDef->hasInvalidPermission)->toBeTrue()
+			->and($firstDef->permission)->toBe('');
+
+		// Fresh MenuRegistry hits L2 WireCache (__file_discovery:*)
+		$reg2 = new \Totoglu\Navigation\Schema\MenuRegistry($entries);
+		$pw->wire($reg2);
+		$reg2->addPath($yamlDir);
+		$cachedDef = $reg2->get($yamlHandle);
+		expect($cachedDef)->not->toBeNull()
+			->and($cachedDef->hasInvalidPermission)->toBeTrue()
+			->and($cachedDef->permission)->toBe('')
+			->and($nav->canEditMenu($cachedDef, $navOnlyUser))->toBeFalse();
+
+		// 2. MenuDefinition::fromEntryItem() fail-closed hasInvalidPermission propagation
+		$validYaml = \Totoglu\Navigation\Entity\MenuDefinition::fromArray('demo', ['title' => 'Demo', 'permission' => 'navigation']);
+		$invalidYaml = \Totoglu\Navigation\Entity\MenuDefinition::fromArray('demo', ['title' => 'Demo', 'permission' => '41']);
+		$dbInvalidItem = $entries->create(\Totoglu\Navigation\Schema\NavigationBlueprints::TYPE_MENUS, [
+			'handle' => 'demo',
+			'title' => 'Demo',
+			'permission' => '41',
+		]);
+		$dbEmptyPermItem = $entries->create(\Totoglu\Navigation\Schema\NavigationBlueprints::TYPE_MENUS, [
+			'handle' => 'demo',
+			'title' => 'Demo',
+			'permission' => '',
+		]);
+		$mergedInvalidDb = \Totoglu\Navigation\Entity\MenuDefinition::fromEntryItem($dbInvalidItem, $validYaml);
+		$mergedInheritedInvalid = \Totoglu\Navigation\Entity\MenuDefinition::fromEntryItem($dbEmptyPermItem, $invalidYaml);
+		expect($mergedInvalidDb)->not->toBeNull()
+			->and($mergedInvalidDb->hasInvalidPermission)->toBeTrue()
+			->and($mergedInvalidDb->permission)->toBe('')
+			->and($mergedInheritedInvalid)->not->toBeNull()
+			->and($mergedInheritedInvalid->hasInvalidPermission)->toBeTrue()
+			->and($mergedInheritedInvalid->permission)->toBe('');
+
+		// 3. P1 Cross-Module Contract: custom NodeTargetResolverInterface node_type preserved across create/save/tree/export/import
+		$customType = 'custom-catalog-' . $suffix;
+		$nav->registerAdapter(new class($customType) implements \Totoglu\Navigation\Contracts\NodeTargetResolverInterface {
+			public function __construct(private readonly string $supportedType)
+			{
+			}
+
+			public function supports(string $nodeType): bool
+			{
+				return $nodeType === $this->supportedType;
+			}
+
+			public function resolve(
+				\Totoglu\Entries\Entity\EntryItem $rawNode,
+				\Totoglu\Navigation\Resolution\ResolutionContext $context,
+			): \Totoglu\Navigation\Resolution\ResolvedTarget {
+				return new \Totoglu\Navigation\Resolution\ResolvedTarget(
+					title: (string) ($rawNode->get('title') ?: 'Catalog Item'),
+					url: '/catalog/item/',
+					visible: true,
+					targetPublished: true,
+				);
+			}
+		});
+
+		$nav->saveMenu(['handle' => $menuHandle, 'title' => 'Audit Prod Menu', 'maxDepth' => 3]);
+		$customNode = $nav->createNode($menuHandle, [
+			'node_type' => $customType,
+			'title' => 'My Catalog',
+		]);
+		expect((string) $customNode->get('node_type'))->toBe($customType);
+		expect($nav->saveNode($customNode))->toBeTrue();
+
+		$reloadedCustom = $entries->get($customNode->id);
+		expect($reloadedCustom)->not->toBeNull()
+			->and((string) $reloadedCustom->get('node_type'))->toBe($customType);
+
+		$customTree = $nav->tree($menuHandle, ['noCache' => true]);
+		$customResolved = $customTree->findById($customNode->id);
+		expect($customResolved)->not->toBeNull()
+			->and($customResolved->type)->toBe($customType)
+			->and($customResolved->url)->toBe('/catalog/item/');
+
+		$exportedJson = $nav->exportJson($menuHandle);
+		$reimportStats = $nav->import($exportedJson, 'replace');
+		expect($reimportStats['nodes'])->toBe(1);
+		$reimportedTree = $nav->tree($menuHandle, ['noCache' => true]);
+		expect($reimportedTree->nodes()[0]->type)->toBe($customType)
+			->and($reimportedTree->nodes()[0]->url)->toBe('/catalog/item/');
+
+		// 3b. Pass-2 P2: NodeEditorFormBuilder preserves custom node_type across buildForm + populateFromInput + saveNode
+		$reimportedCustomItem = $entries->get($reimportedTree->nodes()[0]->id);
+		expect($reimportedCustomItem)->not->toBeNull();
+		$menuDefForDrawer = $nav->menu($menuHandle);
+		expect($menuDefForDrawer)->not->toBeNull();
+		$nodeBpForDrawer = $entries->registry()->get($menuDefForDrawer->nodeBlueprintName());
+		expect($nodeBpForDrawer)->not->toBeNull();
+		$drawerBuilder = new \Totoglu\Navigation\Support\NodeEditorFormBuilder($nav);
+		$pw->wire($drawerBuilder);
+		$customEditForm = $drawerBuilder->buildForm($reimportedCustomItem, $nodeBpForDrawer, $menuDefForDrawer, false);
+		$customTypeInput = $customEditForm->getChildByName('node_type');
+		expect($customTypeInput)->not->toBeNull()
+			->and((string) $customTypeInput->val())->toBe($customType);
+		$csrfName = (string) $pw->session->CSRF->getTokenName();
+		$csrfValue = (string) $pw->session->CSRF->getTokenValue();
+		$_POST[$csrfName] = $csrfValue;
+		$pw->input->post->set($csrfName, $csrfValue);
+		try {
+			$drawerErrors = $drawerBuilder->populateFromInput(
+				$reimportedCustomItem,
+				$nodeBpForDrawer,
+				$customEditForm,
+				$menuDefForDrawer,
+				[
+					$csrfName => $csrfValue,
+					'node_type' => $customType,
+					'title' => 'My Catalog Updated',
+					'icon' => 'compass',
+				]
+			);
+		} finally {
+			$pw->input->post->remove($csrfName);
+			unset($_POST[$csrfName]);
+		}
+		expect($drawerErrors)->toBe([])
+			->and((string) $reimportedCustomItem->get('node_type'))->toBe($customType);
+		expect($nav->saveNode($reimportedCustomItem))->toBeTrue();
+		$afterDrawerSave = $entries->get($reimportedCustomItem->id);
+		expect($afterDrawerSave)->not->toBeNull()
+			->and((string) $afterDrawerSave->get('node_type'))->toBe($customType)
+			->and((string) $afterDrawerSave->get('title'))->toBe('My Catalog Updated');
+
+		// 4. P2 Functional & Multi-Language: UUID title fallback suppressed + EntryLanguageValue slug resolved
+		$entries->registry()->register($entryBp, [
+			'title' => 'Audit Entries',
+			'kind' => 'collection',
+			'hidden' => false,
+			'fields' => [
+				'title' => ['type' => 'text', 'label' => 'Title'],
+				'slug' => ['type' => 'text', 'label' => 'Slug', 'useLanguages' => true],
+			],
+		]);
+
+		$untitledEntry = $entries->create($entryBp, ['title' => '']);
+		$untitledEntry->name = $untitledEntry->id;
+		$untitledEntry->status = \Totoglu\Entries\Entity\EntryItem::STATUS_PUBLISHED;
+		$entries->save($untitledEntry);
+		$createdEntryIds[] = $untitledEntry->id;
+
+		$untitledNode = $nav->createNode($menuHandle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $entryBp,
+			'target_entry_id' => $untitledEntry->id,
+		]);
+		$nav->saveNode($untitledNode);
+		expect(\Totoglu\Entries\Entity\Uuid::isValid((string) $untitledNode->get('title')))->toBeFalse();
+
+		$slugVal = new \Totoglu\Entries\Language\EntryLanguageValue();
+		$pw->wire($slugVal);
+		$slugVal->setLanguageValue('default', 'localized-slug-item');
+		$slugEntry = $entries->create($entryBp, ['title' => 'Localized Entry']);
+		$slugEntry->set('slug', $slugVal);
+		$slugEntry->name = 'fallback-name';
+		$slugEntry->status = \Totoglu\Entries\Entity\EntryItem::STATUS_PUBLISHED;
+		$entries->save($slugEntry);
+		$createdEntryIds[] = $slugEntry->id;
+
+		$slugNode = $nav->createNode($menuHandle, [
+			'node_type' => 'entry',
+			'target_entry_type' => $entryBp,
+			'target_entry_id' => $slugEntry->id,
+		]);
+		$nav->saveNode($slugNode);
+
+		$entryTree = $nav->tree($menuHandle, ['noCache' => true]);
+		$resolvedUntitled = $entryTree->findById($untitledNode->id);
+		$resolvedSlug = $entryTree->findById($slugNode->id);
+		expect($resolvedUntitled)->not->toBeNull()
+			->and($resolvedUntitled->title)->toBe('(Untitled Entry)')
+			->and($resolvedSlug)->not->toBeNull()
+			->and($resolvedSlug->url)->toBe("/{$entryBp}/localized-slug-item/");
+
+		// 5. P2 Security: Headless non-scalar query params (page_id[], prepend_home[], include_current[]) & handleTree isolation
+		if ($pw->modules->isInstalled('Headless')) {
+			$pw->modules->get('Headless');
+			$homeNode = $nav->createNode($menuHandle, [
+				'node_type' => 'page',
+				'target_page' => 1,
+				'title' => 'Home Link',
+			]);
+			$nav->saveNode($homeNode);
+
+			$pw->wire('page', $pw->pages->get(1));
+			$provider = new \Totoglu\Navigation\Integration\Headless\NavigationHeadlessProvider($nav);
+			$ctx = new \Totoglu\Headless\Context\TransformationContext();
+
+			$arrayReq = new \Totoglu\Headless\Http\HeadlessRequest('GET', '/navigation/breadcrumbs', query: [
+				'page_id' => ['999'],
+				'prepend_home' => ['1'],
+				'include_current' => ['0'],
+			]);
+			$arrayRes = $provider->handle('breadcrumbs', $arrayReq, $ctx);
+			expect($arrayRes->status)->toBe(200)
+				->and($arrayRes->data['breadcrumbs'] ?? null)->toBe([]);
+
+			$treeHomeReq = new \Totoglu\Headless\Http\HeadlessRequest('GET', "/navigation/{$menuHandle}", query: [
+				'page_id' => '1',
+			]);
+			$treeHomeRes = $provider->handle($menuHandle, $treeHomeReq, $ctx);
+			$homeNodesOk = array_values(array_filter(
+				(array) ($treeHomeRes->data['nodes'] ?? []),
+				static fn (mixed $n): bool => is_array($n) && ($n['id'] ?? '') === $homeNode->id
+			));
+			expect($treeHomeRes->status)->toBe(200)
+				->and($homeNodesOk)->toHaveCount(1)
+				->and($homeNodesOk[0]['isActive'] ?? null)->toBeTrue();
+
+			$treeForbiddenReq = new \Totoglu\Headless\Http\HeadlessRequest('GET', "/navigation/{$menuHandle}", query: [
+				'page_id' => '2',
+			]);
+			$treeForbiddenRes = $provider->handle($menuHandle, $treeForbiddenReq, $ctx);
+			$homeNodesForbidden = array_values(array_filter(
+				(array) ($treeForbiddenRes->data['nodes'] ?? []),
+				static fn (mixed $n): bool => is_array($n) && ($n['id'] ?? '') === $homeNode->id
+			));
+			expect($treeForbiddenRes->status)->toBe(200)
+				->and($homeNodesForbidden)->toHaveCount(1)
+				->and($homeNodesForbidden[0]['isActive'] ?? null)->toBeFalse()
+				->and($homeNodesForbidden[0]['isActiveTrail'] ?? null)->toBeFalse();
+		}
+
+		// 6. P2 Input Hardening: ProcessNavigation non-scalar InputfieldFileAjax without warnings
+		$proc = new \ProcessWire\ProcessNavigation();
+		$pw->wire($proc);
+		$proc->init();
+		$fakeInput = new \ProcessWire\WireInput();
+		$pw->wire($fakeInput);
+		$fakeInput->get->set('InputfieldFileAjax', ['1']);
+		$fakeInput->post->set('InputfieldFileAjax', ['1']);
+		$isAjaxRef = new \ReflectionMethod($proc, 'isAjaxUploadRequest');
+		$prevMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		try {
+			expect($isAjaxRef->invoke($proc, $fakeInput))->toBeFalse();
+		} finally {
+			if ($prevMethod === null) {
+				unset($_SERVER['REQUEST_METHOD']);
+			} else {
+				$_SERVER['REQUEST_METHOD'] = $prevMethod;
+			}
+		}
+
+		// 7. P3 Schema.org BreadcrumbList: userinfo prefix rejected, empty titles skipped, non-last passive '#' omitted, empty JSON-LD returns ''
+		$crumbs = new \Totoglu\Navigation\Entity\NavigationBreadcrumbs([
+			new \Totoglu\Navigation\Entity\BreadcrumbItem('Home', '/', false, 1),
+			new \Totoglu\Navigation\Entity\BreadcrumbItem('', '/empty/', false, 0),
+			new \Totoglu\Navigation\Entity\BreadcrumbItem('Section Heading', '#', false, 0),
+			new \Totoglu\Navigation\Entity\BreadcrumbItem('Current Page', '#', true, 0),
+		]);
+		$schemaUserinfo = $crumbs->toSchemaOrg('https://user:pass@example.com');
+		expect($schemaUserinfo['itemListElement'])->toHaveCount(2)
+			->and($schemaUserinfo['itemListElement'][0]['name'])->toBe('Home')
+			->and($schemaUserinfo['itemListElement'][0]['item'])->toBe('/')
+			->and($schemaUserinfo['itemListElement'][1]['position'])->toBe(2)
+			->and($schemaUserinfo['itemListElement'][1]['name'])->toBe('Current Page')
+			->and(array_key_exists('item', $schemaUserinfo['itemListElement'][1]))->toBeFalse();
+
+		$emptyTitleCrumbs = new \Totoglu\Navigation\Entity\NavigationBreadcrumbs([
+			new \Totoglu\Navigation\Entity\BreadcrumbItem('   ', '#', false, 0),
+		]);
+		expect($nav->markup()->renderJsonLd($emptyTitleCrumbs))->toBe('');
+
+		// 8. P3 Dry-run validation parity: import(dryRun: true) rejects invalid menu permission
+		$badImportPayload = [
+			'version' => 1,
+			'menus' => [
+				[
+					'menu' => [
+						'handle' => 'bad_dry_' . $suffix,
+						'title' => 'Bad Dry Run Menu',
+						'permission' => '41',
+					],
+					'nodes' => [],
+				],
+			],
+		];
+		expect(fn() => $nav->import($badImportPayload, 'upsert', true))
+			->toThrow(\ProcessWire\WireException::class, 'non-numeric ProcessWire permission name');
+
+		// 9. Pass-2 P2 Security: non-scalar permission fails closed in MenuDefinition::fromArray() and dry-run import
+		$nonScalarPermDef = \Totoglu\Navigation\Entity\MenuDefinition::fromArray('nonscalar_perm', [
+			'title' => 'Non-Scalar Permission Menu',
+			'permission' => ['navigation-admin'],
+		]);
+		expect($nonScalarPermDef->hasInvalidPermission)->toBeTrue()
+			->and($nonScalarPermDef->permission)->toBe('')
+			->and($nav->canEditMenu($nonScalarPermDef, $navOnlyUser))->toBeFalse();
+
+		$nonScalarImportPayload = [
+			'version' => 1,
+			'menus' => [
+				[
+					'menu' => [
+						'handle' => 'bad_arr_' . $suffix,
+						'title' => 'Bad Array Perm Menu',
+						'permission' => ['navigation-admin'],
+					],
+					'nodes' => [],
+				],
+			],
+		];
+		expect(fn() => $nav->import($nonScalarImportPayload, 'upsert', true))
+			->toThrow(\ProcessWire\WireException::class, 'non-numeric ProcessWire permission name');
+	} finally {
+		$pw->wire('page', $prevPage);
+		if ($prevUser && $prevUser->id) {
+			$users->setCurrentUser($prevUser);
+		}
+		$nav->deleteMenu($menuHandle, true);
+		foreach ($createdEntryIds as $eid) {
+			$entries->delete($eid);
+		}
+		$entries->purgeTypes([$entryBp]);
+		if (is_dir($yamlDir)) {
+			$pw->files->rmdir($yamlDir, true);
+		}
+		if ($navOnlyUser && $navOnlyUser->id) {
+			$users->delete($navOnlyUser, true);
+		}
+		if ($navOnlyRole && $navOnlyRole->id) {
+			$roles->delete($navOnlyRole);
+		}
+		$nav->clearCache();
+	}
+});
