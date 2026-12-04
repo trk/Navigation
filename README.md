@@ -1,15 +1,15 @@
 # Navigation (`ProcessWire\Navigation`)
 
-**Navigation** (`trk/processwire-navigation`) is a multi-menu, hierarchical navigation tree and Schema.org breadcrumb management module suite for ProcessWire. Menus can be defined declaratively in version-controlled YAML/PHP files (`site/navigation/*.yaml`) or managed in the database through `Setup > Navigation`, with support for up to 10 hierarchy levels, per-menu custom fields, localized node labels, automatic page lifecycle synchronization, and semantic HTML rendering (`MarkupNavigation`).
+`Navigation` (`trk/processwire-navigation`) is a multi-menu, hierarchical navigation tree and Schema.org breadcrumb module suite for ProcessWire. Menus live in version-controlled YAML/PHP files (`site/navigation/*.yaml`) or in the database through `Setup > Navigation`, supporting up to 10 nesting levels, per-menu custom fields, multi-language node labels, automatic page and entry cache invalidation, and semantic HTML rendering (`MarkupNavigation`).
 
-See [API.md](API.md) for complete public signatures and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layering boundaries, target adapters, and security guardrails.
+See [API.md](API.md) for complete public signatures and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layering boundaries, target adapters, and security rules.
 
 ## Requirements
 
 - **PHP:** `>= 8.4`
 - **ProcessWire:** `>= 3.0.271`
 - **Required Modules:** `Inertia`, `React`, `Entries`
-- **Optional CLI Integration:** `trk/processwire-console` (`vendor/bin/wire`) for `navigation:*` and `make:navigation` commands
+- **Optional CLI Integration:** `trk/processwire-console` (`php vendor/bin/wire`) for `navigation:*` and `make:navigation` commands
 
 ## Installation
 
@@ -19,15 +19,18 @@ php vendor/bin/wire module:refresh --json
 php vendor/bin/wire module:install --name=Navigation --json
 ```
 
-Installing `Navigation` automatically installs `MarkupNavigation` and `ProcessNavigation` (`Setup > Navigation`) and creates the `navigation` and `navigation-admin` permissions.
+> [!NOTE]
+> Installing `Navigation` automatically installs `MarkupNavigation` and `ProcessNavigation` (`Setup > Navigation`) and provisions the `navigation` and `navigation-admin` permissions.
 
 ## Quick Start
 
 ### 1. Define a Menu Schema (`site/navigation/main.yaml`)
 
+Starter examples are bundled in [examples/main.yaml](examples/main.yaml) and [examples/footer.yaml](examples/footer.yaml).
+
 ```yaml
 title: "Main Header Navigation"
-description: "Primary site navigation bar supporting promotional badges and icons."
+description: "Primary site navigation bar with promotional badges and icons."
 icon: menu-2
 maxDepth: 3
 cacheTtl: 3600
@@ -48,7 +51,7 @@ fields:
     inheritLanguage: true
 ```
 
-### 2. Render Menus & Breadcrumbs in Templates
+### 2. Render Menus and Breadcrumbs in Templates
 
 ```php
 <?php
@@ -57,6 +60,7 @@ declare(strict_types=1);
 
 namespace ProcessWire;
 
+/** @var ProcessWire $wire */
 /** @var Page $page */
 /** @var Sanitizer $sanitizer */
 /** @var Navigation $navigation */
@@ -89,18 +93,17 @@ foreach ($tree->nodes() as $node) {
 }
 ```
 
-## Admin Workspace & AppShell (`Setup > Navigation`)
+### 3. Manage Menus and Trees in `Setup > Navigation`
 
-`ProcessNavigation` (`extends ProcessReact`) exposes an AppShell React control plane integrated with `ProcessReactWorkspace`:
+`ProcessNavigation` (`extends ProcessReact`) renders an AppShell React workspace integrated with `ProcessReactWorkspace`:
 
-- **Menu Sidebar Navigation (`Navigation/Workspace`):** `AppShell` displays each permitted menu in `navItems` with its icon and live node count badge.
-- **Record Header & Actions:** Administrators have quick access to a primary **New Menu** (`./edit-menu/`) button and a single consolidated **Actions** dropdown containing **Menu Settings** (`./edit-menu/?handle=...`), **Refresh**, **Clear Cache**, and (with separator) **Import** (Workspace JSON Import dialog or `?import=1`), **Export JSON**, and **Export All**.
-- **Interactive Tree Builder:** Drag-and-drop / keyboard `SortableHandle` sorting (`reorderTree`) and inline row controls (`indent`, `outdent`, `toggleNode`, `duplicateNode`, `deleteNode`, `openEditNode`, `openCreateNode`) mutate the tree atomically inside a transaction, while `STATUS_LOCKED` nodes show a `Locked` badge and block drag/indent/outdent/toggle/delete/cascade-delete mutations.
-- **Slide-Over Node Drawer & `Entries/RecordEditor` Menu Settings:** Creating (`Add Link`, `Add Page Children`, `Add Heading`, `Add Divider`, `Add Text`) or editing nodes opens the canonical slide-over `Sheet` drawer (`ProcessNavigationDrawerNodeForm`), instantiating standalone virtual `InputfieldReactLink` (`target_link` projected to/from indexed columns by `NodePayloadMapper`), projecting `EntryEditorTabs` (`Content`, and `Settings` with `_entries_item_status` plus Danger Zone `_entries_delete_confirm` confirmation modal on saved items, `sluggable: false`) alongside `POST` `InputfieldFileAjax=1` uploads on custom YAML menu fields. Menu creation and settings (`./edit-menu/`) delegate to `$entries->recordEditor()` (`DualSourceRecordEditor` rendering `Entries/RecordEditor`) with revisions (`revisions: 10`), DB-only delete, YAML override support, and real-time co-editor `EditPresenceBanner` notifications.
+- **Categorized Menu Sidebar and Actions:** Each permitted menu appears under the **Menus** sidebar section with its icon and live node count, while administrators (`navigation-admin`) also see the **Manage** section (**New Menu** and **Import JSON**) across both the Workspace and Menu Settings screens, plus an **Actions** dropdown with **Menu Settings**, **Refresh**, **Clear Cache**, **Import** (JSON modal or `?import=1`), **Export JSON**, and **Export All**.
+- **Interactive Tree Builder:** Drag-and-drop and buffered keyboard reordering (`Space` to grab, `Arrow` keys to move, `Space` to commit in one request, `Escape` to cancel) run alongside inline row controls (`indent`, `outdent`, `toggleNode`, `duplicateNode`, `deleteNode`) guarded by a single-flight action lock and WCAG focus restoration (including across drawer saves and deletes). `STATUS_LOCKED` nodes display a `Locked` badge and block drag, indent, outdent, toggle, and delete mutations.
+- **Node Drawer and Menu Settings:** Adding or editing nodes opens the right-side `Sheet` drawer (`ProcessNavigationDrawerNodeForm`) with a virtual `InputfieldReactLink` control (`target_link`), searchable `combobox` for `children_sort_field`, `EntryEditorTabs` (`Content` and `Settings` with Danger Zone delete on saved items), and `POST` `InputfieldFileAjax=1` uploads for custom YAML fields. Menu creation and settings (`./edit-menu/`) delegate to `Entries` `DualSourceRecordEditor` with 10-version revision history, YAML override support, DB-only deletion, and co-editor `EditPresenceBanner` notifications.
 
 ## Configuration
 
-Menu definitions (`site/navigation/{handle}.yaml` or database collection `navigation-menus`) support:
+Menu definitions (`site/navigation/{handle}.yaml` or database collection `navigation-menus`) accept these settings:
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
@@ -111,22 +114,24 @@ Menu definitions (`site/navigation/{handle}.yaml` or database collection `naviga
 | `maxDepth` | `int` | `3` | Maximum nesting levels allowed in this menu (`1..10`). |
 | `cacheTtl` | `int` | `3600` | `WireCache` lifetime in seconds for resolved trees (`0` disables persistent caching). |
 | `includeHiddenPages` | `bool` | `false` | Whether nodes targeting `Page::statusHidden` pages remain visible on the frontend. |
-| `permission` | `string` | `''` | Optional ProcessWire permission name required to edit items in this menu. |
+| `permission` | `string` | `''` | Optional non-numeric ProcessWire permission required to edit items in this menu (invalid names fail closed). |
 | `fields` | `array` | `[]` | Optional custom `Entries` field definitions attached to nodes of this menu (`navigation-node-{handle}`). |
 
-### Built-in Node Types (`node_type`) & Target Adapters
+### Built-in Node Types (`node_type`) and Target Adapters
 
-Navigation nodes support multi-language `title` and `description` fields, an optional root-level (`depth === 0`) `panel_handle` supplied via `Navigation::panelOptions` hooks, and five built-in target adapters:
+Nodes support multi-language `title` and `description` fields, an optional root-level (`depth === 0`) `panel_handle` populated via `Navigation::panelOptions` hooks, custom `NodeTargetResolverInterface` adapters, and five built-in adapters:
 
 - **`page` (`PageTargetAdapter`):** Links to a ProcessWire `Page` with localized title inheritance, optional `override_title`, `?query#hash` URL suffix, and automatic `sync_status` visibility tracking.
-- **`url` (`UrlTargetAdapter`):** Custom internal, external, `#anchor`, `mailto:`, or `tel:` links sanitized by `NavigationSelectorGuard`.
-- **`entry` (`EntryTargetAdapter`):** Links to a `Entries` `EntryItem` (rejecting internal `hidden`/internal types) with localized title inheritance and `Blueprint::formatPreviewUrl()` resolution.
-- **`passive` (`PassiveTargetAdapter`):** Non-clickable section headings (`heading`), `<li role="separator">` dividers (`divider`), or plain text items (`text`).
-- **`children` (`PageChildrenTargetAdapter`):** Dynamically expands child `Page` items under `target_page` (or splices siblings inline when `children_inline=true`), with allowlisted `children_sort_field`, `children_sort_dir` (`asc` | `desc`), and clamped `children_limit` (`1..100`).
+- **`url` (`UrlTargetAdapter`):** Custom internal, external, `#anchor`, `mailto:`, or `tel:` links sanitized by `NavigationSelectorGuard` (blocking dangerous schemes, protocol-relative URLs, `@` userinfo, backslashes, and missing hosts).
+- **`entry` (`EntryTargetAdapter`):** Links to a standalone collection `Entries` `EntryItem` (`kind === 'collection'`, `page_id === 0`, `depth === 0`), failing closed on internal, unregistered, or unviewable blueprints and resolving `Blueprint::formatPreviewUrl()` or localized `slug` values.
+- **`passive` (`PassiveTargetAdapter`):** Non-clickable section headings (`heading`), `<li role="separator">` dividers (`divider`, cannot have children), or plain text items (`text`).
+- **`children` (`PageChildrenTargetAdapter`):** Dynamically expands child `Page` items under `target_page` (or splices siblings inline when `children_inline=true`), enforcing `FieldtypePassword` and `Field::$useRoles` sort-field checks, `children_sort_dir` (`asc` or `desc`), and `children_limit` (`1..100`).
 
 ## Hooks & Events
 
-All primary service and rendering methods are hookable: `Navigation::tree`, `Navigation::breadcrumbs`, `Navigation::render`, `Navigation::renderBreadcrumbs`, `Navigation::renderJsonLd`, `Navigation::saveMenu`, `Navigation::deleteMenu`, `Navigation::createNode`, `Navigation::saveNode`, `Navigation::moveNode`, `Navigation::indentNode`, `Navigation::outdentNode`, `Navigation::moveNodeSibling`, `Navigation::reorderTree`, `Navigation::duplicateNode`, `Navigation::deleteNode`, `Navigation::clearCache`, `Navigation::export`, `Navigation::exportJson`, `Navigation::import`, `Navigation::dispatchEvent`, `Navigation::panelOptions`, `MarkupNavigation::renderTree`, `MarkupNavigation::renderBreadcrumbs`, and `MarkupNavigation::renderJsonLd`.
+Primary service and rendering methods are hookable: `Navigation::tree`, `Navigation::breadcrumbs`, `Navigation::render`, `Navigation::renderBreadcrumbs`, `Navigation::renderJsonLd`, `Navigation::saveMenu`, `Navigation::deleteMenu`, `Navigation::createNode`, `Navigation::saveNode`, `Navigation::moveNode`, `Navigation::indentNode`, `Navigation::outdentNode`, `Navigation::moveNodeSibling`, `Navigation::reorderTree`, `Navigation::duplicateNode`, `Navigation::deleteNode`, `Navigation::clearCache`, `Navigation::export`, `Navigation::exportJson`, `Navigation::import`, `Navigation::dispatchEvent`, `Navigation::panelOptions`, `MarkupNavigation::renderTree`, `MarkupNavigation::renderBreadcrumbs`, and `MarkupNavigation::renderJsonLd`.
+
+External modules with `'autoload' => false` can declare `'navigationHooks' => ['Navigation::panelOptions']` (or `true`) in `getModuleInfo()` so `Navigation` loads them lazily on first matching hook call.
 
 ```php
 <?php
@@ -135,6 +140,7 @@ declare(strict_types=1);
 
 namespace ProcessWire;
 
+/** @var ProcessWire $wire */
 $wire->addHookAfter('Navigation::dispatchEvent', function (HookEvent $event): void {
 	$eventName = (string) $event->arguments(0);
 	/** @var array<string, mixed> $data */
@@ -147,28 +153,33 @@ $wire->addHookAfter('Navigation::dispatchEvent', function (HookEvent $event): vo
 });
 ```
 
-## CLI Integration (`vendor/bin/wire`)
+### Optional Headless REST Integration (`src/Integration/Headless/`)
+
+When `Headless` is installed, `Navigation` declares `'headlessProviders' => ['navigation']` and mounts:
+- `GET /api/v1/navigation` (sanitized metadata via `MenuDefinition::toPublicArray()`, omitting internal permission, blueprint, cache TTL, hidden-page flags, source, entry ID, and sensitive/role-restricted custom fields)
+- `GET /api/v1/navigation/breadcrumbs` and `GET /api/v1/navigation/{handle}/breadcrumbs` (isolating missing or forbidden `page_id`/`path` queries with `newNullPage()`)
+- `GET /api/v1/navigation/{handle}` (resolved public tree)
+- `POST /api/v1/navigation/{handle}/reorder` (flat `{"nodes": [...]}` payload requiring an authenticated principal, `navigation:write` scope, and `canEditMenu()`)
+
+Lifecycle events (`navigation.saved`, `navigation.reordered`, `navigation.deleted`) forward automatically as Headless webhooks.
+
+## CLI Integration
+
+Run CLI commands through `php vendor/bin/wire`:
 
 | Command | Arguments & Options | Description |
 |---|---|---|
-| `navigation:list` | `[--json]` | List all registered menus, sources (`yaml`, `db`, `hybrid`), max depth, cache TTL, and node counts. |
-| `make:navigation` | `<handle> [--title=...] [--max-depth=3] [--icon=menu-2] [--db] [--dry-run] [--force] [--json]` | Scaffold `site/navigation/<handle>.yaml` or create a database-backed menu. |
-| `navigation:clear` | `[--menu=<handle>] [--json]` | Clear L1 in-memory, `WireCache`, and menu registry caches for one or all menus. |
-| `navigation:export` | `[path] [--menu=<handle>] [--stdout] [--json]` | Export one or all menus and hierarchical node trees to portable JSON. |
-| `navigation:import` | `<path> [--mode=upsert\|replace\|skip] [--dry-run] [--force] [--json]` | Import menus and node trees from JSON (`--mode=replace` non-interactively or with `--json` requires `--force`; max 10 MB). |
+| `php vendor/bin/wire navigation:list` | `[--json]` | List registered menus, sources (`yaml`, `db`, `hybrid`), max depth, cache TTL, and node counts. |
+| `php vendor/bin/wire make:navigation` | `<handle> [--title=...] [--max-depth=3] [--icon=menu-2] [--db] [--dry-run] [--force] [--json]` | Scaffold `site/navigation/<handle>.yaml` or create a database-backed menu (`--force` updates existing). |
+| `php vendor/bin/wire navigation:clear` | `[--menu=<handle>] [--json]` | Clear L1 in-memory, `WireCache`, and menu registry caches for one or all menus. |
+| `php vendor/bin/wire navigation:export` | `[path] [--menu=<handle>] [--stdout] [--json]` | Export one or all menus and hierarchical node trees to portable JSON. |
+| `php vendor/bin/wire navigation:import` | `<path> [--mode=upsert\|replace\|skip] [--dry-run] [--force] [--json]` | Import menus and node trees from JSON (up to 10 MB, 500 menus, 5,000 nodes per menu, 20,000 total). |
 
-## Optional Sibling Integrations (`src/Integration/*`)
-
-- **`Headless` (`src/Integration/Headless/Integration.php` & `NavigationHeadlessProvider`):** When `Headless` is installed, automatically exposes `GET /api/v1/navigation` (public metadata via `MenuDefinition::toPublicArray()`, omitting internal `permission`, `nodeBlueprint`, `source`, and `entryId`), `/api/v1/navigation/breadcrumbs`, `/api/v1/navigation/{handle}`, `/api/v1/navigation/{handle}/breadcrumbs`, and `POST /api/v1/navigation/{handle}/reorder` (flat `nodes` array with authenticated principal + `navigation:write` + `canEditMenu()`), and forwards `navigation.saved`, `navigation.reordered`, and `navigation.deleted` events as webhooks.
+> [!WARNING]
+> Running `php vendor/bin/wire navigation:import <path> --mode=replace` deletes existing nodes in imported menus before writing. In non-interactive shells or with `--json`, `--force` (or `--dry-run`) is required or the command returns `CONFIRMATION_REQUIRED`.
 
 ## Security & Permissions
 
-- **RBAC Permissions & Guest Rejection:**
-  - `navigation`: Access `Setup > Navigation` and edit nodes in menus permitted to the user's role.
-  - `navigation-admin`: Create, edit, import, export, and delete menu definitions.
-  - Per-menu `permission`: Enforced via `NavigationSelectorGuard::sanitizePermissionName()`, rejecting numeric strings (`ctype_digit`) and verifying resolved `Permission->name`. Guest users are blocked across admin, workspace, and write endpoints.
-- **URL, Attribute, System Page & Selector Hardening (`NavigationSelectorGuard`):**
-  - Blocks dangerous URI schemes (`javascript:`, `data:`, `vbscript:`) and protocol-relative (`//`, `/\`) targets even under iterative HTML-entity encoding.
-  - Allowlists custom HTML attributes (`class`, `id`, `title`, `target`, `rel`, `lang`, `hreflang`, `download`, `aria-*`, and `data-*` minus `data-hx-*` and `data-x-*`) and enforces `rel="noopener noreferrer"` on external `_blank` links.
-  - Blocks admin root, trash root, 404 page, admin descendants, `FORBIDDEN_TEMPLATES` (`admin`, `user`, `role`, `permission`, `language`), and `Template::flagSystem` templates via `isAllowedNavigationPage()`, blocks internal `hidden`/internal entry targets in `EntryTargetAdapter`, and compiles allowlisted selectors in `compileChildrenSelector()`.
-  - Enforces `!is_link()` + `realpath()` directory containment on `site/navigation/` discovery and exports/imports, `$session->CSRF` checks on state-changing POST actions, and 10 MB import caps (`NavigationPorter::MAX_IMPORT_BYTES`).
+- **RBAC and Fail-Closed Menu Permissions:** `navigation` grants workspace access for permitted menus; `navigation-admin` grants schema creation, editing, import, export, and deletion. Per-menu `permission` values reject numeric strings (`ctype_digit`) via `NavigationSelectorGuard::sanitizePermissionName()`, persist `hasInvalidPermission = true` across L2 `WireCache`, and fail closed on `canEditMenu()`, `saveMenu()`, and `import()` (including `--dry-run`). Guest users are blocked across admin, workspace, and write endpoints.
+- **URL, Attribute, Entity and Selector Hardening:** `NavigationSelectorGuard` iteratively decodes URLs to block `javascript:`, `data:`, `vbscript:`, protocol-relative (`//`, `/\`), `@` userinfo, backslashes, and missing hosts. Custom attributes are allowlisted (`class`, `id`, `title`, `target`, `rel`, `lang`, `hreflang`, `download`, `aria-*`, and `data-*` minus `data-hx-*` and `data-x-*`), and all non-passive `_blank` links enforce `rel="noopener noreferrer"`. System/admin/trash/404 pages, `FORBIDDEN_TEMPLATES`, `Template::flagSystem` templates, internal/non-standalone entries, and non-viewable `FieldtypePassword` / `Field::$useRoles` sort fields are blocked.
+- **Filesystem, CSRF, Trash and Import Bounds:** YAML discovery and CLI file I/O enforce `!is_link()` and `realpath()` directory containment. State-changing workspace actions verify `$session->CSRF`, respect `$config->demo`, reject moving menus to `STATUS_TRASH`, reject non-scalar query/POST arrays cleanly, and enforce `NavigationPorter` caps (10 MB, 500 menus, 5,000 nodes/menu, 20,000 nodes total).
