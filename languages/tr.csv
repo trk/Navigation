@@ -7,6 +7,7 @@ Completed,Tamamlandı,,site/modules/Navigation/ProcessNavigation.module.php,07ca
 "No Navigation Menus","Navigasyon Menüsü Yok",,site/modules/Navigation/ProcessNavigation.module.php,2cfda5076589c76a4136a4f5d49932e5
 "Create your first navigation menu to manage header, footer, or sidebar links.","Üst bilgi, alt bilgi veya kenar çubuğu bağlantılarını yönetmek için ilk navigasyon menünüzü oluşturun.",,site/modules/Navigation/ProcessNavigation.module.php,274a522891e1e8ca326a77007f9753ae
 Dismiss,Kapat,,site/modules/Navigation/ProcessNavigation.module.php,c8a59e7135a20b362f9c768b09454fdb
+"Unable to reach the server. Please check your connection and try again.","Sunucuya ulaşılamadı. Lütfen bağlantınızı kontrol edip tekrar deneyin.",,site/modules/Navigation/ProcessNavigation.module.php,e5d0723af3a844284681cfbf9b98e9a1
 Menus,Menüler,,site/modules/Navigation/ProcessNavigation.module.php,06145a21dcec7395085b033e6e169b61
 Manage,Yönet,,site/modules/Navigation/ProcessNavigation.module.php,34e34c43ec6b943c10a3cc1a1a16fb11
 Refresh,Yenile,,site/modules/Navigation/ProcessNavigation.module.php,63a6a88c066880c5ac42394a22803ca6
@@ -98,6 +99,8 @@ Source,Kaynak,,site/modules/Navigation/ProcessNavigation.module.php,f31bbdd1b3e8
 "Menu handle is required.","Menü tanımlayıcısı (handle) zorunludur.",,site/modules/Navigation/ProcessNavigation.module.php,96bef0ffd357fafaf9b9da88c6fd16c2
 "File-backed menu handles cannot be renamed here.","Dosya tabanlı menü tanımlayıcıları buradan yeniden adlandırılamaz.",,site/modules/Navigation/ProcessNavigation.module.php,9b4fd679bef4464be1f097f2e8beeff7
 "A navigation menu with this handle already exists.","Bu tanımlayıcıya sahip bir navigasyon menüsü zaten mevcut.",,site/modules/Navigation/ProcessNavigation.module.php,9e86d8b3e7a123598f4d9cf61fc5dc70
+"Failed to save navigation menu. Please try again.","Gezinme menüsü kaydedilemedi. Lütfen tekrar deneyin.",,site/modules/Navigation/ProcessNavigation.module.php,c601c5388dcc28e36463b7dfff01428a
+"Failed to delete navigation menu. Please try again.","Gezinme menüsü silinemedi. Lütfen tekrar deneyin.",,site/modules/Navigation/ProcessNavigation.module.php,4862d932706e2630e351bd3dc433d08e
 Overview,"Genel Bakış",,site/modules/Navigation/ProcessNavigation.module.php,3b878279a04dc47d60932cb294d96259
 "Import JSON payload exceeds the 10 MB maximum size limit.","İçe aktarılan JSON verisi 10 MB azami boyut sınırını aşıyor.",,site/modules/Navigation/ProcessNavigation.module.php,20ef9b5ec8049a80d4bd4b030fc17a09
 "Imported %d menu(s), %d node(s) (%d skipped).","%d menü, %d düğüm içe aktarıldı (%d atlandı).",,site/modules/Navigation/ProcessNavigation.module.php,89db5de7ec23cccbe6c4680b67c2124c

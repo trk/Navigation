@@ -7,6 +7,7 @@ Completed,Terminé,,site/modules/Navigation/ProcessNavigation.module.php,07ca505
 "No Navigation Menus","Aucun menu de navigation",,site/modules/Navigation/ProcessNavigation.module.php,2cfda5076589c76a4136a4f5d49932e5
 "Create your first navigation menu to manage header, footer, or sidebar links.","Créez votre premier menu de navigation pour gérer les liens d’en-tête, de pied de page ou de barre latérale.",,site/modules/Navigation/ProcessNavigation.module.php,274a522891e1e8ca326a77007f9753ae
 Dismiss,Fermer,,site/modules/Navigation/ProcessNavigation.module.php,c8a59e7135a20b362f9c768b09454fdb
+"Unable to reach the server. Please check your connection and try again.","Impossible de joindre le serveur. Veuillez vérifier votre connexion et réessayer.",,site/modules/Navigation/ProcessNavigation.module.php,e5d0723af3a844284681cfbf9b98e9a1
 Menus,Menus,,site/modules/Navigation/ProcessNavigation.module.php,06145a21dcec7395085b033e6e169b61
 Manage,Gérer,,site/modules/Navigation/ProcessNavigation.module.php,34e34c43ec6b943c10a3cc1a1a16fb11
 Refresh,Actualiser,,site/modules/Navigation/ProcessNavigation.module.php,63a6a88c066880c5ac42394a22803ca6
@@ -98,6 +99,8 @@ Source,Source,,site/modules/Navigation/ProcessNavigation.module.php,f31bbdd1b3e8
 "Menu handle is required.","L’identifiant du menu est obligatoire.",,site/modules/Navigation/ProcessNavigation.module.php,96bef0ffd357fafaf9b9da88c6fd16c2
 "File-backed menu handles cannot be renamed here.","Les identifiants de menu définis par fichier ne peuvent pas être renommés ici.",,site/modules/Navigation/ProcessNavigation.module.php,9b4fd679bef4464be1f097f2e8beeff7
 "A navigation menu with this handle already exists.","Un menu de navigation avec cet identifiant existe déjà.",,site/modules/Navigation/ProcessNavigation.module.php,9e86d8b3e7a123598f4d9cf61fc5dc70
+"Failed to save navigation menu. Please try again.","Échec de l'enregistrement du menu de navigation. Veuillez réessayer.",,site/modules/Navigation/ProcessNavigation.module.php,c601c5388dcc28e36463b7dfff01428a
+"Failed to delete navigation menu. Please try again.","Échec de la suppression du menu de navigation. Veuillez réessayer.",,site/modules/Navigation/ProcessNavigation.module.php,4862d932706e2630e351bd3dc433d08e
 Overview,"Vue d’ensemble",,site/modules/Navigation/ProcessNavigation.module.php,3b878279a04dc47d60932cb294d96259
 "Import JSON payload exceeds the 10 MB maximum size limit.","Les données JSON importées dépassent la limite maximale de 10 Mo.",,site/modules/Navigation/ProcessNavigation.module.php,20ef9b5ec8049a80d4bd4b030fc17a09
 "Imported %d menu(s), %d node(s) (%d skipped).","%d menu(s), %d nœud(s) importé(s) (%d ignoré(s)).",,site/modules/Navigation/ProcessNavigation.module.php,89db5de7ec23cccbe6c4680b67c2124c
