@@ -87,6 +87,7 @@ test('ProcessNavigation::translations() returns the static UI catalog across all
 
 	expect($flattened)->toMatchArray([
 		'workspace.title' => 'Navigation',
+		'workspace.networkError' => 'Unable to reach the server. Please check your connection and try again.',
 		'sidebar.menus' => 'Menus',
 		'sidebar.manage' => 'Manage',
 		'actions.refresh' => 'Refresh',

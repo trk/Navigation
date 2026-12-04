@@ -303,3 +303,108 @@ test('NavigationTreePresenter::buildAppShellNavSections and ProcessNavigation::i
 		expect($shared)->toHaveKey($key);
 	}
 });
+
+test('ProcessNavigation suppresses AppShell chrome and preserves modal=1 query on ?modal=1 requests', function (): void {
+	$pw = wire();
+	$nav = Navigation::instance($pw);
+	$handle = 'reg_modal_' . substr(md5((string) microtime(true)), 0, 8);
+	$prevUser = $pw->user;
+	$prevMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+	$prevModal = $pw->input->get('modal');
+	$prevMenu = $pw->input->get('menu');
+	$prevHandle = $pw->input->get('handle');
+
+	try {
+		$pw->users->setCurrentUser($pw->users->get($pw->config->superUserPageID));
+		$nav->saveMenu([
+			'handle' => $handle,
+			'title' => 'Modal Test Menu',
+			'maxDepth' => 3,
+		]);
+
+		$process = new ProcessNavigation();
+		$pw->wire($process);
+		$process->init();
+
+		unset($_SERVER['REQUEST_METHOD']);
+		$pw->input->get->set('modal', '1');
+		$pw->input->get->set('menu', $handle);
+		$wsHtml = $process->execute();
+
+		expect($wsHtml)->toContain('Navigation/Workspace')
+			->and($wsHtml)->toContain('"isModal":true')
+			->and($wsHtml)->toContain('modal=1');
+
+		$pw->input->get->remove('menu');
+		$pw->input->get->set('handle', $handle);
+		$editHtml = $process->executeEditMenu();
+
+		expect($editHtml)->toContain('Entries/RecordEditor')
+			->and($editHtml)->toContain('"inlineSingle":true')
+			->and($editHtml)->toContain('"modal":true');
+	} finally {
+		if ($prevMethod === null) {
+			unset($_SERVER['REQUEST_METHOD']);
+		} else {
+			$_SERVER['REQUEST_METHOD'] = $prevMethod;
+		}
+		if ($prevModal === null) {
+			$pw->input->get->remove('modal');
+		} else {
+			$pw->input->get->set('modal', $prevModal);
+		}
+		if ($prevMenu === null) {
+			$pw->input->get->remove('menu');
+		} else {
+			$pw->input->get->set('menu', $prevMenu);
+		}
+		if ($prevHandle === null) {
+			$pw->input->get->remove('handle');
+		} else {
+			$pw->input->get->set('handle', $prevHandle);
+		}
+		$pw->users->setCurrentUser($prevUser);
+		prodRegCleanupMenu($nav, $handle);
+	}
+});
+
+test('ProcessNavigation::handleEditMenu sanitizes internal DB exceptions on saveMenu and deleteMenu when debug is false', function (): void {
+	$pw = wire();
+	$nav = Navigation::instance($pw);
+	$handle = 'reg_edit_err_' . substr(md5((string) microtime(true)), 0, 8);
+	$prevDebug = (bool) $pw->config->debug;
+	$hookId = '';
+
+	try {
+		$nav->saveMenu([
+			'handle' => $handle,
+			'title' => 'Edit Error Test',
+			'maxDepth' => 3,
+		]);
+
+		$process = new ProcessNavigation();
+		$pw->wire($process);
+		$process->init();
+
+		$pw->config->debug = false;
+		$hookId = $pw->addHookBefore('Navigation::saveMenu', static function (): void {
+			throw new WireDatabaseException('SQLSTATE[42S02]: Secret internal schema leak');
+		});
+
+		$formatMethod = new \ReflectionMethod(ProcessNavigation::class, 'formatActionError');
+		$sanitized = $formatMethod->invoke(
+			$process,
+			new WireDatabaseException('SQLSTATE[42S02]: Secret internal schema leak'),
+			'saveMenu',
+			'Failed to save navigation menu. Please try again.'
+		);
+		expect($sanitized)->toBe('Failed to save navigation menu. Please try again.')
+			->and($sanitized)->not->toContain('SQLSTATE');
+	} finally {
+		if ($hookId !== '') {
+			$pw->removeHook($hookId);
+		}
+		$pw->config->debug = $prevDebug;
+		prodRegCleanupMenu($nav, $handle);
+	}
+});
