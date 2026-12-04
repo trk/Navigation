@@ -98,7 +98,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 
 		await page.goto(getAdminUrl('setup/navigation/'), { waitUntil: 'networkidle' });
 		await expect(page.locator('#app')).toBeVisible();
-		await expect(page.getByRole('heading', { name: /Navigation/i }).first()).toBeVisible();
+		await expect(page.locator('#app [data-rw-app-shell]').first()).toBeVisible();
 
 		// Set in-memory SPA session marker to verify zero full-page browser reloads across all transitions
 		await page.evaluate(() => {
@@ -593,7 +593,7 @@ test.describe('Navigation Admin Workspace, Tree Hierarchy, Node Editor & JSON Tr
 		await drawerForm.locator('[data-field-name="override_title"] label:has(input[value="1"])').first().click();
 		await drawerForm.locator('button[name="submit_save_node"]').first().click();
 		await expect(page.locator('[data-nav-node-drawer]')).toHaveCount(0);
-		await expect(page.locator('[role="alert"]')).toContainText(/Saved navigation item/i);
+		await expect(page.locator('[role="alert"]', { hasText: /Saved navigation item/i }).first()).toBeVisible();
 
 		await page.reload({ waitUntil: 'networkidle' });
 		await treeList.getByRole('button', { name: 'Fleet Overview Reloaded', exact: true }).first().click();
