@@ -95,6 +95,7 @@ interface NodeDrawerState {
 interface NavigationWorkspaceProps {
 	workspace?: WorkspaceSharedContext;
 	title?: string;
+	isModal?: boolean;
 	canAdmin?: boolean;
 	canEdit?: boolean;
 	baseUrl?: string;
@@ -227,6 +228,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 	const [pendingDiscardDrawer, setPendingDiscardDrawer] = useState<boolean>(false);
 	const [dismissedFlashError, setDismissedFlashError] = useState<boolean>(false);
 	const [dismissedFlashMessage, setDismissedFlashMessage] = useState<boolean>(false);
+	const [localTransportError, setLocalTransportError] = useState<string>('');
 
 	const [importDialogOpen, setImportDialogOpen] = useState<boolean>(
 		Boolean(props.initialImportOpen || props.importError)
@@ -342,6 +344,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		setPendingDeleteNode(null);
 		setPendingDiscardDrawer(false);
 		setIsDrawerDirty(false);
+		setLocalTransportError('');
 		setLocalCreateDrawer({ open: false, mode: 'link', parentId: '', revision: 0 });
 		setServerDrawerDismissed(false);
 		clearDrawerTopTabStorage();
@@ -391,11 +394,14 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 	useEffect(() => {
 		setDismissedFlashError(false);
 		setDismissedFlashMessage(false);
+		setLocalTransportError('');
 		if (props.importError) {
 			setDismissedServerImportError(false);
 			setImportDialogOpen(true);
 		} else if (props.initialImportOpen) {
 			setImportDialogOpen(true);
+		} else {
+			setImportDialogOpen(false);
 		}
 	}, [props]);
 
@@ -414,11 +420,23 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		}
 		pendingActionRef.current = true;
 		let failed = false;
-		const notifyFailure = () => {
+		const notifyFailure = (isTransportFailure = false) => {
 			if (failed) {
 				return;
 			}
 			failed = true;
+			if (isTransportFailure) {
+				const msg = t(
+					'workspace.networkError',
+					'Unable to reach the server. Please check your connection and try again.'
+				);
+				if (importDialogOpen) {
+					setLocalImportError(msg);
+				} else {
+					setPendingDeleteNode(null);
+					setLocalTransportError(msg);
+				}
+			}
 			options?.onError?.();
 		};
 		const csrf = getCsrfToken();
@@ -427,11 +445,18 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 				const params = new URLSearchParams(window.location.search);
 				if (params.get('menu') === activeMenu.handle) {
 					params.delete('import');
+					if (props.isModal) {
+						params.set('modal', '1');
+					}
 					const qs = params.toString();
 					return qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
 				}
 			}
-			return activeMenu?.actionUrl || baseUrl;
+			const fallbackUrl = activeMenu?.actionUrl || baseUrl;
+			if (props.isModal && !/[?&]modal=1(?:&|$)/.test(fallbackUrl)) {
+				return `${fallbackUrl}${fallbackUrl.includes('?') ? '&' : '?'}modal=1`;
+			}
+			return fallbackUrl;
 		})();
 		let visitStarted = false;
 		try {
@@ -441,12 +466,14 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 					[csrf.name]: csrf.value,
 					menu: activeMenu?.handle || '',
 					nav_action: action,
+					...(props.isModal ? { _rw_modal: '1' } : {}),
 					...extra,
 				},
 				{
 					preserveScroll: true,
 					onStart: () => {
 						visitStarted = true;
+						setLocalTransportError('');
 						setPendingAction(action);
 					},
 					onFinish: () => {
@@ -455,13 +482,17 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 						options?.onFinish?.();
 					},
 					onSuccess: (page) => {
+						setLocalTransportError('');
 						setDismissedFlashError(false);
 						setDismissedFlashMessage(false);
 						options?.onSuccess?.(page);
 					},
-					onError: () => notifyFailure(),
-					onHttpException: () => notifyFailure(),
-					onNetworkError: () => notifyFailure(),
+					onError: () => notifyFailure(false),
+					onHttpException: () => notifyFailure(true),
+					onNetworkError: () => {
+						notifyFailure(true);
+						return false;
+					},
 					onCancel: () => {
 						options?.onCancel?.();
 					},
@@ -783,7 +814,14 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 					key: 'refresh',
 					label: t('actions.refresh', 'Refresh'),
 					icon: 'refresh',
-					onSelect: () => dispatchAction('queryRefresh'),
+					onSelect: () =>
+						dispatchAction(
+							'queryRefresh',
+							{},
+							{
+								onFinish: () => focusFirstMatching(['[data-rw-row-actions-trigger="nav-actions"]']),
+							}
+						),
 				},
 				...(props.canEdit
 					? [
@@ -791,7 +829,15 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 								key: 'clear-cache',
 								label: t('actions.clearCache', 'Clear Cache'),
 								icon: 'sparkles',
-								onSelect: () => dispatchAction('clearMenuCache'),
+								onSelect: () =>
+									dispatchAction(
+										'clearMenuCache',
+										{},
+										{
+											onFinish: () =>
+												focusFirstMatching(['[data-rw-row-actions-trigger="nav-actions"]']),
+										}
+									),
 							},
 						]
 					: []),
@@ -930,22 +976,27 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 			}
 		: undefined;
 
-	const visibleFlashError = props.flashError && !activeServerDrawer && !importDialogOpen && !dismissedFlashError;
+	const visibleFlashErrorMessage =
+		localTransportError ||
+		(props.flashError && !activeServerDrawer && !importDialogOpen && !dismissedFlashError ? props.flashError : '');
 	const visibleFlashMessage = props.flashMessage && !dismissedFlashMessage;
 	const activeImportError = localImportError || (dismissedServerImportError ? '' : props.importError || '');
 
 	const workspaceBody = (
 		<div className="space-y-5 text-foreground">
-			{visibleFlashError ? (
+			{visibleFlashErrorMessage ? (
 				<Alert variant="destructive" title={t('workspace.validationError', 'Validation Error')}>
 					<div className="flex items-start justify-between gap-2">
-						<span>{props.flashError}</span>
+						<span>{visibleFlashErrorMessage}</span>
 						<Button
 							type="button"
 							variant="ghost"
 							size="icon"
 							className="size-6 shrink-0"
-							onClick={() => setDismissedFlashError(true)}
+							onClick={() => {
+								setDismissedFlashError(true);
+								setLocalTransportError('');
+							}}
 							aria-label={t('workspace.dismiss', 'Dismiss')}
 						>
 							<DynamicIcon name="x" className="size-3.5" />
@@ -1596,6 +1647,27 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 			) : null}
 		</div>
 	);
+
+	if (props.isModal) {
+		return (
+			<div className="space-y-5 p-4 text-foreground sm:p-5" data-nav-modal-workspace="">
+				{recordHeader ? (
+					<div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+						<div className="min-w-0">
+							<h1 className="truncate text-base font-semibold text-foreground">{recordHeader.title}</h1>
+							{recordHeader.subtitle ? (
+								<p className="text-xs text-muted-foreground">{recordHeader.subtitle}</p>
+							) : null}
+						</div>
+						{recordHeader.actions ? (
+							<div className="flex flex-wrap items-center gap-2">{recordHeader.actions}</div>
+						) : null}
+					</div>
+				) : null}
+				{workspaceBody}
+			</div>
+		);
+	}
 
 	return (
 		<AppShell

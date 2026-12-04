@@ -109,6 +109,7 @@ class ProcessNavigation extends ProcessReact implements Module
 				'emptyMenusTitle' => $this->_('No Navigation Menus'),
 				'emptyMenusDescription' => $this->_('Create your first navigation menu to manage header, footer, or sidebar links.'),
 				'dismiss' => $this->_('Dismiss'),
+				'networkError' => $this->_('Unable to reach the server. Please check your connection and try again.'),
 			],
 			'sidebar' => [
 				'menus' => $this->_('Menus'),
@@ -334,6 +335,15 @@ class ProcessNavigation extends ProcessReact implements Module
 			}
 		}
 
+		$isModal = $this->isModalRequest($input);
+		$menuTabs = NavigationTreePresenter::buildMenuTabs($nav, $rootUrl, $menus);
+		if ($isModal) {
+			foreach ($menuTabs as &$menuTab) {
+				$menuTab['url'] = self::appendModalQuery($menuTab['url'], true);
+			}
+			unset($menuTab);
+		}
+
 		$treePresenceKey = ($canEdit && $activeMenuDef !== null)
 			? ('navigation:tree:' . $activeMenuDef->handle)
 			: '';
@@ -343,10 +353,11 @@ class ProcessNavigation extends ProcessReact implements Module
 
 		$props = [
 			'title' => $this->_('Navigation'),
+			'isModal' => $isModal,
 			'canAdmin' => $canAdmin,
 			'canEdit' => $canEdit,
 			'baseUrl' => $rootUrl,
-			'menus' => NavigationTreePresenter::buildMenuTabs($nav, $rootUrl, $menus),
+			'menus' => $menuTabs,
 			'activeMenu' => $activeMenuDef !== null ? [
 				'handle' => $activeMenuDef->handle,
 				'title' => $activeMenuDef->title,
@@ -354,8 +365,8 @@ class ProcessNavigation extends ProcessReact implements Module
 				'maxDepth' => $activeMenuDef->maxDepth,
 				'presenceKey' => $treePresenceKey,
 				'presenceToken' => $treePresenceToken,
-				'actionUrl' => $rootUrl . '?menu=' . rawurlencode($activeMenuDef->handle),
-				'editMenuUrl' => $rootUrl . 'edit-menu/?handle=' . rawurlencode($activeMenuDef->handle),
+				'actionUrl' => self::appendModalQuery($rootUrl . '?menu=' . rawurlencode($activeMenuDef->handle), $isModal),
+				'editMenuUrl' => self::appendModalQuery($rootUrl . 'edit-menu/?handle=' . rawurlencode($activeMenuDef->handle), $isModal),
 				'exportMenuUrl' => $rootUrl . 'export/?menu=' . rawurlencode($activeMenuDef->handle),
 			] : null,
 			'nodes' => $nodes,
@@ -366,7 +377,7 @@ class ProcessNavigation extends ProcessReact implements Module
 			'importError' => $importError,
 			'initialImportOpen' => $importDialogOpen,
 			'urls' => [
-				'newMenu' => $rootUrl . 'edit-menu/',
+				'newMenu' => self::appendModalQuery($rootUrl . 'edit-menu/', $isModal),
 				'exportAll' => $rootUrl . 'export/',
 			],
 		];
@@ -517,13 +528,20 @@ class ProcessNavigation extends ProcessReact implements Module
 			'activeNav' => $activeHandle !== '' ? ('menu:' . $activeHandle) : 'edit-menu',
 		];
 
+		$isModal = $this->isModalRequest($input);
 		$editBaseUrl = $rootUrl . 'edit-menu/';
-		$entryCreateUrl = $existingDef !== null
-			? ($editBaseUrl . '?handle=' . rawurlencode($existingDef->handle))
-			: $editBaseUrl;
-		$backHref = $existingDef !== null
-			? ($rootUrl . '?menu=' . rawurlencode($existingDef->handle))
-			: $rootUrl;
+		$entryCreateUrl = self::appendModalQuery(
+			$existingDef !== null
+				? ($editBaseUrl . '?handle=' . rawurlencode($existingDef->handle))
+				: $editBaseUrl,
+			$isModal
+		);
+		$backHref = self::appendModalQuery(
+			$existingDef !== null
+				? ($rootUrl . '?menu=' . rawurlencode($existingDef->handle))
+				: $rootUrl,
+			$isModal
+		);
 
 		$spec = new DualSourceEditorSpec(
 			source: new RecordSourceConfig(
@@ -534,8 +552,8 @@ class ProcessNavigation extends ProcessReact implements Module
 			isCreate: !$isPersisted,
 			baseUrl: $entryCreateUrl,
 			returnUrl: $backHref,
-			entryEditUrlPattern: $editBaseUrl . '?id={id}',
-			entryCreateUrl: $editBaseUrl,
+			entryEditUrlPattern: self::appendModalQuery($editBaseUrl . '?id={id}', $isModal),
+			entryCreateUrl: self::appendModalQuery($editBaseUrl, $isModal),
 			workspace: $sharedWorkspace,
 			header: [
 				'title' => $headline,
@@ -609,11 +627,22 @@ class ProcessNavigation extends ProcessReact implements Module
 					if ($def === null) {
 						throw new WireException($this->_('Menu handle is required.'));
 					}
-					$saved = $nav->saveMenu($def, [
-						'status' => $targetItem->status,
-						'revisionNote' => $targetItem->getRevisionNote(),
-						'expectedModified' => $targetItem->getExpectedModified(),
-					]);
+					try {
+						$saved = $nav->saveMenu($def, [
+							'status' => $targetItem->status,
+							'revisionNote' => $targetItem->getRevisionNote(),
+							'expectedModified' => $targetItem->getExpectedModified(),
+						]);
+					} catch (\Throwable $e) {
+						if (NavigationSelectorGuard::isInternalException($e)) {
+							throw new WireException(
+								$this->formatActionError($e, 'saveMenu', $this->_('Failed to save navigation menu. Please try again.')),
+								0,
+								$e
+							);
+						}
+						throw $e;
+					}
 					$targetItem->id = $saved->id;
 					$targetItem->name = $saved->name;
 					$targetItem->created = $saved->created;
@@ -643,7 +672,18 @@ class ProcessNavigation extends ProcessReact implements Module
 					if ($deleteHandle === '') {
 						return false;
 					}
-					$deleted = $nav->deleteMenu($deleteHandle, true);
+					try {
+						$deleted = $nav->deleteMenu($deleteHandle, true);
+					} catch (\Throwable $e) {
+						if (NavigationSelectorGuard::isInternalException($e)) {
+							throw new WireException(
+								$this->formatActionError($e, 'deleteMenu', $this->_('Failed to delete navigation menu. Please try again.')),
+								0,
+								$e
+							);
+						}
+						throw $e;
+					}
 					if ($deleted) {
 						$react = $this->react();
 						$react->notifyResourceSaved('navigation:menu:' . $deleteHandle);
@@ -676,7 +716,7 @@ class ProcessNavigation extends ProcessReact implements Module
 			$prevRequestMethod = $_SERVER['REQUEST_METHOD'] ?? null;
 			$_SERVER['REQUEST_METHOD'] = 'GET';
 			try {
-				return $entries->recordEditor()->render($spec, $this, $getInput);
+				return $this->renderMenuRecordEditor($spec, $entries, $getInput, $isModal);
 			} finally {
 				if ($prevRequestMethod === null) {
 					unset($_SERVER['REQUEST_METHOD']);
@@ -686,7 +726,91 @@ class ProcessNavigation extends ProcessReact implements Module
 			}
 		}
 
-		return $entries->recordEditor()->render($spec, $this, $input);
+		return $this->renderMenuRecordEditor($spec, $entries, $input, $isModal);
+	}
+
+	/**
+	 * Render `Entries/RecordEditor` for menu settings, stripping full `AppShell` workspace chrome
+	 * (`inlineSingle: true`, `modal: true`, no `workspace` prop) when `$isModal` (`?modal=1`) is active.
+	 */
+	private function renderMenuRecordEditor(DualSourceEditorSpec $spec, Entries $entries, WireInput $input, bool $isModal): string
+	{
+		if (!$isModal) {
+			return $entries->recordEditor()->render($spec, $this, $input);
+		}
+
+		$result = $entries->recordEditor()->handle($spec, $input);
+
+		if ($result->isUpload()) {
+			if (PHP_SAPI !== 'cli' && !headers_sent()) {
+				header('Content-Type: ' . (string) ($result->ajaxPayload['contentType'] ?? 'application/json; charset=utf-8'));
+				header('X-Content-Type-Options: nosniff');
+				header('Cache-Control: private, no-store');
+			}
+
+			return (string) ($result->ajaxPayload['json'] ?? '[]');
+		}
+
+		if ($result->isRedirect()) {
+			if ($result->message !== '') {
+				$this->message($result->message);
+			}
+			if ($result->error !== '') {
+				$this->warning($result->error);
+			}
+			$this->wire()->session->redirect(self::appendModalQuery($result->redirectUrl, true));
+
+			return '';
+		}
+
+		if ($result->error !== '') {
+			$this->error($result->error);
+		} elseif ($result->message !== '') {
+			$this->message($result->message);
+		}
+
+		$props = $result->inertiaProps ?? [];
+		$props['inlineSingle'] = true;
+		$props['modal'] = true;
+		unset($props['workspace']);
+
+		$config = $this->wire()->config;
+		$react = $this->react();
+		foreach ($react->resolveInertiaStyleAssets($entries->getEditorStyleAssets()) as $cssUrl) {
+			$config->styles->add($cssUrl);
+		}
+		$scripts = $entries->getEditorScriptAssets();
+		$extraScripts = isset($props['scriptAssets']) && is_array($props['scriptAssets'])
+			? $props['scriptAssets']
+			: [];
+		foreach ($extraScripts as $extra) {
+			if (is_string($extra)) {
+				$cleanExtra = trim($extra);
+				if ($cleanExtra !== '' && !in_array($cleanExtra, $scripts, true)) {
+					$scripts[] = $cleanExtra;
+				}
+			}
+		}
+		foreach ($react->resolveInertiaScriptAssets($scripts) as $jsUrl) {
+			$config->scripts->add($jsUrl);
+		}
+
+		return (string) $this->inertiaRender('Entries/RecordEditor', $props);
+	}
+
+	private function isModalRequest(WireInput $input): bool
+	{
+		return (int) $input->get('modal') === 1
+			|| NavigationSelectorGuard::scalarInput($input->post('_rw_modal')) === '1';
+	}
+
+	private static function appendModalQuery(string $url, bool $isModal): string
+	{
+		if (!$isModal || $url === '' || preg_match('/(?:^|[?&])modal=1(?:&|$)/', $url) === 1) {
+			return $url;
+		}
+
+		return $url . (str_contains($url, '?') ? '&' : '?') . 'modal=1';
 	}
 
 	/**
