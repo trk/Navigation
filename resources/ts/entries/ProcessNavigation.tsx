@@ -15,7 +15,12 @@ import {
 	type SchemaTabPaneDefinition,
 } from '@pw/react/fields';
 import { getCsrfToken, useTranslations } from '@pw/react/hooks';
-import { AppShell, EditPresenceBanner, type WorkspaceSharedContext } from '@pw/react/layout';
+import {
+	AppShell,
+	EditPresenceBanner,
+	type AppShellNavSection,
+	type WorkspaceSharedContext,
+} from '@pw/react/layout';
 import {
 	Alert,
 	Badge,
@@ -111,6 +116,9 @@ interface NavigationWorkspaceProps {
 const TREE_INDENT_PX = 24;
 const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024;
 const EMPTY_NODES: TreeNodeItem[] = [];
+const DEFAULT_DRAWER_FALLBACK_FOCUS = '[data-rw-row-actions-trigger="nav-add-item"]';
+
+let pendingDrawerReturnFocus: { menuHandle: string; selectors: string[] } | null = null;
 
 type DrawerPresetMode = 'link' | 'children' | 'heading' | 'divider' | 'text';
 type ImportStrategyMode = 'upsert' | 'replace' | 'skip';
@@ -189,7 +197,7 @@ function flattenTreeNodes(nodes: TreeNodeItem[]): TreeNodeItem[] {
 function buildMenuNavItems(menus: MenuTabItem[], activeHandle: string) {
 	return menus.map((menu) => ({
 		id: menu.handle,
-		key: menu.handle,
+		key: `menu:${menu.handle}`,
 		label: menu.title,
 		icon: menu.icon || 'menu-2',
 		badge: typeof menu.nodeCount === 'number' ? String(menu.nodeCount) : menu.handle,
@@ -239,11 +247,35 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		movedId: string;
 	} | null>(null);
 
-	const focusFirstMatching = (selectors: string[]) => {
-		if (typeof document === 'undefined' || typeof requestAnimationFrame !== 'function') {
+	const rafIdsRef = useRef<Set<number>>(new Set());
+
+	useEffect(() => {
+		return () => {
+			if (typeof cancelAnimationFrame === 'function') {
+				for (const id of rafIdsRef.current) {
+					cancelAnimationFrame(id);
+				}
+			}
+			rafIdsRef.current.clear();
+		};
+	}, []);
+
+	const scheduleRaf = (callback: () => void) => {
+		if (typeof requestAnimationFrame !== 'function') {
 			return;
 		}
-		requestAnimationFrame(() => {
+		const id = requestAnimationFrame(() => {
+			rafIdsRef.current.delete(id);
+			callback();
+		});
+		rafIdsRef.current.add(id);
+	};
+
+	const focusFirstMatching = (selectors: string[]) => {
+		if (typeof document === 'undefined') {
+			return;
+		}
+		scheduleRaf(() => {
 			for (const selector of selectors) {
 				if (!selector) {
 					continue;
@@ -260,15 +292,16 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 	const restoreFocusToOrigin = () => {
 		const selector = returnFocusSelectorRef.current;
 		returnFocusSelectorRef.current = null;
-		if (!selector || typeof document === 'undefined' || typeof requestAnimationFrame !== 'function') {
+		const fallbackSelectors =
+			pendingDrawerReturnFocus && pendingDrawerReturnFocus.menuHandle === (activeMenu?.handle || '')
+				? pendingDrawerReturnFocus.selectors
+				: [];
+		pendingDrawerReturnFocus = null;
+		const candidates = [selector || '', ...fallbackSelectors].filter(Boolean);
+		if (candidates.length === 0 || typeof document === 'undefined') {
 			return;
 		}
-		requestAnimationFrame(() => {
-			const el = document.querySelector<HTMLElement>(selector);
-			if (el && el.isConnected && !el.hasAttribute('disabled') && typeof el.focus === 'function') {
-				el.focus();
-			}
-		});
+		focusFirstMatching(candidates);
 	};
 
 	const clearDrawerTopTabStorage = () => {
@@ -318,11 +351,28 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		setServerDrawerDismissed(false);
 		if (props.nodeDrawer?.open) {
 			setLocalCreateDrawer((prev) => (prev.open ? { ...prev, open: false } : prev));
+			if (
+				!returnFocusSelectorRef.current &&
+				pendingDrawerReturnFocus &&
+				pendingDrawerReturnFocus.menuHandle === (activeMenu?.handle || '')
+			) {
+				returnFocusSelectorRef.current = pendingDrawerReturnFocus.selectors[0] || null;
+			}
 		} else {
 			setPendingDiscardDrawer(false);
 			setIsDrawerDirty(false);
+			if (
+				pendingDrawerReturnFocus &&
+				pendingDrawerReturnFocus.menuHandle === (activeMenu?.handle || '') &&
+				(props.flashMessage || props.flashError)
+			) {
+				const selectors = pendingDrawerReturnFocus.selectors;
+				pendingDrawerReturnFocus = null;
+				returnFocusSelectorRef.current = null;
+				focusFirstMatching(selectors);
+			}
 		}
-	}, [props.nodeDrawer]);
+	}, [props.nodeDrawer, props.flashMessage, props.flashError, activeMenu?.handle]);
 
 	useEffect(() => {
 		if (typeof window === 'undefined') {
@@ -426,9 +476,14 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 
 	const openCreateDrawer = (mode: DrawerPresetMode = 'link', parentId = '', focusSelector?: string) => {
 		clearDrawerTopTabStorage();
-		if (focusSelector) {
-			returnFocusSelectorRef.current = focusSelector;
-		}
+		const primarySelector = focusSelector || DEFAULT_DRAWER_FALLBACK_FOCUS;
+		returnFocusSelectorRef.current = primarySelector;
+		pendingDrawerReturnFocus = {
+			menuHandle: activeMenu?.handle || '',
+			selectors: primarySelector === DEFAULT_DRAWER_FALLBACK_FOCUS
+				? [DEFAULT_DRAWER_FALLBACK_FOCUS]
+				: [primarySelector, DEFAULT_DRAWER_FALLBACK_FOCUS],
+		};
 		if (props.createNodeForm) {
 			setServerDrawerDismissed(true);
 			setIsDrawerDirty(false);
@@ -449,11 +504,19 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 
 	const openEditDrawer = (nodeId: string, focusSelector?: string) => {
 		clearDrawerTopTabStorage();
-		if (focusSelector) {
-			returnFocusSelectorRef.current = focusSelector;
-		} else if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
-			returnFocusSelectorRef.current = `[data-nav-node-edit="${CSS.escape(nodeId)}"]`;
+		let primarySelector = focusSelector || '';
+		if (!primarySelector && typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+			primarySelector = `[data-nav-node-edit="${CSS.escape(nodeId)}"]`;
 		}
+		if (primarySelector) {
+			returnFocusSelectorRef.current = primarySelector;
+		}
+		pendingDrawerReturnFocus = {
+			menuHandle: activeMenu?.handle || '',
+			selectors: primarySelector
+				? [primarySelector, DEFAULT_DRAWER_FALLBACK_FOCUS]
+				: [DEFAULT_DRAWER_FALLBACK_FOCUS],
+		};
 		setIsDrawerDirty(false);
 		setPendingDiscardDrawer(false);
 		setLocalCreateDrawer((prev) => (prev.open ? { ...prev, open: false } : prev));
@@ -536,13 +599,6 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 				},
 			}
 		);
-	};
-
-	const triggerSafeDownload = (rawUrl: string) => {
-		const safeUrl = sanitizeSameOriginUrl(rawUrl);
-		if (safeUrl) {
-			window.location.href = safeUrl;
-		}
 	};
 
 	const activeServerDrawer = props.nodeDrawer?.open && !serverDrawerDismissed ? props.nodeDrawer : null;
@@ -672,6 +728,42 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		[menus, activeMenu?.handle]
 	);
 
+	const navSections = useMemo<AppShellNavSection[]>(() => {
+		const sections: AppShellNavSection[] = [];
+		if (navItems.length > 0) {
+			sections.push({
+				id: 'menus',
+				label: t('sidebar.menus', 'Menus'),
+				items: navItems,
+			});
+		}
+		if (props.canAdmin) {
+			sections.push({
+				id: 'management',
+				label: t('sidebar.manage', 'Manage'),
+				items: [
+					{
+						id: 'edit-menu',
+						key: 'edit-menu',
+						label: t('actions.newMenu', 'New Menu'),
+						href: props.urls?.newMenu || `${baseUrl}edit-menu/`,
+						icon: 'plus',
+						active: false,
+					},
+					{
+						id: 'import',
+						key: 'import',
+						label: t('actions.importJson', 'Import JSON'),
+						icon: 'upload',
+						active: importDialogOpen,
+						onClick: () => openImportDialog(),
+					},
+				],
+			});
+		}
+		return sections;
+	}, [navItems, props.canAdmin, props.urls?.newMenu, baseUrl, importDialogOpen, t]);
+
 	const outlineTriggerClass = buttonVariants({ variant: 'outline', size: 'sm' });
 	const primaryTriggerClass = buttonVariants({ variant: 'primary', size: 'sm' });
 
@@ -683,7 +775,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 								key: 'menu-settings',
 								label: t('actions.menuSettings', 'Menu Settings'),
 								icon: 'pencil',
-								onSelect: () => router.visit(activeMenu.editMenuUrl),
+								href: sanitizeSameOriginUrl(activeMenu.editMenuUrl) || activeMenu.editMenuUrl,
 							},
 						]
 					: []),
@@ -716,13 +808,15 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 								key: 'export-menu',
 								label: t('actions.exportJson', 'Export JSON'),
 								icon: 'download',
-								onSelect: () => triggerSafeDownload(activeMenu.exportMenuUrl),
+								href: sanitizeSameOriginUrl(activeMenu.exportMenuUrl) || undefined,
+								download: true,
 							},
 							{
 								key: 'export-all',
 								label: t('actions.exportAll', 'Export All'),
 								icon: 'download',
-								onSelect: () => triggerSafeDownload(props.urls?.exportAll || `${baseUrl}export/`),
+								href: sanitizeSameOriginUrl(props.urls?.exportAll || `${baseUrl}export/`) || undefined,
+								download: true,
 							},
 						]
 					: []),
@@ -1117,16 +1211,20 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 															data-nav-node-edit={node.id}
 															aria-label={accessibleTitle !== displayTitle ? accessibleTitle : undefined}
 															onClick={() => openEditDrawer(node.id)}
-															className="rounded text-start text-sm font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60"
+															className="min-w-0 max-w-full cursor-pointer touch-manipulation truncate rounded text-start text-sm font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60"
 														>
 															{displayTitle}
 														</button>
 													) : (
-														<span
-															aria-label={accessibleTitle !== displayTitle ? accessibleTitle : undefined}
-															className="text-sm font-medium text-foreground"
-														>
-															{displayTitle}
+														<span className="min-w-0 max-w-full truncate text-sm font-medium text-foreground">
+															{accessibleTitle !== displayTitle ? (
+																<>
+																	<span aria-hidden="true">{displayTitle}</span>
+																	<span className="sr-only">{accessibleTitle}</span>
+																</>
+															) : (
+																displayTitle
+															)}
 														</span>
 													)}
 													<Badge variant="outline" data-nav-node-type={node.type}>
@@ -1322,7 +1420,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 				}}
 				title={
 					pendingDeleteNode
-						? t('dialogs.deleteItemNamedTitle', { title: pendingDeleteNode.title }, 'Delete "{title}"?')
+						? t('dialogs.deleteItemNamedTitle', { title: getRowAccessibleTitle(pendingDeleteNode) }, 'Delete "{title}"?')
 						: t('dialogs.deleteItemTitle', 'Delete Navigation Item?')
 				}
 				description={t(
@@ -1385,11 +1483,16 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 								type="button"
 								variant="primary"
 								disabled={pendingAction !== null}
+								aria-busy={pendingAction === 'importJson' || undefined}
 								data-nav-import-submit=""
 								onClick={submitImportJson}
 							>
 								<DynamicIcon name="upload" className="size-3.5" />
-								<span>{t('dialogs.importConfirm', 'Import Navigation')}</span>
+								<span>
+									{pendingAction === 'importJson'
+										? t('dialogs.importing', 'Importing…')
+										: t('dialogs.importConfirm', 'Import Navigation')}
+								</span>
 							</Button>
 						</div>
 					}
@@ -1430,10 +1533,11 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 						</div>
 
 						<div className="space-y-2">
-							<span id="nav-import-strategy-label" className="block text-xs font-medium leading-none text-foreground">
+							<span className="block text-xs font-medium leading-none text-foreground">
 								{t('dialogs.importStrategyLabel', 'Import Strategy')}
 							</span>
 							<RadioGroup
+								name="import_mode"
 								value={importMode}
 								onValueChange={(nextValue: string) => {
 									setImportMode(
@@ -1498,7 +1602,8 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 			workspace={props.workspace}
 			title={props.title || t('workspace.title', 'Navigation')}
 			icon="sitemap"
-			navItems={navItems}
+			sections={navSections}
+			activeNav={activeMenu ? `menu:${activeMenu.handle}` : undefined}
 			recordHeader={recordHeader}
 		>
 			{workspaceBody}
