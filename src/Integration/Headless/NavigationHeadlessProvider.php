@@ -175,10 +175,10 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 			if ($context->language !== null) {
 				$options['language'] = $context->language;
 			}
-			if (isset($request->query['prepend_home'])) {
+			if (isset($request->query['prepend_home']) && is_scalar($request->query['prepend_home'])) {
 				$options['prependHome'] = filter_var($request->query['prepend_home'], FILTER_VALIDATE_BOOLEAN);
 			}
-			if (isset($request->query['include_current'])) {
+			if (isset($request->query['include_current']) && is_scalar($request->query['include_current'])) {
 				$options['includeCurrent'] = filter_var($request->query['include_current'], FILTER_VALIDATE_BOOLEAN);
 			}
 
@@ -221,7 +221,19 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 			$updated = $this->runAsPrincipal($context, function () use ($handle, $nodesPayload): int {
 				return $this->navigation->reorderTree($handle, array_values($nodesPayload));
 			});
-		} catch (WireException $e) {
+		} catch (\Throwable $e) {
+			if (NavigationSelectorGuard::isInternalException($e)) {
+				$this->navigation->wire()->log->save('navigation', sprintf(
+					'Headless reorder failed for menu %s: [%s] %s',
+					$handle,
+					$e::class,
+					$e->getMessage()
+				));
+				$message = (bool) $this->navigation->wire()->config->debug
+					? $e->getMessage()
+					: 'Unable to reorder navigation nodes.';
+				return HeadlessResponse::error(500, 'internal_error', $message);
+			}
 			return HeadlessResponse::error(422, 'validation_error', $e->getMessage());
 		}
 
@@ -287,7 +299,10 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 	{
 		$pages = $this->navigation->wire()->pages;
 
-		$pageId = isset($request->query['page_id']) ? (int) $request->query['page_id'] : 0;
+		$rawPageId = $request->query['page_id'] ?? null;
+		$pageId = is_int($rawPageId)
+			? $rawPageId
+			: (is_string($rawPageId) && ctype_digit(trim($rawPageId)) ? (int) trim($rawPageId) : 0);
 		if ($pageId > 0) {
 			return NavigationSelectorGuard::resolveViewablePage($pages, $this->sanitizer, $pageId);
 		}

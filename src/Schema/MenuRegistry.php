@@ -238,6 +238,7 @@ final class MenuRegistry extends Wire
 				'cacheTtl' => $menu->cacheTtl,
 				'includeHiddenPages' => $menu->includeHiddenPages,
 				'permission' => $menu->permission,
+				'hasInvalidPermission' => $menu->hasInvalidPermission,
 				'fields' => $menu->fields,
 				'source' => $menu->source,
 				'entryId' => $menu->entryId,

@@ -729,4 +729,21 @@ final class NavigationSelectorGuard
 
 		return implode(', ', $safeClauses);
 	}
+
+	/**
+	 * Determine whether `$e` is an internal database, filesystem, or non-domain runtime exception
+	 * whose raw message must be logged and replaced with a generic message when `$config->debug === false`.
+	 */
+	public static function isInternalException(\Throwable $e): bool
+	{
+		if (
+			$e instanceof \ProcessWire\WireDatabaseException
+			|| $e instanceof \ProcessWire\WireFilesException
+			|| $e instanceof \PDOException
+		) {
+			return true;
+		}
+
+		return !$e instanceof \ProcessWire\WireException;
+	}
 }

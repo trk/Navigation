@@ -31,6 +31,36 @@ use Totoglu\React\Inertia\ProcessReact;
  */
 class ProcessNavigation extends ProcessReact implements Module
 {
+	/**
+	 * ProcessWire `permissionMethod` callback allowing users with either `navigation` or `navigation-admin`.
+	 *
+	 * @param array<string, mixed> $data
+	 */
+	public static function checkAccess(array $data): bool
+	{
+		$user = $data['user'] ?? null;
+		if (!$user instanceof User || !$user->id || $user->isGuest()) {
+			return false;
+		}
+
+		return $user->isSuperuser()
+			|| $user->hasPermission('navigation')
+			|| $user->hasPermission('navigation-admin');
+	}
+
+	/**
+	 * Share canonical `React` workspace context and `Entries` companion i18n catalogs across all Inertia responses.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function inertiaShared(): array
+	{
+		return array_merge(
+			parent::inertiaShared(),
+			Entries::requireInstance($this)->companionI18nProps()
+		);
+	}
+
 	public function init(): void
 	{
 		parent::init();
@@ -38,7 +68,7 @@ class ProcessNavigation extends ProcessReact implements Module
 		Navigation::instance($this);
 		IconManager::registerAdminIcons(Navigation::ADMIN_ICONS);
 		$isInertiaOrAjax = (bool) $this->wire()->config->ajax
-			|| strtolower(trim((string) ($_SERVER['HTTP_X_INERTIA'] ?? ''))) === 'true';
+			|| $this->inertia()->request->isInertia();
 		if (!$isInertiaOrAjax) {
 			try {
 				$this->react()->icons()->ensureAdminCss();
@@ -80,9 +110,14 @@ class ProcessNavigation extends ProcessReact implements Module
 				'emptyMenusDescription' => $this->_('Create your first navigation menu to manage header, footer, or sidebar links.'),
 				'dismiss' => $this->_('Dismiss'),
 			],
+			'sidebar' => [
+				'menus' => $this->_('Menus'),
+				'manage' => $this->_('Manage'),
+			],
 			'actions' => [
 				'refresh' => $this->_('Refresh'),
 				'import' => $this->_('Import'),
+				'importJson' => $this->_('Import JSON'),
 				'exportAll' => $this->_('Export All'),
 				'newMenu' => $this->_('New Menu'),
 				'createFirstMenu' => $this->_('Create First Menu'),
@@ -146,6 +181,7 @@ class ProcessNavigation extends ProcessReact implements Module
 				'importJsonDescription' => $this->_('Paste exported Navigation JSON or select a .json file from disk.'),
 				'importJsonPlaceholder' => $this->_('{"version":1,"menus":[...]}'),
 				'importConfirm' => $this->_('Import Navigation'),
+				'importing' => $this->_('Importing…'),
 				'importEmptyError' => $this->_('Please paste a JSON payload to import.'),
 				'cancel' => $this->_('Cancel'),
 				'discardChangesTitle' => $this->_('Discard unsaved changes?'),
@@ -179,7 +215,9 @@ class ProcessNavigation extends ProcessReact implements Module
 		$rootUrl = $this->resolveAdminProcessRootUrl();
 		$isDemo = (bool) $this->wire()->config->demo;
 
-		$requestedMenu = MenuDefinition::normalizeHandle(NavigationSelectorGuard::scalarInput($input->get('menu') ?: $input->post('menu')));
+		$rawMenuGet = NavigationSelectorGuard::scalarInput($input->get('menu'));
+		$rawMenuPost = NavigationSelectorGuard::scalarInput($input->post('menu'));
+		$requestedMenu = MenuDefinition::normalizeHandle($rawMenuGet !== '' ? $rawMenuGet : $rawMenuPost);
 		$menus = $nav->manageableMenus();
 		$firstMenuHandle = $menus !== [] ? (string) array_key_first($menus) : '';
 		$isWriteRequest = $input->requestMethod('POST') || $this->isAjaxUploadRequest($input);
@@ -296,8 +334,6 @@ class ProcessNavigation extends ProcessReact implements Module
 			}
 		}
 
-		$sharedWorkspace = $this->react()->buildInertiaSharedContext($this, $this->resolveActiveWorkspaceDefinition());
-
 		$treePresenceKey = ($canEdit && $activeMenuDef !== null)
 			? ('navigation:tree:' . $activeMenuDef->handle)
 			: '';
@@ -306,7 +342,6 @@ class ProcessNavigation extends ProcessReact implements Module
 			: '';
 
 		$props = [
-			'workspace' => $sharedWorkspace,
 			'title' => $this->_('Navigation'),
 			'canAdmin' => $canAdmin,
 			'canEdit' => $canEdit,
@@ -336,10 +371,7 @@ class ProcessNavigation extends ProcessReact implements Module
 			],
 		];
 
-		return (string) $this->inertiaRender(
-			'Navigation/Workspace',
-			array_merge($entries->companionI18nProps(), $props)
-		);
+		return (string) $this->inertiaRender('Navigation/Workspace', $props);
 	}
 
 	/**
@@ -465,20 +497,25 @@ class ProcessNavigation extends ProcessReact implements Module
 		$menuDeletable = $isPersisted && ($existingDef === null || !$existingDef->isFileBacked());
 		$revisionsEnabled = $isPersisted && $blueprint->revisions > 0;
 
-		$sharedWorkspace = array_replace(
-			$this->react()->buildInertiaSharedContext($this, $this->resolveActiveWorkspaceDefinition()),
-			[
-				'navItems' => NavigationTreePresenter::buildAppShellNavItems(
-					$nav,
-					$rootUrl,
-					$menus,
-					$activeHandle !== '' ? $activeHandle : 'edit-menu',
-					true,
-					$menuCounts
-				),
-				'activeNav' => $activeHandle !== '' ? ('menu:' . $activeHandle) : 'edit-menu',
-			]
-		);
+		$sharedWorkspace = [
+			'sections' => NavigationTreePresenter::buildAppShellNavSections(
+				$nav,
+				$rootUrl,
+				$menus,
+				$activeHandle !== '' ? $activeHandle : 'edit-menu',
+				true,
+				$menuCounts
+			),
+			'navItems' => NavigationTreePresenter::buildAppShellNavItems(
+				$nav,
+				$rootUrl,
+				$menus,
+				$activeHandle !== '' ? $activeHandle : 'edit-menu',
+				true,
+				$menuCounts
+			),
+			'activeNav' => $activeHandle !== '' ? ('menu:' . $activeHandle) : 'edit-menu',
+		];
 
 		$editBaseUrl = $rootUrl . 'edit-menu/';
 		$entryCreateUrl = $existingDef !== null
@@ -796,8 +833,8 @@ class ProcessNavigation extends ProcessReact implements Module
 				if ($activeMenuDef !== null) {
 					$state['savedKeys'][] = 'navigation:tree:' . $activeMenuDef->handle;
 				}
-			} catch (WireException $e) {
-				$state['importError'] = $e->getMessage();
+			} catch (\Throwable $e) {
+				$state['importError'] = $this->formatActionError($e, 'importJson', $this->_('Failed to import navigation JSON. Please try again.'));
 				$state['importOpen'] = true;
 			}
 
@@ -880,8 +917,8 @@ class ProcessNavigation extends ProcessReact implements Module
 				$state['noCache'] = true;
 				$state['flashMessage'] = $this->_('Navigation tree order updated.');
 				$state['savedKeys'][] = 'navigation:tree:' . $activeMenuDef->handle;
-			} catch (WireException $e) {
-				$state['flashError'] = $e->getMessage();
+			} catch (\Throwable $e) {
+				$state['flashError'] = $this->formatActionError($e, 'reorderTree', $this->_('Failed to reorder navigation items. Please try again.'));
 			}
 			return;
 		}
@@ -900,8 +937,8 @@ class ProcessNavigation extends ProcessReact implements Module
 				} else {
 					$state['flashError'] = $this->_('This item cannot be indented further.');
 				}
-			} catch (WireException $e) {
-				$state['flashError'] = $e->getMessage();
+			} catch (\Throwable $e) {
+				$state['flashError'] = $this->formatActionError($e, 'indent', $this->_('Failed to indent navigation item. Please try again.'));
 			}
 			return;
 		}
@@ -920,8 +957,8 @@ class ProcessNavigation extends ProcessReact implements Module
 				} else {
 					$state['flashError'] = $this->_('This item is already at root level.');
 				}
-			} catch (WireException $e) {
-				$state['flashError'] = $e->getMessage();
+			} catch (\Throwable $e) {
+				$state['flashError'] = $this->formatActionError($e, 'outdent', $this->_('Failed to move navigation item out one level. Please try again.'));
 			}
 			return;
 		}
@@ -940,8 +977,8 @@ class ProcessNavigation extends ProcessReact implements Module
 					$state['flashMessage'] = $this->_('Navigation item moved.');
 					$state['savedKeys'][] = 'navigation:tree:' . $activeMenuDef->handle;
 				}
-			} catch (WireException $e) {
-				$state['flashError'] = $e->getMessage();
+			} catch (\Throwable $e) {
+				$state['flashError'] = $this->formatActionError($e, $isUp ? 'moveUp' : 'moveDown', $this->_('Failed to move navigation item. Please try again.'));
 			}
 			return;
 		}
@@ -959,7 +996,12 @@ class ProcessNavigation extends ProcessReact implements Module
 			$item->status = $item->isUnpublished()
 				? EntryItem::STATUS_PUBLISHED
 				: (EntryItem::STATUS_PUBLISHED | EntryItem::STATUS_UNPUBLISHED);
-			$saved = $nav->saveNode($item);
+			try {
+				$saved = $nav->saveNode($item);
+			} catch (\Throwable $e) {
+				$state['flashError'] = $this->formatActionError($e, 'toggleNode', $this->_('Failed to update navigation item visibility.'));
+				return;
+			}
 			if (!$saved) {
 				$state['flashError'] = $this->_('Failed to update navigation item visibility.');
 				return;
@@ -986,8 +1028,8 @@ class ProcessNavigation extends ProcessReact implements Module
 					$state['flashMessage'] = sprintf($this->_('Duplicated navigation item "%s".'), (string) $copy->get('title'));
 					$state['savedKeys'][] = 'navigation:tree:' . $activeMenuDef->handle;
 				}
-			} catch (WireException $e) {
-				$state['flashError'] = $e->getMessage();
+			} catch (\Throwable $e) {
+				$state['flashError'] = $this->formatActionError($e, 'duplicateNode', $this->_('Failed to duplicate navigation item. Please try again.'));
 			}
 			return;
 		}
@@ -1005,8 +1047,8 @@ class ProcessNavigation extends ProcessReact implements Module
 					$state['flashMessage'] = sprintf($this->_('Deleted %d navigation item(s).'), $deleted);
 					$state['savedKeys'][] = 'navigation:tree:' . $activeMenuDef->handle;
 				}
-			} catch (WireException $e) {
-				$state['flashError'] = $e->getMessage();
+			} catch (\Throwable $e) {
+				$state['flashError'] = $this->formatActionError($e, 'deleteNode', $this->_('Failed to delete navigation item. Please try again.'));
 			}
 		}
 	}
@@ -1214,8 +1256,8 @@ class ProcessNavigation extends ProcessReact implements Module
 			return false;
 		}
 
-		return ((string) $input->get('InputfieldFileAjax') === '1')
-			|| ((string) $input->post('InputfieldFileAjax') === '1');
+		return NavigationSelectorGuard::scalarInput($input->get('InputfieldFileAjax')) === '1'
+			|| NavigationSelectorGuard::scalarInput($input->post('InputfieldFileAjax')) === '1';
 	}
 
 	/**
@@ -1231,12 +1273,19 @@ class ProcessNavigation extends ProcessReact implements Module
 		}
 
 		$uploadItem = null;
-		$requestedId = strtolower(trim(NavigationSelectorGuard::scalarInput(
-			$input->get('entries_upload_uuid')
-				?: $input->get('id')
-				?: $input->post('id')
-				?: $input->post('nav_node_id')
-		)));
+		$requestedId = '';
+		foreach ([
+			$input->get('entries_upload_uuid'),
+			$input->get('id'),
+			$input->post('id'),
+			$input->post('nav_node_id'),
+		] as $candidateId) {
+			$scalarId = strtolower(trim(NavigationSelectorGuard::scalarInput($candidateId)));
+			if ($scalarId !== '') {
+				$requestedId = $scalarId;
+				break;
+			}
+		}
 
 		if ($requestedId !== '' && Uuid::isValid($requestedId) && !Uuid::isPlaceholder($requestedId)) {
 			$existingTarget = $entries->get($requestedId);
@@ -1333,6 +1382,25 @@ class ProcessNavigation extends ProcessReact implements Module
 		if (!$this->navigationService()->canAdminister()) {
 			throw new WirePermissionException($this->_('You do not have permission to manage navigation schemas.'));
 		}
+	}
+
+	private function formatActionError(\Throwable $e, string $action, string $fallback): string
+	{
+		if (NavigationSelectorGuard::isInternalException($e)) {
+			$this->wire()->log->save('navigation', sprintf(
+				'Action %s failed: [%s] %s',
+				$action,
+				$e::class,
+				$e->getMessage()
+			));
+			if (!(bool) $this->wire()->config->debug) {
+				return $fallback;
+			}
+		}
+
+		$msg = trim($e->getMessage());
+
+		return $msg !== '' ? $msg : $fallback;
 	}
 
 	private function navigationService(): Navigation

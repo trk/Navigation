@@ -60,6 +60,24 @@ final class TreeBuilder extends Wire
 	}
 
 	/**
+	 * Check whether any registered target adapter supports `$nodeType`.
+	 */
+	public function supportsNodeType(string $nodeType): bool
+	{
+		$clean = strtolower(trim($nodeType));
+		if ($clean === '') {
+			return false;
+		}
+		foreach ($this->adapters as $adapter) {
+			if ($adapter->supports($clean)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Build a resolved `NavigationTree` for `$menu`.
 	 *
 	 * @param array{currentPage?: ?Page, currentUrl?: string, includeHiddenPages?: bool, includeHiddenNodes?: bool, language?: Page|int|string|null} $options
@@ -90,7 +108,7 @@ final class TreeBuilder extends Wire
 			$defaultCurrentUrl = (string) $input->url();
 		}
 
-		$currentUrl = isset($options['currentUrl']) && is_string($options['currentUrl']) && $options['currentUrl'] !== ''
+		$currentUrl = array_key_exists('currentUrl', $options) && is_string($options['currentUrl'])
 			? $options['currentUrl']
 			: $defaultCurrentUrl;
 
@@ -441,22 +459,29 @@ final class TreeBuilder extends Wire
 	 *
 	 * @return list<EntryItem>
 	 */
-	public function loadRawNodes(MenuDefinition $menu, bool $includeUnpublished = false): array
+	public function loadRawNodes(MenuDefinition $menu, bool $includeUnpublished = false, bool $includeTrash = false): array
 	{
 		$safeHandle = $this->wire()->sanitizer->selectorValue($menu->handle);
 
 		$itemsById = [];
 		foreach (NavigationBlueprints::registeredNodeTypes($this->entries, $menu) as $nodeType) {
-			$selector = $includeUnpublished
-				? sprintf('type=%s, menu_handle=%s, status!=trash, sort=sort, limit=5000, include=all', $nodeType, $safeHandle)
-				: sprintf('type=%s, menu_handle=%s, status=published, sort=sort, limit=5000', $nodeType, $safeHandle);
+			if ($includeTrash) {
+				$selector = sprintf('type=%s, menu_handle=%s, sort=sort, limit=5000, include=all', $nodeType, $safeHandle);
+			} elseif ($includeUnpublished) {
+				$selector = sprintf('type=%s, menu_handle=%s, status!=trash, sort=sort, limit=5000, include=all', $nodeType, $safeHandle);
+			} else {
+				$selector = sprintf('type=%s, menu_handle=%s, status=published, sort=sort, limit=5000', $nodeType, $safeHandle);
+			}
 
 			$found = $this->entries->find($selector);
 			foreach ($found as $item) {
-				if (!$item instanceof EntryItem || $item->isTrash()) {
+				if (!$item instanceof EntryItem) {
 					continue;
 				}
-				if (!$includeUnpublished && !$item->isPublished()) {
+				if (!$includeTrash && $item->isTrash()) {
+					continue;
+				}
+				if (!$includeUnpublished && !$includeTrash && !$item->isPublished()) {
 					continue;
 				}
 				$item->of(true);

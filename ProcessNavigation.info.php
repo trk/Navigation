@@ -13,7 +13,7 @@ return [
 	'singular' => true,
 	'autoload' => false,
 	'icon' => 'sitemap',
-	'permission' => 'navigation',
+	'permissionMethod' => 'checkAccess',
 	'page' => [
 		'name' => 'navigation',
 		'parent' => 'setup',

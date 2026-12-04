@@ -151,6 +151,9 @@ class Navigation extends WireData implements Module
 	private array $pullingModules = [];
 	/** @var array<string, bool> */
 	private array $pulledHookTargets = [];
+	/** @var list<NodeTargetResolverInterface> */
+	private array $customAdapters = [];
+	private bool $customAdapterPullAttempted = false;
 
 	/**
 	 * @return array<string, mixed>
@@ -407,6 +410,23 @@ class Navigation extends WireData implements Module
 		$this->pulledModules = [];
 		$this->pullingModules = [];
 		$this->pulledHookTargets = [];
+		$this->customAdapterPullAttempted = false;
+	}
+
+	/**
+	 * Ensure lazy sibling modules declaring `navigationHooks` have attached and executed
+	 * their custom `NodeTargetResolverInterface` registration hooks before node normalization.
+	 */
+	public function ensureCustomAdaptersLoaded(?MenuDefinition $menu = null): void
+	{
+		if ($this->customAdapterPullAttempted) {
+			return;
+		}
+		$this->customAdapterPullAttempted = true;
+
+		$this->pullHookModulesForTarget('Navigation::tree');
+		$this->pullHookModulesForTarget('Navigation::panelOptions');
+		$this->panelOptions($menu ?? MenuDefinition::fromArray('default', []));
 	}
 
 	private function loadPullModule(string $modName): bool
@@ -695,6 +715,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function registerAdapter(NodeTargetResolverInterface $adapter): self
 	{
+		if (!in_array($adapter, $this->customAdapters, true)) {
+			$this->customAdapters[] = $adapter;
+		}
 		$this->treeBuilder()->registerAdapter($adapter);
 		$this->clearCache();
 		return $this;
@@ -1216,6 +1239,9 @@ class Navigation extends WireData implements Module
 		if ($this->treeBuilder === null) {
 			$this->treeBuilder = new TreeBuilder($currentEntries);
 			$this->wire($this->treeBuilder);
+			foreach ($this->customAdapters as $adapter) {
+				$this->treeBuilder->registerAdapter($adapter);
+			}
 		}
 		return $this->treeBuilder;
 	}
@@ -1335,6 +1361,32 @@ class Navigation extends WireData implements Module
 	{
 		unset($fromVersion, $toVersion);
 		$this->resetPullDiscoveryCache();
+		$this->clearCache();
+		$this->wire()->cache->deleteFor(self::CACHE_NAMESPACE);
+
+		$entries = Entries::instance($this);
+		if ($entries instanceof Entries) {
+			NavigationBlueprints::register($entries, true);
+			$this->registerLazyBlueprints($entries);
+		}
+
+		$permissions = $this->wire()->permissions;
+		$sanitizer = $this->wire()->sanitizer;
+		$requiredPermissions = [
+			'navigation' => 'Manage navigation menus and nodes',
+			'navigation-admin' => 'Create, configure, import, and delete navigation schemas',
+		];
+		foreach ($requiredPermissions as $permName => $permTitle) {
+			$safePerm = $sanitizer->selectorValue($permName);
+			$existing = $permissions->get("name={$safePerm}");
+			if (!$existing instanceof Permission || !$existing->id) {
+				$created = $permissions->add($permName);
+				if ($created instanceof Permission && $created->id) {
+					$created->title = $permTitle;
+					$created->save();
+				}
+			}
+		}
 	}
 
 	public function ___uninstall(): void

@@ -77,22 +77,31 @@ final class NavigationBreadcrumbs implements \Countable, \IteratorAggregate, \Js
 	public function toSchemaOrg(?string $httpUrlPrefix = null): array
 	{
 		$rawPrefix = trim($httpUrlPrefix ?? $this->defaultBaseUrl);
-		$safePrefix = ($rawPrefix !== '' && preg_match('#^https?://[^\s/\\\\]+$#i', rtrim($rawPrefix, '/')) === 1)
+		$safePrefix = ($rawPrefix !== '' && preg_match('#^https?://[^\s/\\\\@]+$#i', rtrim($rawPrefix, '/')) === 1)
 			? rtrim($rawPrefix, '/')
 			: '';
+		$namedItems = array_values(array_filter(
+			$this->items,
+			static fn (BreadcrumbItem $item): bool => trim($item->title) !== ''
+		));
+		$lastIndex = count($namedItems) - 1;
 		$elements = [];
 		$position = 1;
-		foreach ($this->items as $item) {
+		foreach ($namedItems as $index => $item) {
 			$itemUrl = NavigationSelectorGuard::sanitizeUrl($item->url);
 			if ($itemUrl !== '' && $safePrefix !== '' && str_starts_with($itemUrl, '/') && !str_starts_with($itemUrl, '//')) {
 				$itemUrl = NavigationSelectorGuard::sanitizeUrl($safePrefix . $itemUrl);
 			}
+			$hasNavigableUrl = $itemUrl !== '' && $itemUrl !== '#';
+			if (!$hasNavigableUrl && $index < $lastIndex) {
+				continue;
+			}
 			$entry = [
 				'@type' => 'ListItem',
 				'position' => $position++,
-				'name' => $item->title,
+				'name' => trim($item->title),
 			];
-			if ($itemUrl !== '' && $itemUrl !== '#') {
+			if ($hasNavigableUrl) {
 				$entry['item'] = $itemUrl;
 			}
 			$elements[] = $entry;

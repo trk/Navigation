@@ -40,9 +40,15 @@ final class NodePayloadMapper extends Wire
 	 * Single write seam enforcing schema-allowed fields, status bitmask clamping,
 	 * target viewability and hidden/internal blueprint restrictions, URL/selector/attribute
 	 * sanitization, and fallback titles without persisting virtual `target_link` state.
+	 *
+	 * @param (callable(string): bool)|null $customTypeChecker
 	 */
-	public function normalizeAndValidateNode(EntryItem $node, MenuDefinition $menu, bool $applyFallbackTitle = true): void
-	{
+	public function normalizeAndValidateNode(
+		EntryItem $node,
+		MenuDefinition $menu,
+		bool $applyFallbackTitle = true,
+		?callable $customTypeChecker = null,
+	): void {
 		$allowedFields = array_fill_keys(
 			array_keys(NavigationSelectorGuard::filterAllowedNodeFields(
 				array_fill_keys([...NavigationBlueprints::baseNodeFieldNames(), ...array_keys($menu->fields)], true),
@@ -62,8 +68,22 @@ final class NodePayloadMapper extends Wire
 			? $unpublishedMask
 			: EntryItem::STATUS_PUBLISHED) | $lockBit;
 
-		$nodeType = NodeType::tryFromInput($node->get('node_type')) ?? NodeType::Page;
-		$node->set('node_type', $nodeType->value);
+		$rawNodeType = strtolower(trim(NavigationSelectorGuard::scalarInput($node->get('node_type'))));
+		$builtInNodeType = NodeType::tryFromInput($rawNodeType);
+		$nodeType = null;
+
+		if (
+			$builtInNodeType === null
+			&& $rawNodeType !== ''
+			&& preg_match('/^[a-z][a-z0-9_-]{0,63}$/', $rawNodeType) === 1
+			&& $customTypeChecker !== null
+			&& $customTypeChecker($rawNodeType)
+		) {
+			$node->set('node_type', $rawNodeType);
+		} else {
+			$nodeType = $builtInNodeType ?? NodeType::Page;
+			$node->set('node_type', $nodeType->value);
+		}
 
 		$resolvedPage = null;
 		$resolvedEntry = null;
@@ -444,7 +464,7 @@ final class NodePayloadMapper extends Wire
 		return null;
 	}
 
-	private function sanitizeCustomUrl(EntryItem $node, NodeType $nodeType): void
+	private function sanitizeCustomUrl(EntryItem $node, ?NodeType $nodeType): void
 	{
 		$rawCustomUrl = $node->getUnformatted('custom_url');
 		if (is_array($rawCustomUrl)) {
@@ -476,7 +496,7 @@ final class NodePayloadMapper extends Wire
 
 	private function normalizeTitle(
 		EntryItem $node,
-		NodeType $nodeType,
+		?NodeType $nodeType,
 		?Page $resolvedPage,
 		?EntryItem $resolvedEntry,
 		bool $applyFallbackTitle,
@@ -500,13 +520,13 @@ final class NodePayloadMapper extends Wire
 			$resolvedTitle = NavigationSelectorGuard::decodePageTitle($resolvedPage);
 		} elseif ($nodeType === NodeType::Entry && $resolvedEntry instanceof EntryItem) {
 			$entryTitle = trim($resolvedEntry->title());
-			if ($entryTitle !== '') {
+			if ($entryTitle !== '' && !Uuid::isValid($entryTitle) && strcasecmp($entryTitle, $resolvedEntry->id) !== 0) {
 				$resolvedTitle = $entryTitle;
 			} else {
 				$entryName = trim((string) $resolvedEntry->name);
 				$resolvedTitle = ($entryName !== '' && !Uuid::isValid($entryName)) ? $entryName : '';
 			}
-		} elseif ($applyFallbackTitle) {
+		} elseif ($applyFallbackTitle && $nodeType !== null) {
 			$resolvedTitle = match ($nodeType) {
 				NodeType::Url => $this->resolveUrlFallbackTitle($node),
 				NodeType::Passive => '---',

@@ -714,7 +714,19 @@ final class NodeHierarchyManager extends Wire
 	 */
 	public function normalizeAndValidateNode(EntryItem $node, MenuDefinition $menu, bool $applyFallbackTitle = true): void
 	{
-		$this->mapper->normalizeAndValidateNode($node, $menu, $applyFallbackTitle);
+		$customTypeChecker = function (string $rawType) use ($menu): bool {
+			if ($this->treeBuilder->supportsNodeType($rawType)) {
+				return true;
+			}
+			$nav = $this->wire()->fuel->get('navigation');
+			if ($nav instanceof \ProcessWire\Navigation) {
+				$nav->ensureCustomAdaptersLoaded($menu);
+			}
+
+			return $this->treeBuilder->supportsNodeType($rawType);
+		};
+
+		$this->mapper->normalizeAndValidateNode($node, $menu, $applyFallbackTitle, $customTypeChecker);
 	}
 
 	private function findNode(string $nodeId): ?EntryItem

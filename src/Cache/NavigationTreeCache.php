@@ -118,7 +118,7 @@ final class NavigationTreeCache extends Wire
 		$defaultCurrentUrl = $currentPage instanceof Page
 			? ResolutionContext::resolvePageUrl($currentPage, $activeLang)
 			: (string) $this->wire()->input->url();
-		$currentUrl = isset($options['currentUrl']) && is_string($options['currentUrl']) && $options['currentUrl'] !== ''
+		$currentUrl = array_key_exists('currentUrl', $options) && is_string($options['currentUrl'])
 			? $options['currentUrl']
 			: $defaultCurrentUrl;
 

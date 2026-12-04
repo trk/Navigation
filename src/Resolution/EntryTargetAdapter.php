@@ -159,7 +159,10 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 
 		$isHiddenAllowed = $context->includeHiddenPages || !$targetEntry->isHidden();
 		$targetOk = $isLive && $isHiddenAllowed;
-		$entryTitle = trim($targetEntry->title());
+		$rawEntryTitle = trim($targetEntry->title());
+		$entryTitle = ($rawEntryTitle !== '' && !Uuid::isValid($rawEntryTitle) && strcasecmp($rawEntryTitle, $targetEntry->id) !== 0)
+			? $rawEntryTitle
+			: '';
 		$entrySlug = trim((string) $targetEntry->name);
 		$slugFallback = ($entrySlug !== '' && !Uuid::isValid($entrySlug)) ? $entrySlug : ResolvedTarget::text(__('(Untitled Entry)', __FILE__));
 
@@ -187,7 +190,7 @@ final class EntryTargetAdapter implements NodeTargetResolverInterface
 		$rawSlug = ($slugField === null || (!FieldSensitivityPolicy::isSensitive($slugField) && $slugField->isViewableBy($user)))
 			? $targetEntry->get('slug')
 			: null;
-		$slugSegment = is_scalar($rawSlug) && trim((string) $rawSlug) !== ''
+		$slugSegment = (is_scalar($rawSlug) || $rawSlug instanceof \Stringable) && trim((string) $rawSlug) !== ''
 			? (string) $rawSlug
 			: ($targetEntry->name ?: $targetEntry->id);
 		$previewUrl = $formattedPreview !== ''

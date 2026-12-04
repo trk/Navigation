@@ -279,7 +279,7 @@ final class NavigationPorter extends Wire
 				$bpName = NavigationBlueprints::registerMenuNodeBlueprint($this->entries, $menuDef);
 				$blueprint = $this->entries->registry()->get($bpName);
 
-				$existingNodes = $mode === 'replace' ? $this->treeBuilder->loadRawNodes($menuDef, true) : [];
+				$existingNodes = $mode === 'replace' ? $this->treeBuilder->loadRawNodes($menuDef, true, true) : [];
 				if ($mode === 'replace') {
 					foreach ($existingNodes as $existingNode) {
 						if ($existingNode->hasStatus(EntryItem::STATUS_LOCKED)) {
@@ -458,6 +458,9 @@ final class NavigationPorter extends Wire
 
 				if ($existingMenu === null || $existingMenu->isDatabaseBacked()) {
 					if ($existingMenu === null || ($mode !== 'skip' && !($mode === 'upsert' && $isMenuLocked))) {
+						if ($menuDef->hasInvalidPermission) {
+							throw new WireException($this->_('Menu permission must be a valid non-numeric ProcessWire permission name.'));
+						}
 						if (!$dryRun) {
 							$this->menuRegistry->saveMenu($menuDef);
 						}

@@ -139,20 +139,27 @@ final class NodeEditorFormBuilder extends Wire
 		$nodeTypeRadios->icon = 'category';
 		$nodeTypeRadios->required = true;
 		$nodeTypeRadios->columnWidth = 100;
-		$nodeTypeRadios->addOptions([
+		$builtInUiModes = ['link', 'children', 'heading', 'divider', 'text'];
+		$typeOptions = [
 			'link' => $this->_('Link'),
 			'children' => $this->_('Page Children'),
 			'heading' => $this->_('Heading'),
 			'divider' => $this->_('Divider'),
 			'text' => $this->_('Text'),
-		]);
-		$nodeTypeRadios->set('segmentedOptions', [
+		];
+		$segmentedOptions = [
 			['value' => 'link', 'icon' => 'link'],
 			['value' => 'children', 'icon' => 'sitemap'],
 			['value' => 'heading', 'icon' => 'heading'],
 			['value' => 'divider', 'icon' => 'separator-horizontal'],
 			['value' => 'text', 'icon' => 'file-text'],
-		]);
+		];
+		if (!$isNew && !in_array($uiMode, $builtInUiModes, true)) {
+			$typeOptions[$uiMode] = $uiMode;
+			$segmentedOptions[] = ['value' => $uiMode, 'icon' => 'code'];
+		}
+		$nodeTypeRadios->addOptions($typeOptions);
+		$nodeTypeRadios->set('segmentedOptions', $segmentedOptions);
 		$nodeTypeRadios->val($uiMode);
 		if ($isLocked) {
 			self::lockInputfield($nodeTypeRadios);
@@ -467,12 +474,13 @@ final class NodeEditorFormBuilder extends Wire
 
 			try {
 				$this->navigation->deleteNode($item->id, true);
-			} catch (WireException $e) {
+			} catch (\Throwable $e) {
+				$errMsg = $this->formatPersistenceError($e, 'deleteNode', $this->_('Failed to delete navigation item. Please try again.'));
 				return [
 					'action' => 'error',
 					'errors' => [
-						'_entries_delete_confirm' => $e->getMessage(),
-						'_form' => $e->getMessage(),
+						'_entries_delete_confirm' => $errMsg,
+						'_form' => $errMsg,
 					],
 					'message' => '',
 				];
@@ -529,10 +537,10 @@ final class NodeEditorFormBuilder extends Wire
 					'errors' => [],
 					'message' => $this->_('Saved navigation item.'),
 				];
-			} catch (WireException $e) {
+			} catch (\Throwable $e) {
 				return [
 					'action' => 'error',
-					'errors' => ['_form' => $e->getMessage()],
+					'errors' => ['_form' => $this->formatPersistenceError($e, 'saveNode', $this->_('Failed to save navigation item. Please try again.'))],
 					'message' => '',
 				];
 			}
@@ -568,6 +576,7 @@ final class NodeEditorFormBuilder extends Wire
 		}
 		$rawSubmitted = $inputData->getArray();
 		$prevAttrs = NavigationSelectorGuard::sanitizeAttributes($item->getUnformatted('custom_attributes'));
+		$existingCustomType = strtolower(trim(NavigationSelectorGuard::scalarInput($item->getUnformatted('node_type'))));
 		$errors = $entries->forms()->populateItemFromInput($item, $blueprint, $form, $inputData);
 
 		$readPost = static fn (string $key): mixed => $rawSubmitted[$key] ?? null;
@@ -666,6 +675,15 @@ final class NodeEditorFormBuilder extends Wire
 			if ($rawOpenNewTab !== null) {
 				$item->set('open_new_tab', NavigationSelectorGuard::toBool($rawOpenNewTab));
 			}
+		} elseif (
+			$rawPostedMode !== ''
+			&& $rawPostedMode === $existingCustomType
+			&& NodeType::tryFromInput($rawPostedMode) === null
+			&& !in_array($rawPostedMode, ['link', 'children', 'heading', 'divider', 'text'], true)
+			&& preg_match('/^[a-z][a-z0-9_-]{0,63}$/', $rawPostedMode) === 1
+		) {
+			$item->set('node_type', $rawPostedMode);
+			unset($errors['target_link'], $errors['target_page']);
 		} else {
 			unset($errors['target_link'], $errors['target_page']);
 			$rawLink = $readPost('target_link') ?? NodePayloadMapper::hydrateLinkFieldFromNode($item);
@@ -823,7 +841,16 @@ final class NodeEditorFormBuilder extends Wire
 
 	private static function resolveUiMode(EntryItem $item): string
 	{
-		$nodeType = NodeType::tryFromInput($item->get('node_type')) ?? NodeType::Page;
+		$rawType = strtolower(trim(NavigationSelectorGuard::scalarInput($item->getUnformatted('node_type'))));
+		if (
+			$rawType !== ''
+			&& NodeType::tryFromInput($rawType) === null
+			&& preg_match('/^[a-z][a-z0-9_-]{0,63}$/', $rawType) === 1
+		) {
+			return $rawType;
+		}
+
+		$nodeType = NodeType::tryFromInput($rawType) ?? NodeType::Page;
 		if ($nodeType === NodeType::Children) {
 			return NodeType::Children->value;
 		}
@@ -925,5 +952,24 @@ final class NodeEditorFormBuilder extends Wire
 		$normLink['resourceId'] = $resolved->id;
 
 		return $normLink;
+	}
+
+	private function formatPersistenceError(\Throwable $e, string $action, string $fallback): string
+	{
+		if (NavigationSelectorGuard::isInternalException($e)) {
+			$this->wire()->log->save('navigation', sprintf(
+				'NodeEditorFormBuilder %s failed: [%s] %s',
+				$action,
+				$e::class,
+				$e->getMessage()
+			));
+			if (!(bool) $this->wire()->config->debug) {
+				return $fallback;
+			}
+		}
+
+		$msg = trim($e->getMessage());
+
+		return $msg !== '' ? $msg : $fallback;
 	}
 }

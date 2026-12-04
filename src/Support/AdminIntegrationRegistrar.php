@@ -45,9 +45,11 @@ final class AdminIntegrationRegistrar extends Wire
 					'styles' => $this->navigation->getModuleStyleAssets(),
 					'category' => $this->_('Content'),
 					'order' => 20,
-					'permission' => 'navigation',
-					'statsCallback' => function (): array {
-						$menus = $this->navigation->manageableMenus();
+					'accessCallback' => static fn (User $user): bool => $user->id > 0
+						&& !$user->isGuest()
+						&& ($user->isSuperuser() || $user->hasPermission('navigation') || $user->hasPermission('navigation-admin')),
+					'statsCallback' => function (?User $user = null): array {
+						$menus = $this->navigation->manageableMenus($user);
 						$counts = $this->navigation->countNodesByMenus($menus);
 						$totalItems = array_sum($counts);
 
@@ -67,9 +69,11 @@ final class AdminIntegrationRegistrar extends Wire
 					'icon' => 'sitemap',
 					'size' => 'md',
 					'order' => 20,
-					'permission' => 'navigation',
-					'dataCallback' => function () use ($workspace): array {
-						$menus = $this->navigation->manageableMenus();
+					'accessCallback' => static fn (User $user): bool => $user->id > 0
+						&& !$user->isGuest()
+						&& ($user->isSuperuser() || $user->hasPermission('navigation') || $user->hasPermission('navigation-admin')),
+					'dataCallback' => function (?User $user = null) use ($workspace): array {
+						$menus = $this->navigation->manageableMenus($user);
 						$counts = $this->navigation->countNodesByMenus($menus);
 						$baseUrl = rtrim($workspace->workspaces()->resolveUrl('navigation'), '/') . '/';
 						$totalItems = 0;
@@ -94,7 +98,7 @@ final class AdminIntegrationRegistrar extends Wire
 						$actions = [
 							['label' => $this->_('Manage Menus'), 'href' => $baseUrl, 'icon' => 'sitemap', 'variant' => 'primary'],
 						];
-						if ($this->navigation->canAdminister()) {
+						if ($this->navigation->canAdminister($user)) {
 							$actions[] = ['label' => $this->_('New Menu'), 'href' => $baseUrl . 'edit-menu/', 'icon' => 'plus', 'variant' => 'outline'];
 						}
 

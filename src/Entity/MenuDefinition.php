@@ -66,11 +66,12 @@ readonly class MenuDefinition implements \JsonSerializable
 		$includeHidden = (bool) ($data['includeHiddenPages'] ?? false);
 
 		$rawPermission = $data['permission'] ?? '';
+		$hasNonScalarPermission = $rawPermission !== [] && !is_scalar($rawPermission);
 		$rawPermissionStr = is_scalar($rawPermission) ? trim((string) $rawPermission) : '';
 		$permission = $rawPermissionStr !== ''
 			? NavigationSelectorGuard::sanitizePermissionName($rawPermissionStr)
 			: '';
-		$hasInvalidPermission = $rawPermissionStr !== '' && $permission === '';
+		$hasInvalidPermission = $hasNonScalarPermission || ($rawPermissionStr !== '' && $permission === '') || !empty($data['hasInvalidPermission']);
 
 		$fields = isset($data['fields']) && is_array($data['fields']) ? $data['fields'] : [];
 
@@ -130,13 +131,14 @@ readonly class MenuDefinition implements \JsonSerializable
 			: ($yamlMenu->includeHiddenPages ?? false);
 
 		$rawPermission = $item->get('permission');
+		$hasNonScalarDbPermission = $rawPermission !== null && $rawPermission !== [] && !is_scalar($rawPermission);
 		$rawPermissionStr = is_scalar($rawPermission) ? trim((string) $rawPermission) : '';
 		$sanitizedPermission = NavigationSelectorGuard::sanitizePermissionName($rawPermissionStr);
-		$hasInvalidDbPermission = $rawPermissionStr !== '' && $sanitizedPermission === '';
+		$hasInvalidDbPermission = $hasNonScalarDbPermission || ($rawPermissionStr !== '' && $sanitizedPermission === '');
 		$permission = $sanitizedPermission !== ''
 			? $sanitizedPermission
 			: ($hasInvalidDbPermission ? '' : ($yamlMenu->permission ?? ''));
-		$hasInvalidPermission = $hasInvalidDbPermission || ($rawPermissionStr === '' && ($yamlMenu->hasInvalidPermission ?? false));
+		$hasInvalidPermission = $hasInvalidDbPermission || (!$hasNonScalarDbPermission && $rawPermissionStr === '' && ($yamlMenu->hasInvalidPermission ?? false));
 
 		return new self(
 			handle: $handle,

@@ -70,11 +70,18 @@ class MarkupNavigation extends WireData implements Module
 		$navTag = in_array($rawNavTag, $allowedTags, true) ? $rawNavTag : 'nav';
 
 		$navClass = $this->esc((string) ($cfg['navClass'] ?? ''));
-		$ariaLabel = $this->esc((string) ($cfg['ariaLabel'] ?? $tree->menu->title));
+		$hasExplicitAriaLabel = array_key_exists('ariaLabel', $options)
+			&& is_string($options['ariaLabel'])
+			&& trim($options['ariaLabel']) !== '';
+		$rawAriaLabel = $navTag === 'div'
+			? ($hasExplicitAriaLabel ? $options['ariaLabel'] : '')
+			: (string) ($cfg['ariaLabel'] ?? $tree->menu->title);
+		$ariaLabel = $this->esc($rawAriaLabel);
 		$classAttr = $navClass !== '' ? " class=\"{$navClass}\"" : '';
+		$roleAttr = ($navTag === 'div' && $ariaLabel !== '') ? ' role="navigation"' : '';
 		$ariaAttr = $ariaLabel !== '' ? " aria-label=\"{$ariaLabel}\"" : '';
 
-		return "<{$navTag}{$classAttr}{$ariaAttr}>{$listHtml}</{$navTag}>";
+		return "<{$navTag}{$classAttr}{$roleAttr}{$ariaAttr}>{$listHtml}</{$navTag}>";
 	}
 
 	/**
@@ -152,6 +159,9 @@ class MarkupNavigation extends WireData implements Module
 		}
 
 		$schema = $breadcrumbs->toSchemaOrg();
+		if (empty($schema['itemListElement'])) {
+			return '';
+		}
 		$json = json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 		if ($json === false) {
 			return '';
