@@ -7,8 +7,11 @@ Completed,Completed,,site/modules/Navigation/ProcessNavigation.module.php,07ca50
 "No Navigation Menus","No Navigation Menus",,site/modules/Navigation/ProcessNavigation.module.php,2cfda5076589c76a4136a4f5d49932e5
 "Create your first navigation menu to manage header, footer, or sidebar links.","Create your first navigation menu to manage header, footer, or sidebar links.",,site/modules/Navigation/ProcessNavigation.module.php,274a522891e1e8ca326a77007f9753ae
 Dismiss,Dismiss,,site/modules/Navigation/ProcessNavigation.module.php,c8a59e7135a20b362f9c768b09454fdb
+Menus,Menus,,site/modules/Navigation/ProcessNavigation.module.php,06145a21dcec7395085b033e6e169b61
+Manage,Manage,,site/modules/Navigation/ProcessNavigation.module.php,34e34c43ec6b943c10a3cc1a1a16fb11
 Refresh,Refresh,,site/modules/Navigation/ProcessNavigation.module.php,63a6a88c066880c5ac42394a22803ca6
 Import,Import,,site/modules/Navigation/ProcessNavigation.module.php,72d6d7a1885885bb55a565fd1070581a
+"Import JSON","Import JSON",,site/modules/Navigation/ProcessNavigation.module.php,786df2cec47f9e9c005483f4c7ec9632
 "Export All","Export All",,site/modules/Navigation/ProcessNavigation.module.php,f2c9f1709c532438b5ff6e0fadcdcacd
 "New Menu","New Menu",,site/modules/Navigation/ProcessNavigation.module.php,1541ed34f48aa810e9871cfcd9848615
 "Create First Menu","Create First Menu",,site/modules/Navigation/ProcessNavigation.module.php,ab88cb3cf13a9cc9b30f3c66ca592f61
@@ -66,6 +69,7 @@ Text,Text,,site/modules/Navigation/ProcessNavigation.module.php,9dffbf69ffba8bc3
 "Paste exported Navigation JSON or select a .json file from disk.","Paste exported Navigation JSON or select a .json file from disk.",,site/modules/Navigation/ProcessNavigation.module.php,ce9beb448c437b76fb176aa07105ea57
 "{""version"":1,""menus"":[...]}","{""version"":1,""menus"":[...]}",,site/modules/Navigation/ProcessNavigation.module.php,7bd44f848e89ba059889efac97ab34cc
 "Import Navigation","Import Navigation",,site/modules/Navigation/ProcessNavigation.module.php,cfa53f7362e6369a3d13675846aad839
+Importing…,Importing…,,site/modules/Navigation/ProcessNavigation.module.php,d24e41338a9cc7a753860d17df1ae3eb
 "Please paste a JSON payload to import.","Please paste a JSON payload to import.",,site/modules/Navigation/ProcessNavigation.module.php,3c3e30ef467bdbdcebffd8b03815b4cf
 Cancel,Cancel,,site/modules/Navigation/ProcessNavigation.module.php,ea4788705e6873b424c65e91c2846b19
 "Discard unsaved changes?","Discard unsaved changes?",,site/modules/Navigation/ProcessNavigation.module.php,bd5fc3df794db673568abbc31a678d94
@@ -97,23 +101,30 @@ Source,Source,,site/modules/Navigation/ProcessNavigation.module.php,f31bbdd1b3e8
 Overview,Overview,,site/modules/Navigation/ProcessNavigation.module.php,3b878279a04dc47d60932cb294d96259
 "Import JSON payload exceeds the 10 MB maximum size limit.","Import JSON payload exceeds the 10 MB maximum size limit.",,site/modules/Navigation/ProcessNavigation.module.php,20ef9b5ec8049a80d4bd4b030fc17a09
 "Imported %d menu(s), %d node(s) (%d skipped).","Imported %d menu(s), %d node(s) (%d skipped).",,site/modules/Navigation/ProcessNavigation.module.php,89db5de7ec23cccbe6c4680b67c2124c
+"Failed to import navigation JSON. Please try again.","Failed to import navigation JSON. Please try again.",,site/modules/Navigation/ProcessNavigation.module.php,848151b1f6c24126435242cc08bb8f83
 "No active navigation menu selected.","No active navigation menu selected.",,site/modules/Navigation/ProcessNavigation.module.php,e57c9aa847c8a89f9346883c757e4936
 "Navigation tree refreshed.","Navigation tree refreshed.",,site/modules/Navigation/ProcessNavigation.module.php,67870ed5dfb1620fb6633c6d6eb016a0
 "Target navigation item was not found in this menu.","Target navigation item was not found in this menu.",,site/modules/Navigation/ProcessNavigation.module.php,7318cd13acc840e765ea6fb24c5c06ea
 "Cleared cache for ""%s"".","Cleared cache for ""%s"".",,site/modules/Navigation/ProcessNavigation.module.php,20c97bbbadbea993b988b45c5f0f073e
 "Invalid tree reorder payload.","Invalid tree reorder payload.",,site/modules/Navigation/ProcessNavigation.module.php,1e317ded9331276e8255c977ceccfbac
 "Navigation tree order updated.","Navigation tree order updated.",,site/modules/Navigation/ProcessNavigation.module.php,ffa461372ba72dafcfab0226967f8bbe
+"Failed to reorder navigation items. Please try again.","Failed to reorder navigation items. Please try again.",,site/modules/Navigation/ProcessNavigation.module.php,95ca8154bfd76fcc757ad9c2ff58ac6e
 "Navigation item indented.","Navigation item indented.",,site/modules/Navigation/ProcessNavigation.module.php,ce8b852c9fc0a2288a97be36b2cb1182
 "This item cannot be indented further.","This item cannot be indented further.",,site/modules/Navigation/ProcessNavigation.module.php,9e4ccd895bdab5164dd48cbfa69f19fd
+"Failed to indent navigation item. Please try again.","Failed to indent navigation item. Please try again.",,site/modules/Navigation/ProcessNavigation.module.php,1624e4227a41de9ce409fa440f664f16
 "Navigation item moved out one level.","Navigation item moved out one level.",,site/modules/Navigation/ProcessNavigation.module.php,4f570b6604a60f61b93c52854914c0e4
 "This item is already at root level.","This item is already at root level.",,site/modules/Navigation/ProcessNavigation.module.php,38d280b8348fa0a54a5e20e16a195998
+"Failed to move navigation item out one level. Please try again.","Failed to move navigation item out one level. Please try again.",,site/modules/Navigation/ProcessNavigation.module.php,c56a5627d3383bfd738aef9820143b0d
 "Navigation item moved.","Navigation item moved.",,site/modules/Navigation/ProcessNavigation.module.php,7a8e44982b23031acba3eadd87314ae3
+"Failed to move navigation item. Please try again.","Failed to move navigation item. Please try again.",,site/modules/Navigation/ProcessNavigation.module.php,41e00a0f9b31da16219317a16eced5ae
 "Locked navigation items cannot be modified.","Locked navigation items cannot be modified.",,site/modules/Navigation/ProcessNavigation.module.php,90d4b470b5059fa7187d452a97c87da8
 "Failed to update navigation item visibility.","Failed to update navigation item visibility.",,site/modules/Navigation/ProcessNavigation.module.php,336c2a521c33e801e61e22aa19f4e884
 "Navigation item hidden from frontend menus.","Navigation item hidden from frontend menus.",,site/modules/Navigation/ProcessNavigation.module.php,45d4afe62cf87b372ba35ef78a0eac6e
 "Navigation item published.","Navigation item published.",,site/modules/Navigation/ProcessNavigation.module.php,11836b98e5ac5d48b74fa2232c49dc75
 "Duplicated navigation item ""%s"".","Duplicated navigation item ""%s"".",,site/modules/Navigation/ProcessNavigation.module.php,dc4891cc313912bb672a195e7e553afa
+"Failed to duplicate navigation item. Please try again.","Failed to duplicate navigation item. Please try again.",,site/modules/Navigation/ProcessNavigation.module.php,84cb61fcac7649ae4c6e23aa4cab46f6
 "Deleted %d navigation item(s).","Deleted %d navigation item(s).",,site/modules/Navigation/ProcessNavigation.module.php,2f5f8e9623b8696759463b7711315342
+"Failed to delete navigation item. Please try again.","Failed to delete navigation item. Please try again.",,site/modules/Navigation/ProcessNavigation.module.php,33d18764921eed923363ba3ac202f996
 "Navigation node blueprint is not registered.","Navigation node blueprint is not registered.",,site/modules/Navigation/ProcessNavigation.module.php,fab937167ef0bd98f6aa82f3a7908ecc
 "Please fix the highlighted errors before saving.","Please fix the highlighted errors before saving.",,site/modules/Navigation/ProcessNavigation.module.php,3b189334dce4bc11b49d04550cec52b7
 "Add Item to %s","Add Item to %s",,site/modules/Navigation/ProcessNavigation.module.php,31ed5921c3627305e3a99207c55132ff
@@ -231,6 +242,14 @@ Divider,Divider,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,290
 Text,Text,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,9dffbf69ffba8bc38bc4e01abf4b1675
 "Sort Field","Sort Field",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,dbb78e19c54965940889157589f3dafa
 "Field used to order child pages (e.g. sort, title, created, or modified).","Field used to order child pages (e.g. sort, title, created, or modified).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1dac7cb554f84278ad7c4555be7de6a0
+"Manual Sort Order (sort)","Manual Sort Order (sort)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5dd89b077f5c4791f82ae7b5447d766a
+"Title (title)","Title (title)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,38ea60e764042cc69757089be03b4556
+"Page Name (name)","Page Name (name)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,67f886b5e12a87a726eba518a3c3f883
+"Created Date (created)","Created Date (created)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7ec2bd6c78e1ebd21e041d5cd2d4794d
+"Modified Date (modified)","Modified Date (modified)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b2ad4bd440c36a9dd3361f595080e2b4
+"Published Date (published)","Published Date (published)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,bfe1c0bc46e137bba293dc2929c5c7e4
+"Page ID (id)","Page ID (id)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,586f5201bba1c7cd0cb27f487c2c8329
+"Random (random)","Random (random)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,ec14ea8e24bfc6c7944211528f967257
 "Sort Direction","Sort Direction",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7dee00905112b149c6066230e356fc38
 "Order child pages from lowest to highest or highest to lowest.","Order child pages from lowest to highest or highest to lowest.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,a89852253096918b6adc657d7d7b188d
 Ascending,Ascending,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,cf3fb1ff52ea1eed3347ac5401ee7f0c
@@ -270,6 +289,8 @@ Items,Items,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,9
 Menu,Menu,,site/modules/Navigation/src/Support/AdminIntegrationRegistrar.php,b61541208db7fa7dba42c85224405911
 "New Menu","New Menu",,site/modules/Navigation/src/Support/NavigationTreePresenter.php,1541ed34f48aa810e9871cfcd9848615
 "Import JSON","Import JSON",,site/modules/Navigation/src/Support/NavigationTreePresenter.php,786df2cec47f9e9c005483f4c7ec9632
+Menus,Menus,,site/modules/Navigation/src/Support/NavigationTreePresenter.php,06145a21dcec7395085b033e6e169b61
+Manage,Manage,,site/modules/Navigation/src/Support/NavigationTreePresenter.php,34e34c43ec6b943c10a3cc1a1a16fb11
 "Item Type","Item Type",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,94f48dce4de437535bd1529a4321dc16
 "Choose whether this item links to a destination, lists child pages, or displays a static label or divider.","Choose whether this item links to a destination, lists child pages, or displays a static label or divider.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,f2c1c537f68ed4ff2af86e4e0e991b64
 Link,Link,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,97e7c9a7d06eac006a28bf05467fcc8b
@@ -290,6 +311,7 @@ Content,Content,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,f
 "Save Item","Save Item",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,4253c9bfb853e8ae65ab7aefd042676f
 "You do not have permission to delete this record.","You do not have permission to delete this record.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,e255c7b58194eea864ef91062c5d3f24
 "Locked records cannot be deleted.","Locked records cannot be deleted.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,870167107c9e29f844514cf4beb15fca
+"Failed to delete navigation item. Please try again.","Failed to delete navigation item. Please try again.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,33d18764921eed923363ba3ac202f996
 "Deleted navigation item.","Deleted navigation item.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,aca91313202c7ed725d83eb93b8a7bf6
 "Failed to save navigation item. Please try again.","Failed to save navigation item. Please try again.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,68ac154989e16f69aa21a5cedce16837
 "Saved navigation item.","Saved navigation item.",,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,c197a865dfa3af26ca7cbcd4ac1914ce
@@ -313,3 +335,4 @@ Content,Content,,site/modules/Navigation/src/Support/NodeEditorFormBuilder.php,f
 "Navigation import exceeds maximum total nodes (%d).","Navigation import exceeds maximum total nodes (%d).",,site/modules/Navigation/src/Transfer/NavigationPorter.php,d348572543566104365ddd301641b083
 "This record is locked and cannot be modified.","This record is locked and cannot be modified.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,c747db77466d395eb4408b5ff08a6ac6
 "Invalid node entry classification during Navigation import.","Invalid node entry classification during Navigation import.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,97dd8288476c7b677f316b978c1a8f95
+"Menu permission must be a valid non-numeric ProcessWire permission name.","Menu permission must be a valid non-numeric ProcessWire permission name.",,site/modules/Navigation/src/Transfer/NavigationPorter.php,a4f0e5f98366526f8351b829b494e1e5

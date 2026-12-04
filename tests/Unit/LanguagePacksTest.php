@@ -70,7 +70,7 @@ test('ProcessNavigation::translations() returns the static UI catalog across all
 	$catalog = $process->translations();
 
 	expect($catalog)->toBeArray()
-		->and(array_keys($catalog))->toBe(['workspace', 'actions', 'drawer', 'tree', 'dialogs', 'editor']);
+		->and(array_keys($catalog))->toBe(['workspace', 'sidebar', 'actions', 'drawer', 'tree', 'dialogs', 'editor']);
 
 	foreach ($catalog as $group => $entries) {
 		expect($entries)->toBeArray("Expected group '{$group}' to be an associative array.")
@@ -87,8 +87,11 @@ test('ProcessNavigation::translations() returns the static UI catalog across all
 
 	expect($flattened)->toMatchArray([
 		'workspace.title' => 'Navigation',
+		'sidebar.menus' => 'Menus',
+		'sidebar.manage' => 'Manage',
 		'actions.refresh' => 'Refresh',
 		'actions.import' => 'Import',
+		'actions.importJson' => 'Import JSON',
 		'actions.exportAll' => 'Export All',
 		'actions.newMenu' => 'New Menu',
 		'actions.addLink' => 'Add Link',
@@ -165,6 +168,35 @@ test('Navigation language packs match LanguagePorter exportCsv row-for-row acros
 						extractNavigationTranslationTokens($expectedOriginal),
 						"Placeholder mismatch in {$locale}.csv row #{$index}: {$expectedOriginal}"
 					);
+			}
+
+			if (str_contains($expectedOriginal, '%') || str_contains($actualTranslation, '%')) {
+				preg_match_all('/%(?:\d+\$)?[bcdeEfFgGhHosuxX]/', $expectedOriginal, $origSpecs);
+				preg_match_all('/%(?:\d+\$)?[bcdeEfFgGhHosuxX]/', $actualTranslation, $transSpecs);
+				$origList = $origSpecs[0];
+				$transList = $transSpecs[0];
+
+				if ($origList !== [] || $transList !== []) {
+					$hasPositional = false;
+					foreach ($transList as $spec) {
+						if (str_contains($spec, '$')) {
+							$hasPositional = true;
+							break;
+						}
+					}
+					if (!$hasPositional) {
+						expect($transList)->toBe(
+							$origList,
+							"Printf specifier sequence mismatch in {$locale}.csv row #{$index}: {$expectedOriginal}"
+						);
+					}
+					$sampleArgs = [];
+					foreach ($origList as $spec) {
+						$sampleArgs[] = str_ends_with($spec, 'd') ? 42 : 'sample';
+					}
+					$formatted = vsprintf($actualTranslation, $sampleArgs);
+					expect($formatted)->toBeString()->not->toBe('');
+				}
 			}
 		}
 	}
