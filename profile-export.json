@@ -13,7 +13,7 @@
       "id": "navigation_clear_cache",
       "label": "Clear Navigation compiled menu cache",
       "module": "Navigation",
-      "method": "___clearCache",
+      "method": "clearCache",
       "defaultEnabled": true
     }
   ],

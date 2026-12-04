@@ -21,8 +21,8 @@
 	],
 	"require": {
 		"php": ">=8.4",
-		"trk/processwire-inertia": "^1.0",
 		"trk/processwire-entries": "^1.0",
+		"trk/processwire-inertia": "^1.0",
 		"trk/processwire-react": "^1.0 || ^2.0"
 	},
 	"autoload": {
