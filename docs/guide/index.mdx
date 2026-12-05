@@ -1,0 +1,55 @@
+---
+title: Navigation for ProcessWire
+description: Multi-menu hierarchical navigation trees up to 10 levels deep, Schema.org BreadcrumbList breadcrumbs, dual YAML and database schemas, and a drag-and-drop React workspace for ProcessWire 3.
+---
+
+import { Card, CardGrid, Aside } from '@astrojs/starlight/components';
+import Screenshot from '../../../components/Screenshot.astro';
+import NextSteps from '../../../components/NextSteps.astro';
+
+**Navigation** (`trk/processwire-navigation`) gives ProcessWire sites dedicated, editor-friendly menu management decoupled from the ProcessWire page tree. Define menus in version-controlled YAML files (`site/navigation/*.yaml`) or directly in the database, arrange up to 10 nesting levels with drag-and-drop and keyboard reordering in **Setup -> Navigation**, and render accessible HTML menus or Schema.org `BreadcrumbList` trails in a single line of PHP.
+
+<Screenshot
+  lightSrc="/images/navigation/navigation-workspace-main-light.png"
+  darkSrc="/images/navigation/navigation-workspace-main-dark.png"
+  alt="Setup Navigation workspace displaying Main Header Navigation for Aegean Voyages with nested Page, Page Children, Heading, Divider, and URL items"
+  caption="Setup -> Navigation lets editors build multi-level menus with drag-and-drop, keyboard reordering, icons, and live target sync."
+/>
+
+## What You Can Build With Navigation
+
+<CardGrid>
+  <Card title="Dual-Source Menus & Custom Node Fields" icon="list-format">
+    Define menu schemas in `site/navigation/{handle}.yaml`, create database-backed menus in the Admin UI, or combine both in hybrid mode with custom multi-language fields like `subtitle`, `badge_text`, or `column_group`.
+  </Card>
+  <Card title="5 Target Types + Custom Adapters" icon="puzzle">
+    Mix ProcessWire Pages, standalone Entries, Custom URLs (`https://`, `#anchor`, `mailto:`, `tel:`), dynamic Page Children branches, passive headings/dividers/text, or custom `NodeTargetResolverInterface` adapters.
+  </Card>
+  <Card title="Accessible Markup & Schema.org Breadcrumbs" icon="approve-check-circle">
+    Render semantic `<nav>` markup via `MarkupNavigation` with built-in presets (`default`, `uikit`, `tailwind`, `plain`), inline vector SVG icons, active trails, and `BreadcrumbList` JSON-LD.
+  </Card>
+  <Card title="Automatic Cache Invalidation & Headless API" icon="rocket">
+    Two-tier caching automatically invalidates menus whenever linked Pages or Entries are saved, moved, or unpublished, and exposes `/api/v1/navigation/*` when `Headless` is installed.
+  </Card>
+</CardGrid>
+
+## Requirements at a Glance
+
+| Requirement | Minimum Version | Notes |
+| --- | --- | --- |
+| PHP | `8.4+` | Strict typed value objects and enums. |
+| ProcessWire | `3.0.271+` | Full `LanguageSupport` multi-language node labels and descriptions. |
+| Required Modules | `Inertia`, `React`, `Entries` | Backed by `Entries` collections with zero custom SQL tables. |
+| Companion Modules | `MarkupNavigation`, `ProcessNavigation` | Installed automatically alongside `Navigation`. |
+
+<Aside type="tip" title="Real-World Example Pack Included">
+  Every YAML file, JSON bundle, PHP snippet, and screenshot in this guide uses the **Aegean Voyages** (`aegeanvoyages.example`) header and footer menus located in `site/modules/Navigation/examples/real-world/`.
+</Aside>
+
+<NextSteps
+  items={[
+    { title: 'Why Navigation?', href: '/navigation/why-navigation/', description: 'Compare Navigation against iterating $pages->get(1)->children() or repeater menus.' },
+    { title: 'Installation & Requirements', href: '/navigation/installation/', description: 'Install Navigation via Composer or ProcessWire Admin.' },
+    { title: '5-Minute Quickstart', href: '/navigation/quickstart/', description: 'Scaffold main.yaml, add items, and render your header and breadcrumbs.' },
+  ]}
+/>

@@ -1,0 +1,97 @@
+---
+title: Node Types & Targets
+description: Use all 5 built-in Navigation NodeTypes (page, url, entry, children, passive), canonical target_link keys, dynamic Page Children branches, CSS classes, and custom HTML attributes.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import NextSteps from '../../../components/NextSteps.astro';
+
+Every item in a navigation tree is backed by a `NodeType` enum value (`page`, `url`, `entry`, `children`, `passive`) or a custom `node_type` handled by a registered `NodeTargetResolverInterface` adapter.
+
+## The 5 Built-In Node Types
+
+| `node_type` | Adapter | Key Fields | Behavior |
+| --- | --- | --- | --- |
+| **`page`** | `PageTargetAdapter` | `target_page`, `override_title`, `sync_status`, `url_suffix` | Links to a ProcessWire `Page`. Automatically tracks title and URL changes across languages and hides itself when `sync_status = true` and the page is unpublished or trashed. |
+| **`url`** | `UrlTargetAdapter` | `custom_url` *(multi-language)*, `open_new_tab` | Links to any sanitized `https://`, `/relative`, `#anchor`, `mailto:`, or `tel:` target. External URLs set `$node->isExternal = true`. |
+| **`entry`** | `EntryTargetAdapter` | `target_entry_type`, `target_entry_id`, `url_suffix` | Links to a standalone `Entries` collection item (`kind === 'collection'`, `page_id === 0`, `depth === 0`). Fails closed on internal or unviewable blueprints. |
+| **`children`** | `PageChildrenTargetAdapter` | `target_page`, `children_sort_field`, `children_sort_dir`, `children_limit`, `children_inline` | Dynamically expands child pages of `target_page` (1 to 100 items) ordered by `sort`, `title`, `name`, `created`, `modified`, `published`, `id`, `random`, or any validated custom field. Set `children_inline = true` to splice children directly into the current level as siblings. |
+| **`passive`** | `PassiveTargetAdapter` | `passive_kind` (`heading`, `divider`, `text`) | Renders a non-clickable structural element (`<span>` for `heading`/`text`, `<li role="separator">` for `divider`). Divider nodes cannot have children. |
+
+## Canonical `target_link` Structure
+
+When creating or updating link nodes programmatically (or via the virtual `InputfieldReactLink` drawer control), pass canonical `target_link` arrays. `NodePayloadMapper` projects them onto indexed node fields automatically:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace ProcessWire;
+
+/** @var Navigation $navigation */
+$navigation = wire()->navigation;
+
+// 1. Page target with anchor suffix
+$pageNode = $navigation->createNode('main', [
+	'title' => 'Destinations',
+	'icon' => 'compass',
+	'description' => 'Explore curated 7-day private yacht itineraries.',
+	'target_link' => [
+		'type' => 'page',
+		'pageId' => 1024,
+		'query' => '',
+		'anchor' => 'routes',
+		'target' => '_self',
+		'rel' => '',
+	],
+]);
+$navigation->saveNode($pageNode);
+
+// 2. Standalone Entries collection target (use resourceType + resourceId)
+$entryNode = $navigation->createNode('main', [
+	'title' => 'Gulet Blue Horizon',
+	'target_link' => [
+		'type' => 'entry',
+		'resourceType' => 'yachts',
+		'resourceId' => '01a24329-26d9-71c7-8ee8-2e6cf3a890f3',
+		'query' => '',
+		'anchor' => '',
+		'target' => '_self',
+		'rel' => '',
+	],
+]);
+$navigation->saveNode($entryNode);
+
+// 3. External URL, email, or tel target
+$urlNode = $navigation->createNode('footer', [
+	'title' => 'Contact Concierge',
+	'target_link' => [
+		'type' => 'email',
+		'url' => 'mailto:concierge@aegeanvoyages.example',
+		'target' => '_self',
+		'rel' => '',
+	],
+]);
+$navigation->saveNode($urlNode);
+```
+
+<Aside type="caution" title="Use resourceType and resourceId for Entry Links">
+  Always use `resourceType` and `resourceId` inside `target_link` for `'type' => 'entry'` (never legacy `entryType`/`entryId`). Also never assign `$node->title = '...'` directly on an `EntryItem`, as that overwrites multi-language `EntryLanguageValue` objects; always use `$node->set('title', '...')` and `$node->get('title')`.
+</Aside>
+
+## Styling, Attributes & Multi-Language Labels
+
+Every navigation node supports:
+
+- **Multi-Language `title` and `description`**: Stored as `EntryLanguageValue` with `inheritLanguage: true`. When `override_title` is `false` on a `page` or `entry` node and `title` is left blank, `TreeBuilder` pulls the live localized target title automatically.
+- **Icons (`icon`)**: Choose any vector icon from `Navigation::ADMIN_ICONS` and render it as sanitized inline `<svg>` via `$node->iconSvg()` or `renderIcons => true`.
+- **CSS Classes**: `item_classes` (applied to `<li>`) and `link_classes` (applied to `<a>`).
+- **Custom HTML Attributes (`custom_attributes`)**: Key/value pairs validated by `NavigationSelectorGuard` (`id`, `class`, `title`, `target`, `rel`, `lang`, `hreflang`, `download`, `aria-*`, and safe `data-*` attributes such as `data-mega="destinations"`).
+
+<NextSteps
+  items={[
+    { title: 'Rendering & Breadcrumbs', href: '/navigation/rendering-and-breadcrumbs/', description: 'Output accessible HTML menus, custom loops, and Schema.org breadcrumbs.' },
+    { title: 'Extending & Headless API', href: '/navigation/extending-and-headless/', description: 'Register custom NodeTargetResolverInterface adapters and consume /api/v1/navigation.' },
+  ]}
+/>

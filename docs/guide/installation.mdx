@@ -1,0 +1,72 @@
+---
+title: Installation & Requirements
+description: Install ProcessWire Navigation via Composer and CLI or the ProcessWire Admin, including its MarkupNavigation and ProcessNavigation companions.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import NextSteps from '../../../components/NextSteps.astro';
+
+Installing `Navigation` (`trk/processwire-navigation`) automatically installs its two companion modules: **`MarkupNavigation`** (HTML and JSON-LD renderer) and **`ProcessNavigation`** (the **Setup -> Navigation** React tree workspace), plus the `navigation` and `navigation-admin` permissions.
+
+## Requirements
+
+| Component | Version |
+| --- | --- |
+| PHP | `8.4+` |
+| ProcessWire | `3.0.271+` |
+| Required Modules | `Inertia`, `React`, `Entries` |
+
+## Install `Navigation`
+
+<Tabs>
+  <TabItem label="Composer + CLI (Recommended)">
+    <Steps>
+      1. Require the package with Composer:
+
+         ```bash
+         composer require trk/processwire-navigation
+         ```
+
+      2. Refresh modules and install `Navigation`:
+
+         ```bash
+         php vendor/bin/wire module:refresh --json
+         php vendor/bin/wire module:install --name=Navigation --json
+         ```
+
+      3. Scaffold your first YAML menu definition in `site/navigation/main.yaml`:
+
+         ```bash
+         php vendor/bin/wire make:navigation main --title="Main Header Navigation" --max-depth=3 --icon=menu-2 --json
+         ```
+
+      4. Verify registered menus:
+
+         ```bash
+         php vendor/bin/wire navigation:list --json
+         ```
+    </Steps>
+  </TabItem>
+  <TabItem label="ProcessWire Admin (Modules -> New)">
+    <Steps>
+      1. Log in as a superuser and navigate to **Modules -> New**.
+      2. Use **Add Module from Directory** (enter `Navigation`), **Add Module from URL**, or **Add Module from Upload** (ZIP archive).
+      3. Click **Modules -> Refresh**, locate **Navigation** under the **Site** tab, and click **Install**. Both `MarkupNavigation` and `ProcessNavigation` are installed automatically.
+      4. Open **Setup -> Navigation** to create your first menu or import a JSON bundle.
+    </Steps>
+  </TabItem>
+  <TabItem label="Manual Upload (site/modules/)">
+    <Steps>
+      1. Download and extract the release archive into `site/modules/Navigation/`.
+      2. Open **Modules -> Refresh** in the ProcessWire Admin (or run `php vendor/bin/wire module:refresh`).
+      3. Click **Install** next to **Navigation** under **Modules -> Site**.
+    </Steps>
+  </TabItem>
+</Tabs>
+
+<NextSteps
+  items={[
+    { title: '5-Minute Quickstart', href: '/navigation/quickstart/', description: 'Set up the Aegean Voyages header and footer menus and render them in your template.' },
+    { title: 'Permissions & Security', href: '/navigation/permissions-and-security/', description: 'Configure navigation and navigation-admin roles and per-menu edit permissions.' },
+  ]}
+/>

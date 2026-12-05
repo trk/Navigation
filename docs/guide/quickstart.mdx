@@ -1,0 +1,97 @@
+---
+title: 5-Minute Quickstart
+description: Scaffold the Aegean Voyages Main Header Navigation in YAML, populate hierarchical items, and render accessible HTML menus and Schema.org breadcrumbs in your ProcessWire template.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import NextSteps from '../../../components/NextSteps.astro';
+
+This walkthrough sets up the **Aegean Voyages** (`aegeanvoyages.example`) primary header menu and breadcrumbs. All files shown here are ready to copy from `site/modules/Navigation/examples/real-world/`.
+
+<Steps>
+  1. **Create `site/navigation/main.yaml`**
+
+     Scaffold with `php vendor/bin/wire make:navigation main` or copy `site/modules/Navigation/examples/real-world/main.yaml`:
+
+     ```yaml
+     title: "Main Header Navigation"
+     description: "Primary Aegean Voyages header bar with 3-level dropdowns, icons, and seasonal promo badges."
+     icon: menu-2
+     maxDepth: 3
+     cacheTtl: 3600
+     includeHiddenPages: false
+     permission: navigation
+     fields:
+       subtitle:
+         type: text
+         label: "Subtitle / Promo Tagline"
+         icon: typography
+         useLanguages: true
+         inheritLanguage: true
+         columnWidth: 50
+       badge_text:
+         type: text
+         label: "Badge Pill Text"
+         icon: tag
+         useLanguages: true
+         inheritLanguage: true
+         columnWidth: 50
+     ```
+
+  2. **Populate items in **Setup -> Navigation** (or import the seed JSON)**
+
+     You can add items visually in **Setup -> Navigation** using **+ Add Item**, or import the Aegean Voyages starter bundle from the terminal:
+
+     ```bash
+     php vendor/bin/wire navigation:import site/modules/Navigation/examples/real-world/navigation-seed.json --mode=upsert --json
+     php vendor/bin/wire navigation:list
+     ```
+
+  3. **Render the menu and Schema.org breadcrumbs in your layout template**
+
+     In `site/templates/_main.php`, use `$navigation` (or `wire()->navigation`):
+
+     ```php
+     <?php
+
+     declare(strict_types=1);
+
+     namespace ProcessWire;
+
+     /** @var Page $page */
+     /** @var Navigation $navigation */
+     $navigation = wire()->navigation;
+
+     // Accessible <nav> markup with Tailwind preset and inline vector SVG icons
+     echo $navigation->render('main', [
+     	'preset' => 'tailwind',
+     	'maxDepth' => 3,
+     	'renderIcons' => true,
+     	'iconSize' => 18,
+     ]);
+
+     // Breadcrumb trail resolved from the 'main' menu + Schema.org BreadcrumbList JSON-LD
+     echo $navigation->renderBreadcrumbs($page, [
+     	'menu' => 'main',
+     	'prependHome' => true,
+     	'homeLabel' => __('Home', __FILE__),
+     	'schemaJsonLd' => true,
+     ]);
+     ```
+
+  4. **Clear cache after structural YAML edits**
+
+     Whenever you add new YAML files or edit custom `fields:` definitions, clear the registry cache:
+
+     ```bash
+     php vendor/bin/wire navigation:clear --json
+     ```
+</Steps>
+
+<NextSteps
+  items={[
+    { title: 'The Admin Workspace', href: '/navigation/admin-workspace/', description: 'Tour drag-and-drop, keyboard reordering, the node drawer, and JSON import.' },
+    { title: 'Menus & Dual-Source Schemas', href: '/navigation/menus-and-schemas/', description: 'Combine YAML schemas, DB menus, custom fields, and mega-menu panels.' },
+    { title: 'Rendering & Breadcrumbs', href: '/navigation/rendering-and-breadcrumbs/', description: 'Customize all 19 MarkupNavigation options, presets, and custom loops.' },
+  ]}
+/>

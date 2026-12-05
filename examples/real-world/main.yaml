@@ -1,0 +1,22 @@
+title: "Main Header Navigation"
+description: "Primary Aegean Voyages header bar with 3-level dropdowns, icons, and seasonal promo badges."
+icon: menu-2
+maxDepth: 3
+cacheTtl: 3600
+includeHiddenPages: false
+permission: navigation
+fields:
+  subtitle:
+    type: text
+    label: "Subtitle / Promo Tagline"
+    icon: typography
+    useLanguages: true
+    inheritLanguage: true
+    columnWidth: 50
+  badge_text:
+    type: text
+    label: "Badge Pill Text"
+    icon: tag
+    useLanguages: true
+    inheritLanguage: true
+    columnWidth: 50

@@ -1,0 +1,175 @@
+---
+title: Extending & Headless API
+description: Mutate menus and trees programmatically, build custom NodeTargetResolverInterface adapters with navigationHooks pull-discovery, hook panelOptions and dispatchEvent, and consume /api/v1/navigation endpoints.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import NextSteps from '../../../components/NextSteps.astro';
+
+For the complete signature reference across all value objects and guard classes, read `site/modules/Navigation/API.md` or run `php index.php docs get-text Navigation`. This page covers programmatic tree mutations, custom target adapters, hooks, and the optional `Headless` REST API.
+
+## Programmatic Menu & Node CRUD
+
+Always mutate menus and nodes through the `Navigation` service so `NodeHierarchyManager` enforces `maxDepth`, cycle detection, divider childless constraints, and cache invalidation inside transactions:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace ProcessWire;
+
+/** @var Navigation $navigation */
+$navigation = wire()->navigation;
+
+// Create or update a database menu (camelCase keys)
+$navigation->saveMenu([
+	'handle' => 'mobile-quick',
+	'title' => 'Mobile Quick Links',
+	'maxDepth' => 2,
+	'cacheTtl' => 1800,
+	'includeHiddenPages' => false,
+]);
+
+// Create, move, indent, outdent, reorder, duplicate, or delete nodes
+$node = $navigation->createNode('mobile-quick', [
+	'title' => 'Book a Charter',
+	'node_type' => 'url',
+	'target_link' => ['type' => 'url', 'url' => '/contact/#charter-inquiry'],
+]);
+$navigation->saveNode($node);
+
+$navigation->moveNode($node->id, newParentId: null, newSort: 0);
+$navigation->moveNodeSibling($node->id, direction: 1);
+$navigation->indentNode($node->id);
+$navigation->outdentNode($node->id);
+$copy = $navigation->duplicateNode($node->id);
+$navigation->deleteNode($copy->id, cascadeChildren: true);
+```
+
+Batch-reorder an entire menu in a single transaction with `$navigation->reorderTree('main', $treeOrder)`, and remove a database-backed menu with `$navigation->deleteMenu('mobile-quick', deleteNodes: true)`.
+
+## Custom Target Adapters (`NodeTargetResolverInterface`)
+
+Extend `Navigation` with custom link targets (such as a Yacht Category or Charter Route resolver) by implementing `Totoglu\Navigation\Contracts\NodeTargetResolverInterface`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace ProcessWire;
+
+use Totoglu\Entries\Entity\EntryItem;
+use Totoglu\Navigation\Contracts\NodeTargetResolverInterface;
+use Totoglu\Navigation\Resolution\ResolutionContext;
+use Totoglu\Navigation\Resolution\ResolvedTarget;
+
+final class RouteTargetAdapter implements NodeTargetResolverInterface
+{
+	public function supports(string $nodeType): bool
+	{
+		return $nodeType === 'charter_route';
+	}
+
+	public function resolve(EntryItem $rawNode, ResolutionContext $context): ResolvedTarget
+	{
+		$slug = (string) $rawNode->getUnformatted('custom_url');
+		return new ResolvedTarget(
+			title: (string) ($rawNode->get('title') ?: 'Charter Route'),
+			url: '/routes/' . ltrim($slug, '/'),
+			visible: $slug !== '',
+			targetPublished: true,
+		);
+	}
+}
+```
+
+Register your adapter via `$navigation->registerAdapter(new RouteTargetAdapter())` (retained across `resetServices()` and prepended ahead of default adapters).
+
+## Pull-Discovery (`navigationHooks`) & Hookable Methods
+
+External modules with `'autoload' => false` can declare `'navigationHooks' => ['Navigation::tree', 'Navigation::panelOptions']` (or `true`) in `getModuleInfo()`. `Navigation` loads them lazily on demand via `ensureCustomAdaptersLoaded()` and `pullHookModulesForTarget()`.
+
+| Hook | Arguments & Return | Timing | What It Does |
+| --- | --- | --- | --- |
+| `Navigation::tree` | `(string $handle, array $options = []): NavigationTree` | Before / After | Resolves and caches a full `NavigationTree` for a menu handle; hook `After` to filter or append dynamic nodes. |
+| `Navigation::render` | `(string $handle, array $options = []): string` | Before / After | Renders a menu handle directly to HTML through `MarkupNavigation`. |
+| `Navigation::breadcrumbs` | `(?Page $page = null, array $options = []): NavigationBreadcrumbs` | After | Computes the breadcrumb trail for the current or supplied `Page`. |
+| `Navigation::renderBreadcrumbs` / `Navigation::renderJsonLd` | `(?Page $page = null, array $options = []): string` | After | Renders breadcrumb HTML markup or Schema.org `BreadcrumbList` JSON-LD script tags. |
+| `MarkupNavigation::renderTree` / `renderBreadcrumbs` / `renderJsonLd` | `(NavigationTree\|NavigationBreadcrumbs $model, array $options = []): string` | Before / After | Customizes low-level HTML or JSON-LD output emitted by `MarkupNavigation`. |
+| `Navigation::panelOptions` | `(MenuDefinition $menu): array` | After | Returns `['handle' => 'Label']` choices populating the root-level `panel_handle` mega-menu selector in the node drawer. |
+| `Navigation::dispatchEvent` | `(string $event, array $payload = []): void` | After | Fires for `'navigation.saved'`, `'navigation.reordered'`, and `'navigation.deleted'` (also forwarded to `Headless` webhooks). |
+| `Navigation::saveMenu` / `deleteMenu` | `(MenuDefinition\|array $menu, array $saveMeta = []): EntryItem` / `(string $handle, bool $deleteNodes = true): bool` | Before / After | Persists or deletes a database-backed menu definition. |
+| `Navigation::createNode` / `saveNode` / `duplicateNode` / `deleteNode` | `(string $menuHandle, array $data = []): EntryItem` / `(EntryItem $node): bool` / `(string $nodeId, ...)` | Before / After | Creates, saves, duplicates, or cascades deletion of menu nodes. |
+| `Navigation::moveNode` / `indentNode` / `outdentNode` / `moveNodeSibling` / `reorderTree` | `(string $nodeId, ...): bool` / `(string $menuHandle, array $treeOrder): int` | Before / After | Performs validated hierarchy mutations inside transactions. |
+| `Navigation::clearCache` | `(?string $menuHandle = null): void` | After | Clears cached resolved trees for one menu handle or all menus. |
+| `Navigation::export` / `exportJson` / `import` | `(?string $menuHandle = null)` / `(array\|string $payload, string $mode = 'upsert', bool $dryRun = false): array` | Before / After | Intercepts portable array or JSON menu exports and imports. |
+| `ProcessNavigation::translations` | `(): array` | After | Returns localized UI strings for the **Setup -> Navigation** React workspace. |
+
+### Register Mega-Menu Panel Options & React to Menu Changes
+
+```php title="site/ready.php"
+<?php
+
+declare(strict_types=1);
+
+namespace ProcessWire;
+
+$wire->addHookAfter('Navigation::panelOptions', function (HookEvent $event): void {
+	$options = (array) $event->return;
+	$options['destinations-mega'] = 'Aegean Destinations Mega Panel';
+	$event->return = $options;
+});
+
+$wire->addHookAfter('Navigation::dispatchEvent', function (HookEvent $event): void {
+	$eventName = (string) $event->arguments(0);
+	$payload = (array) $event->arguments(1);
+	$menuHandle = (string) ($payload['menu'] ?? 'unknown');
+	$event->wire()->log->save('navigation-events', "{$eventName} on menu '{$menuHandle}'");
+});
+
+$wire->addHookAfter('MarkupNavigation::renderTree', function (HookEvent $event): void {
+	$html = (string) $event->return;
+	$event->return = '<div class="aegean-nav-shell">' . $html . '</div>';
+});
+```
+
+## Optional `Headless` REST API (`/api/v1/navigation/*`)
+
+When `Headless` is installed, `Navigation` automatically registers `NavigationHeadlessProvider` (`headlessProviders => ['navigation']`) with OpenAPI 3.1 schemas, generated TypeScript interfaces, and webhook forwarding (`navigation.saved`, `navigation.reordered`, `navigation.deleted`):
+
+| Method | Endpoint | Scope / Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/navigation` | Public or `navigation:read` | List all registered menus (`MenuDefinition::toPublicArray()`). |
+| `GET` | `/api/v1/navigation/{handle}` | Public or `navigation:read` | Return resolved `NavigationTree::toPublicArray()` (accepts `path` or `page_id` for active trail). |
+| `GET` | `/api/v1/navigation/breadcrumbs` | Public or `navigation:read` | Resolve breadcrumbs + Schema.org JSON-LD for `path` or `page_id` (`prepend_home`, `include_current`). |
+| `GET` | `/api/v1/navigation/{handle}/breadcrumbs` | Public or `navigation:read` | Resolve menu-scoped breadcrumbs + Schema.org JSON-LD. |
+| `POST` | `/api/v1/navigation/{handle}/reorder` | Authenticated + `navigation:write` + `canEditMenu()` | Batch-reorder tree using a flat `{"nodes": [{"id": "...", "parent_id": "...", "sort": 0}]}` array. |
+
+<Aside type="note" title="Multi-Language Headless Responses">
+  Pass your `Headless` language header or query parameter so `NavigationHeadlessProvider` resolves localized node titles, descriptions, and URLs via `TransformationContext::$language`.
+</Aside>
+
+### Outbound Webhook Payload (`navigation.saved` / `navigation.reordered` / `navigation.deleted`)
+
+When `Headless` webhooks are subscribed to `navigation.*` events, `Navigation::dispatchEvent` forwards a structured JSON payload:
+
+```json
+{
+  "event": "navigation.saved",
+  "timestamp": "2026-06-15T10:42:00Z",
+  "data": {
+    "menu": "main",
+    "node_id": "0196f8d2-3c1a-7b40-9e12-8a4c5d6e7f01",
+    "action": "save"
+  }
+}
+```
+
+<NextSteps
+  items={[
+    { title: 'CLI, Import/Export & Troubleshooting', href: '/navigation/cli-import-export-and-troubleshooting/', description: 'Reference all 5 CLI commands, NavigationPorter limits, and troubleshooting.' },
+    { title: 'Rendering & Breadcrumbs', href: '/navigation/rendering-and-breadcrumbs/', description: 'Review MarkupNavigation rendering options and presets.' },
+  ]}
+/>

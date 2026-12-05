@@ -1,0 +1,60 @@
+---
+title: The Admin Workspace
+description: Manage hierarchical menu trees in Setup -> Navigation using drag-and-drop, keyboard reordering, the slide-over Sheet node drawer, modal mode, and JSON import/export.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Screenshot from '../../../components/Screenshot.astro';
+import NextSteps from '../../../components/NextSteps.astro';
+
+`ProcessNavigation` mounts the interactive tree editor at **Setup -> Navigation** inside `ProcessReactWorkspace`. The sidebar groups registered menus under **Menus** (showing live node counts) and administrative utilities under **Manage** (**+ New Menu** and **Import JSON**, visible to `navigation-admin`).
+
+<Screenshot
+  lightSrc="/images/navigation/navigation-workspace-main-light.png"
+  darkSrc="/images/navigation/navigation-workspace-main-dark.png"
+  alt="Setup Navigation workspace showing Main Header Navigation tree with Home, Destinations, Gocek 12 Islands, Bodrum and Datca Peninsula, Page Children, Our Fleet Heading, Divider, Request Custom Charter URL, and Charter Journal"
+  caption="The Navigation tree workspace displays every item's icon, label, node type badge, resolved target URL, and inline indent/outdent controls."
+/>
+
+## Drag-and-Drop & Accessible Keyboard Reordering
+
+Every unlocked row in the tree supports both pointer and keyboard manipulation:
+
+- **Mouse / Touch Drag**: Drag a row vertically to reorder among siblings, or drag horizontally right/left to nest or un-nest within the menu's `maxDepth` limit.
+- **Buffered Keyboard Reordering**: Focus a row's drag handle, press `Space` to pick up the item, use `ArrowUp`/`ArrowDown` to move siblings and `ArrowRight`/`ArrowLeft` to indent/outdent, press `Space` to commit the transactional reorder, or press `Escape` to cancel.
+- **Inline Row Controls**: Use the `<` / `>` indent/outdent buttons or the `...` row menu to **Edit**, **Add Child**, **Duplicate**, **Move Up / Down**, or **Delete** (with cascade-children or promote-children options).
+- **Focus Restoration & Presence**: WCAG focus automatically returns to the triggering row after drawer saves, deletes, or `Actions` menu operations, and co-editor presence alerts warn when another editor is modifying the same menu (`navigation:tree:{handle}`).
+- **Frameless Modal Mode (`?modal=1`)**: Opening any `Setup -> Navigation` or `./edit-menu/` route with `?modal=1` suppresses the outer `AppShell` chrome for embedded modal workflows.
+
+## Slide-Over Node Editor Drawer
+
+Click any item or **+ Add Item** to open the slide-over `Sheet` drawer (`ProcessNavigationDrawerNodeForm`), featuring **Content** and **Settings** tabs, multi-language fields, virtual `InputfieldReactLink` target pickers, icon selection, and any custom YAML fields defined on the menu (including AJAX file uploads via `InputfieldFileAjax=1`).
+
+<Screenshot
+  lightSrc="/images/navigation/navigation-node-drawer-light.png"
+  darkSrc="/images/navigation/navigation-node-drawer-dark.png"
+  alt="Edit Navigation Item slide-over drawer open on Destinations showing Item Type buttons, multi-language Label, Link Target page picker, Parent Item, Compass Item Icon, and Description"
+  caption="The slide-over node drawer edits target links, multi-language labels, icons, descriptions, and custom menu fields without leaving the tree."
+/>
+
+## JSON Import Dialog & Export Download
+
+From **Actions -> Export JSON** (`./export/?menu={handle}`), download a portable `navigation-{handle}.json` (or `navigation-all.json`) archive. To restore or migrate menus from another environment, click **Import JSON** in the sidebar (`?import=1`):
+
+<Screenshot
+  lightSrc="/images/navigation/navigation-import-dialog-light.png"
+  darkSrc="/images/navigation/navigation-import-dialog-dark.png"
+  alt="Import Navigation JSON modal dialog showing Load JSON File picker, Import Strategy radio options for Upsert, Replace, and Skip, and JSON textarea"
+  caption="The Import Navigation JSON dialog supports file upload or pasted payloads with Upsert, Replace, and Skip strategies."
+/>
+
+<Aside type="note" title="Locked Nodes Are Protected">
+  Nodes marked `STATUS_LOCKED` display a lock indicator and cannot be dragged, edited, deleted, or overwritten by `replace` imports until unlocked.
+</Aside>
+
+<NextSteps
+  items={[
+    { title: 'Menus & Dual-Source Schemas', href: '/navigation/menus-and-schemas/', description: 'Configure YAML schemas, database menus, custom fields, and revisions.' },
+    { title: 'Node Types & Targets', href: '/navigation/node-types-and-targets/', description: 'Explore all 5 node types, canonical target_link keys, and Page Children options.' },
+  ]}
+/>

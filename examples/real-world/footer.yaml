@@ -1,0 +1,23 @@
+title: "Footer Navigation"
+description: "Multi-column Aegean Voyages footer directory and legal links."
+icon: layout-columns
+maxDepth: 2
+cacheTtl: 7200
+includeHiddenPages: false
+permission: navigation
+fields:
+  column_group:
+    type: segmented
+    label: "Footer Column Group"
+    default: "company"
+    options:
+      company: "Company"
+      fleet: "Services & Fleet"
+      destinations: "Destinations"
+      legal: "Legal & Privacy"
+    columnWidth: 50
+  rel_nofollow:
+    type: toggle
+    label: "Add rel=nofollow"
+    default: false
+    columnWidth: 50

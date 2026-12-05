@@ -1,0 +1,78 @@
+---
+title: Upgrading & Uninstalling
+description: Export portable JSON backups, safely uninstall ProcessNavigation, MarkupNavigation, and Navigation, and verify what ___uninstall() removes versus preserves.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import NextSteps from '../../../components/NextSteps.astro';
+
+Before uninstalling `Navigation`, export your menus and hierarchical node trees to JSON and remove `$navigation->render()` calls from your frontend templates.
+
+## Pre-Uninstall Checklist
+
+<Steps>
+  1. **Export all menus and nodes** to a portable JSON archive:
+
+     ```bash
+     php vendor/bin/wire navigation:export site/assets/backups/navigation-final-backup.json --json
+     ```
+
+  2. **Remove template references** to `$navigation->render()`, `$navigation->tree()`, `$navigation->renderBreadcrumbs()`, `$navigation->renderJsonLd()`, and any custom `NodeTargetResolverInterface` registrations.
+
+  3. **Uninstall companions first, then `Navigation`**:
+
+     ```bash
+     php vendor/bin/wire module:uninstall ProcessNavigation --json
+     php vendor/bin/wire module:uninstall MarkupNavigation --json
+     php vendor/bin/wire module:uninstall Navigation --json
+     ```
+</Steps>
+
+## What `Navigation::___uninstall()` Removes vs. Preserves
+
+| Artifact | Action on Uninstall | Details |
+| --- | --- | --- |
+| **Database Menus & Nodes** (`navigation-menus`, `navigation-nodes`, `navigation-node-*`) | **Purged** | Deleted cleanly from `Entries` storage and unregistered from the schema registry. |
+| **Permissions** (`navigation`, `navigation-admin`) | **Removed** | Deleted from ProcessWire permissions. |
+| **Admin Page** (`Setup -> Navigation`) | **Removed** | Removed when `ProcessNavigation` uninstalls. |
+| **`WireCache` & Hooks** | **Cleared** | Clears the `navigation` cache namespace, `PageSyncManager` hooks, and pull-discovery cache. |
+| **YAML Menu Files** (`site/navigation/*.yaml`) | **Preserved** | Your version-controlled files on disk are never deleted. |
+
+<Aside type="caution" title="Export Before Uninstalling">
+  Uninstalling `Navigation` permanently deletes all database-stored menus and navigation nodes. Always run `navigation:export` first if you might re-import those menus later.
+</Aside>
+
+## Upgrading Navigation
+
+Always take a database backup (`php vendor/bin/wire db:backup`) before upgrading in production.
+
+<Tabs>
+  <TabItem label="Composer (Recommended)">
+    <Steps>
+    1. Update the package and refresh modules so ProcessWire runs `___upgrade()` automatically:
+
+       ```bash
+       composer update trk/processwire-navigation
+       php vendor/bin/wire module:refresh
+       ```
+    </Steps>
+  </TabItem>
+  <TabItem label="ProcessWire Admin">
+    <Steps>
+    1. Open **Setup -> Upgrades** (with `ProcessWireUpgrade`) or navigate to **Modules -> New** and use **Add Module from Directory** (`Navigation`), **Add Module from URL**, or **Add Module from Upload** (ZIP archive) to replace the module files.
+    2. Click **Modules -> Refresh** so ProcessWire detects the new version and executes `___upgrade()` automatically.
+    </Steps>
+  </TabItem>
+  <TabItem label="Manual Upload (site/modules/)">
+    <Steps>
+    1. Replace `site/modules/Navigation/` with the new release directory.
+    2. Open **Modules -> Refresh** in the ProcessWire Admin (or run `php vendor/bin/wire module:refresh`) so `___upgrade()` executes cleanly.
+    </Steps>
+  </TabItem>
+</Tabs>
+<NextSteps
+  items={[
+    { title: 'CLI, Import/Export & Troubleshooting', href: '/navigation/cli-import-export-and-troubleshooting/', description: 'Review navigation:export, navigation:import, and navigation:clear.' },
+    { title: 'Installation & Requirements', href: '/navigation/installation/', description: 'Re-install Navigation on a fresh environment.' },
+  ]}
+/>

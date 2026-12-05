@@ -1,0 +1,100 @@
+---
+title: Menus & Dual-Source Schemas
+description: Define YAML menus in site/navigation/*.yaml, create database menus in Setup -> Navigation -> New Menu, add custom node fields, and attach root-level mega-menu panels.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Screenshot from '../../../components/Screenshot.astro';
+import NextSteps from '../../../components/NextSteps.astro';
+
+`Navigation` supports three schema modes (`yaml`, `db`, and `hybrid`) so developers can version-control primary site menus in Git while administrators can still create or tune menus in the ProcessWire Admin.
+
+## Defining a YAML Menu (`site/navigation/{handle}.yaml`)
+
+Create a YAML file named after the menu handle inside `site/navigation/` (or register extra directories via `$navigation->addPath($dir)`). Here is the **Aegean Voyages** footer schema (`site/modules/Navigation/examples/real-world/footer.yaml`):
+
+```yaml
+title: "Footer Navigation"
+description: "Multi-column Aegean Voyages footer directory and legal links."
+icon: layout-columns
+maxDepth: 2
+cacheTtl: 7200
+includeHiddenPages: false
+permission: navigation
+fields:
+  column_group:
+    type: segmented
+    label: "Footer Column Group"
+    default: "company"
+    options:
+      company: "Company"
+      fleet: "Services & Fleet"
+      destinations: "Destinations"
+      legal: "Legal & Privacy"
+    columnWidth: 50
+  rel_nofollow:
+    type: toggle
+    label: "Add rel=nofollow"
+    default: false
+    columnWidth: 50
+```
+
+When a YAML menu declares `fields:`, `NavigationBlueprints::registerMenuNodeBlueprint()` automatically compiles a dedicated `navigation-node-{handle}` blueprint (such as `navigation-node-footer`) so those custom fields appear inside the node drawer and are readable in templates via `$node->getCustom('column_group')`.
+
+<Screenshot
+  lightSrc="/images/navigation/navigation-workspace-footer-light.png"
+  darkSrc="/images/navigation/navigation-workspace-footer-dark.png"
+  alt="Setup Navigation workspace displaying Footer Navigation with Company, Destinations, and Legal and Privacy passive headings and nested links"
+  caption="Each menu maintains its own maxDepth, cache TTL, custom node fields, and independent tree hierarchy."
+/>
+
+## Editing Menu Settings & Hybrid Overrides (`./edit-menu/`)
+
+Click **Actions -> Menu Settings** (requires `navigation-admin`) to open `./edit-menu/?handle={handle}` powered by `Entries` `DualSourceRecordEditor` (`revisions: 10`, `sluggable: false`).
+
+<Screenshot
+  lightSrc="/images/navigation/navigation-menu-settings-light.png"
+  darkSrc="/images/navigation/navigation-menu-settings-dark.png"
+  alt="Menu Settings screen for Main Header Navigation showing Menu Title, locked Menu Handle main, Description, Icon, Max Depth slider 1 to 10, Cache TTL, Include Hidden Pages, and Edit Permission"
+  caption="Saving settings on a YAML-defined menu creates a database override (hybrid source) while keeping the YAML custom node fields intact."
+/>
+
+## Creating a Database-Backed Menu (`+ New Menu`)
+
+Click **+ New Menu** in the sidebar (`./edit-menu/`) or run `php vendor/bin/wire make:navigation promo --db` to create a database-only menu stored in `navigation-menus`:
+
+<Screenshot
+  lightSrc="/images/navigation/navigation-new-menu-light.png"
+  darkSrc="/images/navigation/navigation-new-menu-dark.png"
+  alt="Create Navigation Menu form with Menu Title, auto-generated Menu Handle, Description, Icon picker, Max Depth slider, Cache duration, Include Hidden Pages toggle, and Edit Permission selector"
+  caption="Database-backed menus can be created, revised (up to 10 revisions), and deleted directly in the Admin UI."
+/>
+
+## Menu Definition Properties
+
+| Property (YAML / `saveMenu()`) | Default | Description |
+| --- | --- | --- |
+| `title` | Required | Human display name shown in the workspace sidebar and default `aria-label`. |
+| `handle` | Filename / slug | Normalized lowercase identifier (`main`, `footer`, `mobile`). |
+| `description` | `''` | Optional editorial note explaining where the menu renders. |
+| `icon` | `'menu-2'` | Vector icon identifier from `Navigation::ADMIN_ICONS`. |
+| `maxDepth` | `3` | Maximum nesting depth from `1` (flat) up to `10`. |
+| `cacheTtl` | `3600` | `WireCache` lifetime in seconds (`0` disables caching). |
+| `includeHiddenPages` | `false` | Whether hidden ProcessWire pages remain visible in the resolved tree. |
+| `permission` | `''` | Optional ProcessWire permission name required to edit items in this menu. |
+| `fields` | `[]` | YAML-only custom `Entries` field definitions added to `navigation-node-{handle}`. |
+
+<Aside type="caution" title="Use camelCase Keys in saveMenu()">
+  When calling `$navigation->saveMenu(array $menu)` in PHP, pass canonical `camelCase` keys (`maxDepth`, `cacheTtl`, `includeHiddenPages`), not `snake_case`.
+</Aside>
+
+## Root-Level Mega-Menu Panels (`panel_handle`)
+
+Top-level navigation items (`depth === 0`) support a `panel_handle` field populated dynamically via the `Navigation::panelOptions` hook (for example, attaching a reusable `Blocks` mega-menu panel to **Destinations**). Nested items (`depth >= 1`) always resolve `$node->panelHandle === ''`.
+
+<NextSteps
+  items={[
+    { title: 'Node Types & Targets', href: '/navigation/node-types-and-targets/', description: 'Compare page, url, entry, children, and passive nodes.' },
+    { title: 'Rendering & Breadcrumbs', href: '/navigation/rendering-and-breadcrumbs/', description: 'Render menus with presets, inline icons, and custom YAML fields.' },
+  ]}
+/>

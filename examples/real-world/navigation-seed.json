@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "menus": [
+    {
+      "handle": "main",
+      "title": "Main Header Navigation",
+      "description": "Primary Aegean Voyages header bar with 3-level dropdowns, icons, and seasonal promo badges.",
+      "icon": "menu-2",
+      "maxDepth": 3,
+      "cacheTtl": 3600,
+      "includeHiddenPages": false,
+      "permission": "navigation",
+      "nodes": [
+        {
+          "title": "Home",
+          "node_type": "url",
+          "custom_url": "/",
+          "icon": "home",
+          "sort": 0
+        },
+        {
+          "title": "Destinations",
+          "node_type": "url",
+          "custom_url": "/destinations/",
+          "icon": "compass",
+          "subtitle": "Curated 7-day Aegean itineraries",
+          "badge_text": "2026",
+          "sort": 1,
+          "children": [
+            {
+              "title": "Gocek 12 Islands",
+              "node_type": "url",
+              "custom_url": "/destinations/gocek-12-islands/",
+              "icon": "map-pin",
+              "sort": 0
+            },
+            {
+              "title": "Bodrum & Datca Peninsula",
+              "node_type": "url",
+              "custom_url": "/destinations/bodrum-peninsula/",
+              "icon": "map-pin",
+              "sort": 1
+            }
+          ]
+        },
+        {
+          "title": "Our Fleet",
+          "node_type": "passive",
+          "passive_kind": "heading",
+          "icon": "anchor",
+          "subtitle": "Crewed gulets and catamarans",
+          "sort": 2,
+          "children": [
+            {
+              "title": "Classic Turkish Gulets",
+              "node_type": "url",
+              "custom_url": "/fleet/gulets/",
+              "icon": "ship",
+              "sort": 0
+            },
+            {
+              "title": "Separator",
+              "node_type": "passive",
+              "passive_kind": "divider",
+              "sort": 1
+            },
+            {
+              "title": "Request Custom Charter",
+              "node_type": "url",
+              "custom_url": "/contact/#charter-inquiry",
+              "link_classes": ["btn-primary"],
+              "sort": 2
+            }
+          ]
+        },
+        {
+          "title": "Charter Journal",
+          "node_type": "url",
+          "custom_url": "/journal/",
+          "icon": "book-open",
+          "sort": 3
+        }
+      ]
+    },
+    {
+      "handle": "footer",
+      "title": "Footer Navigation",
+      "description": "Multi-column Aegean Voyages footer directory and legal links.",
+      "icon": "layout-columns",
+      "maxDepth": 2,
+      "cacheTtl": 7200,
+      "includeHiddenPages": false,
+      "permission": "navigation",
+      "nodes": [
+        {
+          "title": "Company",
+          "node_type": "passive",
+          "passive_kind": "heading",
+          "column_group": "company",
+          "sort": 0,
+          "children": [
+            {
+              "title": "About Aegean Voyages",
+              "node_type": "url",
+              "custom_url": "/about/",
+              "column_group": "company",
+              "sort": 0
+            },
+            {
+              "title": "Contact Concierge",
+              "node_type": "url",
+              "custom_url": "/contact/",
+              "column_group": "company",
+              "sort": 1
+            }
+          ]
+        },
+        {
+          "title": "Legal & Privacy",
+          "node_type": "passive",
+          "passive_kind": "heading",
+          "column_group": "legal",
+          "sort": 1,
+          "children": [
+            {
+              "title": "Privacy Policy",
+              "node_type": "url",
+              "custom_url": "/privacy/",
+              "column_group": "legal",
+              "rel_nofollow": true,
+              "sort": 0
+            },
+            {
+              "title": "Charter Terms",
+              "node_type": "url",
+              "custom_url": "/terms/",
+              "column_group": "legal",
+              "rel_nofollow": true,
+              "sort": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

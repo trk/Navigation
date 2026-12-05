@@ -1,0 +1,47 @@
+{
+  "slug": "navigation",
+  "title": "Navigation",
+  "version": "0.1.8",
+  "icon": "list-format",
+  "qualityGate": "v2",
+  "sidebar": [
+    {
+      "label": "Overview",
+      "items": [
+        { "label": "Introduction", "slug": "navigation" },
+        { "label": "Why Navigation?", "slug": "navigation/why-navigation" },
+        { "label": "Core Concepts", "slug": "navigation/core-concepts" }
+      ]
+    },
+    {
+      "label": "Get Started",
+      "items": [
+        { "label": "Installation & Requirements", "slug": "navigation/installation" },
+        { "label": "5-Minute Quickstart", "slug": "navigation/quickstart" },
+        { "label": "Permissions & Security", "slug": "navigation/permissions-and-security" },
+        { "label": "Upgrading & Uninstalling", "slug": "navigation/uninstalling" }
+      ]
+    },
+    {
+      "label": "Using Navigation",
+      "items": [
+        { "label": "The Admin Workspace", "slug": "navigation/admin-workspace" },
+        { "label": "Menus & Dual-Source Schemas", "slug": "navigation/menus-and-schemas" },
+        { "label": "Node Types & Targets", "slug": "navigation/node-types-and-targets" }
+      ]
+    },
+    {
+      "label": "Templates & Breadcrumbs",
+      "items": [
+        { "label": "Rendering & Breadcrumbs", "slug": "navigation/rendering-and-breadcrumbs" }
+      ]
+    },
+    {
+      "label": "Developers & Operations",
+      "items": [
+        { "label": "Extending & Headless API", "slug": "navigation/extending-and-headless" },
+        { "label": "CLI, Import/Export & Troubleshooting", "slug": "navigation/cli-import-export-and-troubleshooting" }
+      ]
+    }
+  ]
+}
