@@ -1,5 +1,7 @@
 # Navigation (`ProcessWire\Navigation`)
 
+> **Documentation:** [docs.totoglu.com/navigation/](https://docs.totoglu.com/navigation/)
+
 `Navigation` (`trk/processwire-navigation`) is a multi-menu, hierarchical navigation tree and Schema.org breadcrumb module suite for ProcessWire. Menus live in version-controlled YAML/PHP files (`site/navigation/*.yaml`) or in the database through `Setup > Navigation`, supporting up to 10 nesting levels, per-menu custom fields, multi-language node labels, automatic page and entry cache invalidation, and semantic HTML rendering (`MarkupNavigation`).
 
 See [API.md](API.md) for complete public signatures and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layering boundaries, target adapters, and security rules.
