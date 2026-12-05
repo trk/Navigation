@@ -38,6 +38,13 @@ jobs:
         run: |
           if [ -f "composer.json" ]; then
             composer validate --strict --no-check-publish --no-check-version --no-check-lock --no-interaction
+            php -r '
+              $c = json_decode((string) file_get_contents("composer.json"), true, 16, JSON_THROW_ON_ERROR);
+              if (array_key_exists("version", $c)) {
+                fwrite(STDERR, "composer.json must not declare a hardcoded version field (managed via .info.php).\n");
+                exit(1);
+              }
+            '
           fi
           php <<'PHP'
           <?php
@@ -55,9 +62,9 @@ jobs:
               return preg_match("/['\"]version['\"]\s*=>\s*['\"]?([0-9\.]+)['\"]?/", $content, $m) === 1 ? $m[1] : null;
           };
 
-          $primary = $extractVersion('Navigation.module.php');
+          $primary = $extractVersion('Navigation.info.php');
           if ($primary === null || $primary === '') {
-              fwrite(STDERR, "Unable to extract version from Navigation.module.php\n");
+              fwrite(STDERR, "Unable to extract version from Navigation.info.php\n");
               exit(1);
           }
 

@@ -6,8 +6,6 @@ on:
       - main
     paths:
       - "*.info.php"
-      - "*.info.json"
-      - "Navigation.module.php"
   workflow_dispatch:
 
 concurrency:
@@ -34,65 +32,34 @@ jobs:
           php-version: "8.4"
           coverage: none
 
-      - name: Validate PHP syntax, composer.json & module info version alignment
+      - name: Validate PHP syntax and composer.json
         run: |
           find . -name "*.php" -not -path "./vendor/*" -not -path "./node_modules/*" -exec php -l {} +
           if [ -f "composer.json" ]; then
             composer validate --strict --no-check-publish --no-check-version --no-check-lock --no-interaction
+            php -r '
+              $c = json_decode((string) file_get_contents("composer.json"), true, 16, JSON_THROW_ON_ERROR);
+              if (array_key_exists("version", $c)) {
+                fwrite(STDERR, "composer.json must not declare a hardcoded version field (managed via .info.php).\n");
+                exit(1);
+              }
+            '
           fi
-          php <<'PHP'
-          <?php
-          declare(strict_types=1);
-
-          $extractVersion = static function (string $file): ?string {
-              $content = file_get_contents($file);
-              if (!is_string($content)) {
-                  return null;
-              }
-              if (str_ends_with($file, '.json')) {
-                  $decoded = json_decode($content, true);
-                  return is_array($decoded) && isset($decoded['version']) ? (string) $decoded['version'] : null;
-              }
-              return preg_match("/['\"]version['\"]\s*=>\s*['\"]?([0-9\.]+)['\"]?/", $content, $m) === 1 ? $m[1] : null;
-          };
-
-          $primary = $extractVersion('Navigation.module.php');
-          if ($primary === null || $primary === '') {
-              fwrite(STDERR, "Unable to extract version from Navigation.module.php\n");
-              exit(1);
-          }
-
-          foreach (glob('*.info.{php,json}', GLOB_BRACE) ?: [] as $infoFile) {
-              $infoVersion = $extractVersion($infoFile);
-              if ($infoVersion !== $primary) {
-                  fwrite(STDERR, "Version mismatch in {$infoFile}: expected {$primary}, found " . ($infoVersion ?? 'missing') . "\n");
-                  exit(1);
-              }
-          }
-          PHP
 
       - name: Extract module version
         id: get_version
         run: |
           VERSION=$(php -r '
             $module = (string) getenv("MODULE_NAME");
-            $v = null;
-            if (is_file($module . ".info.php")) {
-              $c = file_get_contents($module . ".info.php");
-              if (is_string($c) && preg_match("/[\x27\"]version[\x27\"]\s*=>\s*[\x27\"]?([0-9\.]+)[\x27\"]?/", $c, $m)) {
-                $v = $m[1];
-              }
-            } elseif (is_file($module . ".info.json")) {
-              $data = json_decode((string) file_get_contents($module . ".info.json"), true);
-              if (is_array($data) && isset($data["version"])) {
-                $v = (string) $data["version"];
-              }
+            $file = $module . ".info.php";
+            if (!is_file($file)) {
+              fwrite(STDERR, "Missing module info file: {$file}\n");
+              exit(1);
             }
-            if ($v === null && is_file($module . ".module.php")) {
-              $c = file_get_contents($module . ".module.php");
-              if (is_string($c) && preg_match("/[\x27\"]version[\x27\"]\s*=>\s*[\x27\"]?([0-9\.]+)[\x27\"]?/", $c, $m)) {
-                $v = $m[1];
-              }
+            $c = file_get_contents($file);
+            $v = null;
+            if (is_string($c) && preg_match("/[\x27\"]version[\x27\"]\s*=>\s*[\x27\"]?([0-9\.]+)[\x27\"]?/", $c, $m)) {
+              $v = $m[1];
             }
             if ($v === null || $v === "") {
               exit(1);
@@ -105,11 +72,84 @@ jobs:
           ')
 
           if [ -z "$VERSION" ]; then
-            echo "::error::Could not find the version number in ${{ env.MODULE_NAME }}.info.php, ${{ env.MODULE_NAME }}.info.json, or ${{ env.MODULE_NAME }}.module.php"
+            echo "::error::Could not find the version number in ${{ env.MODULE_NAME }}.info.php"
             exit 1
           fi
 
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: Verify module info version alignment
+        env:
+          EXTRACTED_VERSION: ${{ steps.get_version.outputs.version }}
+        run: |
+          php <<'PHP'
+          <?php
+          declare(strict_types=1);
+
+          $normalize = static function (string $raw): string {
+              $trimmed = trim($raw);
+              if (is_numeric($trimmed) && !str_contains($trimmed, '.')) {
+                  $n = (int) $trimmed;
+                  return intdiv($n, 100) . '.' . (intdiv($n, 10) % 10) . '.' . ($n % 10);
+              }
+              return $trimmed;
+          };
+
+          $extractVersion = static function (string $path): ?string {
+              if (!is_file($path)) {
+                  return null;
+              }
+              $content = (string) file_get_contents($path);
+              if (preg_match("/['\"]version['\"]\s*=>\s*['\"]?([0-9.]+)['\"]?/", $content, $m) === 1) {
+                  return $m[1];
+              }
+              return null;
+          };
+
+          $module = (string) getenv('MODULE_NAME');
+          $canonicalFile = "{$module}.info.php";
+          $canonicalRaw = $extractVersion($canonicalFile);
+          if ($canonicalRaw === null || $canonicalRaw === '') {
+              fwrite(STDERR, "Could not resolve canonical module version from {$canonicalFile}\n");
+              exit(1);
+          }
+
+          $canonicalNormalized = $normalize($canonicalRaw);
+          $extracted = trim((string) getenv('EXTRACTED_VERSION'));
+          if ($extracted !== '' && $canonicalNormalized !== $extracted) {
+              fwrite(STDERR, "Extracted version mismatch: {$canonicalNormalized} !== {$extracted}\n");
+              exit(1);
+          }
+
+          $files = glob('*.info.php') ?: [];
+          sort($files);
+          if ($files === []) {
+              fwrite(STDERR, "No root *.info.php files found\n");
+              exit(1);
+          }
+
+          $checked = [$canonicalFile];
+          foreach ($files as $file) {
+              if ($file === $canonicalFile) {
+                  continue;
+              }
+              $raw = $extractVersion($file);
+              if ($raw === null || trim($raw) === '') {
+                  fwrite(STDERR, "Missing version declaration in {$file}\n");
+                  exit(1);
+              }
+              $normalized = $normalize($raw);
+              if ($normalized !== $canonicalNormalized) {
+                  fwrite(
+                      STDERR,
+                      "Version mismatch in {$file}: expected {$canonicalNormalized} (from {$canonicalFile}), got {$normalized}\n"
+                  );
+                  exit(1);
+              }
+              $checked[] = $file;
+          }
+
+          echo 'Verified module info version alignment (' . $canonicalNormalized . '): ' . implode(', ', $checked) . "\n";
+          PHP
 
       - name: Check tag and release status
         id: check_release
@@ -187,6 +227,6 @@ jobs:
 
           REPO_NAME="${REPO#*/}"
           ZIP_FILE="${REPO_NAME}.zip"
-          git archive --format=zip --prefix="${REPO_NAME}/" -o "$ZIP_FILE" HEAD
+          git archive --format=zip --prefix="${REPO_NAME}/" -o "$ZIP_FILE" "$TAG"
 
           gh release create "$TAG" "$ZIP_FILE" -F release_notes.md --title "$TAG"
