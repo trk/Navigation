@@ -507,7 +507,7 @@ test('Navigation install and uninstall lifecycle cleans up menus, nodes, bluepri
 	}
 
 	try {
-		foreach (Navigation::getModuleInfo()['permissions'] as $permName => $permTitle) {
+		foreach ((require dirname(__DIR__, 2) . '/Navigation.info.php')['permissions'] as $permName => $permTitle) {
 			$perm = $permissions->get($permName);
 			if (!$perm || !$perm->id) {
 				$perm = $permissions->add($permName);
@@ -589,7 +589,7 @@ test('Navigation install and uninstall lifecycle cleans up menus, nodes, bluepri
 			$nav->___install();
 			$nav->init();
 		}
-		foreach (Navigation::getModuleInfo()['permissions'] as $permName => $permTitle) {
+		foreach ((require dirname(__DIR__, 2) . '/Navigation.info.php')['permissions'] as $permName => $permTitle) {
 			$perm = $permissions->get($permName);
 			if (!$perm || !$perm->id) {
 				$perm = $permissions->add($permName);

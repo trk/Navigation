@@ -352,7 +352,7 @@ final class LayeringScanner
 				continue;
 			}
 			$requires = self::parseRequires($contents);
-			$isMainModule = $path === self::MAIN_MODULE . '.module.php';
+			$isMainModule = $path === self::MAIN_MODULE . '.info.php';
 			$allowed = $isMainModule ? $allowedForMain : $allowedForCompanions;
 			foreach ($requires as $requirement) {
 				if (!in_array($requirement, $allowed, true)) {

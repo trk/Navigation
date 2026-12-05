@@ -383,7 +383,7 @@ test('6. P1-1/P1-2: PageSyncManager invalidates on savedField, sorted, saveMany,
 	$failHookId = null;
 
 	try {
-		expect(Navigation::getModuleInfo()['autoload'])->toBeTrue();
+		expect((require dirname(__DIR__, 2) . '/Navigation.info.php')['autoload'])->toBeTrue();
 
 		$testPage = $pages->add('page', $pages->get(1), [
 			'title' => 'Sync Page Initial ' . $suffix,

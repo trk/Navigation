@@ -801,7 +801,7 @@ test('Pass 1 audit locks: fail-closed invalid menu permission, unregistered entr
 		}
 
 		// 8. P3: Navigation::getModuleInfo()['entriesHooks'] includes Entries::save
-		$info = \ProcessWire\Navigation::getModuleInfo();
+		$info = (require dirname(__DIR__, 2) . '/Navigation.info.php');
 		expect($info['entriesHooks'] ?? [])->toContain('Entries::save');
 	} finally {
 		$pw->wire('page', $prevPage);

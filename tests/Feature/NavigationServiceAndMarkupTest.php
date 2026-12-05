@@ -199,7 +199,7 @@ test('MarkupNavigation renders semantic HTML with presets, ARIA attributes, cust
 		->and($html)->not->toContain('formaction');
 
 	$modules = wire('modules');
-	$navInfo = \ProcessWire\Navigation::getModuleInfo();
+	$navInfo = (require dirname(__DIR__, 2) . '/Navigation.info.php');
 	$markupInfo = $modules->getModuleInfoVerbose('MarkupNavigation');
 	$processInfo = $modules->getModuleInfoVerbose('ProcessNavigation');
 	expect($markupInfo['requires'] ?? [])->toContain('Navigation')
