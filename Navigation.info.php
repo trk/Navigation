@@ -46,4 +46,6 @@ return [
 		'Entries::emptyTrash',
 	],
 	'headlessProviders' => ['navigation'],
+	'aiCapabilities' => ['navigation'],
+	'aiHooks' => ['collectEligibleBlueprints'],
 ];

@@ -7,6 +7,7 @@ parameters:
 		- src
 		- commands
 		- Navigation.module.php
+		- Navigation.info.php
 		- ProcessNavigation.module.php
 		- ProcessNavigation.info.php
 		- MarkupNavigation.module.php

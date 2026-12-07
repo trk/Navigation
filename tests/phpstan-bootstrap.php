@@ -54,11 +54,12 @@ $classLoader->addNamespace('Totoglu\\Inertia', $projectRoot . '/site/modules/Ine
 $classLoader->addNamespace('Totoglu\\React', $projectRoot . '/site/modules/React/src/');
 $classLoader->addNamespace('Totoglu\\Entries', $projectRoot . '/site/modules/Entries/src/');
 $classLoader->addNamespace('Totoglu\\Headless', $projectRoot . '/site/modules/Headless/src/');
+$classLoader->addNamespace('Totoglu\\Ai', $projectRoot . '/site/modules/Ai/src/');
 $classLoader->addNamespace('Totoglu\\Navigation', $moduleRoot . '/src/');
 $classLoader->addNamespace('Totoglu\\Navigation\\Commands', $moduleRoot . '/commands/');
 
 $moduleClassFiles = [];
-foreach (['Inertia', 'React', 'Entries', 'Headless', 'Navigation'] as $depMod) {
+foreach (['Inertia', 'React', 'Entries', 'Headless', 'Ai', 'Navigation'] as $depMod) {
 	$depDir = $projectRoot . '/site/modules/' . $depMod;
 	if (!is_dir($depDir)) {
 		continue;
