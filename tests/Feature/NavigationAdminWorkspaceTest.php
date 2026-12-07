@@ -784,7 +784,19 @@ it('exposes shared navigation chrome context, card schema forms, and Delete-on-S
 			->and($nodeFormJson)->not->toContain('"_entries_item_name"')
 			->and($nodeFormJson)->not->toContain('"_nav_node_visible"');
 		$nodeTabNames = array_map(static fn (array $t): string => (string) ($t['name'] ?? ''), $drawerForm['tabs'] ?? []);
-		expect($nodeTabNames)->toBe(['ProcessEntriesContent', 'ProcessEntriesSettings']);
+		expect($nodeTabNames)->not->toBeEmpty()
+			->and($nodeTabNames[0] ?? null)->toBe('ProcessEntriesContent')
+			->and($nodeTabNames[count($nodeTabNames) - 1] ?? null)->toBe('ProcessEntriesSettings')
+			->and(count($nodeTabNames))->toBe(count(array_unique($nodeTabNames)));
+		if ($wire->modules->isInstalled('Ai')) {
+			$aiMod = $wire->modules->get('Ai');
+			if (is_object($aiMod) && method_exists($aiMod, 'isEditorStudioEnabled') && $aiMod->isEditorStudioEnabled()) {
+				expect($nodeTabNames)->toContain('ProcessEntriesAi');
+				$drawerScripts = $wsDrawerProps['nodeDrawer']['scriptAssets'] ?? [];
+				expect($drawerScripts)->toBeArray()->not->toBeEmpty();
+				expect(implode(' ', array_map('strval', $drawerScripts)))->toContain('AiStudio.js');
+			}
+		}
 		$nodeDeleteDangerZone = $findNodeByName($drawerForm, 'ProcessEntriesDelete');
 		expect($nodeDeleteDangerZone)->not->toBeNull()
 			->and($nodeDeleteDangerZone['kind'] ?? null)->toBe('danger_zone')
