@@ -135,6 +135,7 @@ Overview,"Vue d’ensemble",,site/modules/Navigation/ProcessNavigation.module.ph
 "Upload target does not belong to the active navigation menu.","La cible de téléversement n'appartient pas au menu de navigation actif.",,site/modules/Navigation/ProcessNavigation.module.php,942dc68b6494c9ccb617588abb7d7cb6
 "You do not have permission to view this navigation workspace.","Vous n’avez pas l’autorisation d’afficher cet espace de travail de navigation.",,site/modules/Navigation/ProcessNavigation.module.php,7a9262761d0fe02f59fa15da707ae150
 "You do not have permission to manage navigation schemas.","Vous n’avez pas l’autorisation de gérer les schémas de navigation.",,site/modules/Navigation/ProcessNavigation.module.php,94175df1c8ad20a2c9f4cfd536537e05
+Home,Accueil,,site/modules/Navigation/examples/real-world/render-navigation.php,8cf04a9734132302f96da8e113e80ce5
 "Menu handle cannot be empty when creating a navigation node.","L'identifiant du menu ne peut pas être vide lors de la création d'un nœud de navigation.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,4a32540ce4fd15749b15fe0d00fc63a9
 "Parent navigation node '%s' does not exist in menu '%s'.","Le nœud de navigation parent '%s' n'existe pas dans le menu '%s'.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,7d010dcbb7dc673d14d4d5ec1c2a511a
 "Divider navigation items cannot have child items.","Les éléments de navigation séparateurs ne peuvent pas avoir d'éléments enfants.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,f59f483c99dfeefbbce365da7c7f0f53
@@ -200,7 +201,7 @@ Description,Description,,site/modules/Navigation/src/Schema/NavigationBlueprints
 "Optional icon displayed for this menu.","Icône facultative affichée pour ce menu.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,e1438b3ba548e38ad523deb22b8e3a7f
 "Max Depth","Profondeur maximale",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6ac4d2091ebe9091c93250b6b104d6e5
 "Maximum submenu levels allowed (1 = flat, up to 10).","Nombre maximal de niveaux de sous-menus autorisés (1 = plat, jusqu’à 10).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1ce3d31c676214577bd299a30b6af5d2
-"Cache (sec)","Cache (sec)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,ee6e8b33d81e1ec1dfaf64e15f97c131
+"Cache Duration","Durée du cache",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,44f276327495af18f307f52fd15edc3a
 "Cache duration in seconds (0 = disabled).","Durée du cache en secondes (0 = désactivé).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,31ca134cf83e2c835c5450de101db234
 "Include Hidden Pages","Inclure les pages masquées",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,38f3ec4d778fc0dc70e89b861dbd78ba
 "Show links to hidden pages in this menu.","Afficher les liens vers les pages masquées dans ce menu.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7302282f8e7fac02f677653ba03627a6
@@ -236,7 +237,7 @@ Label,Libellé,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b021
 "Target Entry","Entrée cible",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b0b3e0364fea6d5654e3cc6737a914b5
 "Select or enter the name of the target content entry.","Sélectionnez ou saisissez le nom de l’entrée de contenu cible.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8a9b87512b4b2442959f873d77b9de89
 "Supports https://, /relative-path, #anchor, mailto:, and tel:.","Prend en charge https://, /relative-path, #anchor, mailto: et tel:.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8fc9f13215bdcae56692240ef25e6aaa
-"URL Suffix (Query / Hash)","Suffixe d’URL (Requête / Ancre)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,17aed2be836c5a95542d8f22e602182a
+"URL Suffix","Suffixe d'URL",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,693571f33c9dae4e26de35ce3d68be23
 "Optional ?query=1#section appended to the resolved Page or Entry URL.","Suffixe facultatif ?query=1#section ajouté à l’URL résolue de la page ou de l’entrée.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,450868257a2a3d2f376f46497e77cd8d
 "Passive Style","Style passif",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5327a9d56e31cc74603de49f1bc420eb
 "Choose how non-link items render in the menu.","Choisissez comment les éléments non cliquables s'affichent dans le menu.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,97f934af40661d2e02134c723c717598

@@ -110,7 +110,7 @@ final class NodePayloadMapper extends Wire
 
 		$rawLimit = $node->get('children_limit');
 		if ($rawLimit !== null && $rawLimit !== '') {
-			$node->set('children_limit', max(1, min(100, (int) $rawLimit)));
+			$node->set('children_limit', is_numeric($rawLimit) ? max(1, min(100, (int) $rawLimit)) : 25);
 		}
 
 		if ($node->get('children_inline') !== null) {

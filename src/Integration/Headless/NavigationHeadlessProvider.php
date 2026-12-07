@@ -176,10 +176,10 @@ final class NavigationHeadlessProvider implements HeadlessSchemaProviderInterfac
 				$options['language'] = $context->language;
 			}
 			if (isset($request->query['prepend_home']) && is_scalar($request->query['prepend_home'])) {
-				$options['prependHome'] = filter_var($request->query['prepend_home'], FILTER_VALIDATE_BOOLEAN);
+				$options['prependHome'] = NavigationSelectorGuard::toBool($request->query['prepend_home']);
 			}
 			if (isset($request->query['include_current']) && is_scalar($request->query['include_current'])) {
-				$options['includeCurrent'] = filter_var($request->query['include_current'], FILTER_VALIDATE_BOOLEAN);
+				$options['includeCurrent'] = NavigationSelectorGuard::toBool($request->query['include_current']);
 			}
 
 			$breadcrumbs = $this->navigation->breadcrumbs(

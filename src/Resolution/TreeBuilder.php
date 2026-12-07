@@ -562,7 +562,7 @@ final class TreeBuilder extends Wire
 				if (isset($sensitiveLookup[$fieldKey])) {
 					continue;
 				}
-				$customData[$fieldKey] = $this->normalizeCustomFieldValue($rawItem->get($fieldKey));
+				$customData[$fieldKey] = $this->normalizeCustomFieldValue($rawItem->get($fieldKey), $rawItem, $fieldKey);
 			}
 
 			$rawDescription = $rawItem->get('description');
@@ -606,7 +606,7 @@ final class TreeBuilder extends Wire
 		return $nodes;
 	}
 
-	private function normalizeCustomFieldValue(mixed $val): mixed
+	private function normalizeCustomFieldValue(mixed $val, ?EntryItem $entry = null, string $fieldKey = ''): mixed
 	{
 		if ($val === null || is_scalar($val)) {
 			return $val;
@@ -656,6 +656,18 @@ final class TreeBuilder extends Wire
 				$normalized[$k] = $this->normalizeCustomFieldValue($v);
 			}
 			return $normalized;
+		}
+		if ($entry instanceof EntryItem && $fieldKey !== '') {
+			$resolvedMedia = $entry->resolveMedia($fieldKey);
+			if ($resolvedMedia !== []) {
+				$urls = array_values(array_filter(
+					array_map(static fn(array $m): string => $m['url'], $resolvedMedia),
+					static fn(string $u): bool => $u !== ''
+				));
+				if ($urls !== []) {
+					return is_iterable($val) ? $urls : $urls[0];
+				}
+			}
 		}
 		if ($val instanceof \JsonSerializable) {
 			return $val->jsonSerialize();

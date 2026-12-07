@@ -456,7 +456,7 @@ final class NodeEditorFormBuilder extends Wire
 		$entries = $this->navigation->entries();
 		$afterAction = (string) ($options['afterAction'] ?? '');
 
-		if (!$isNew && (int) $post->get('_entries_delete_confirm') === 1) {
+		if (!$isNew && NavigationSelectorGuard::scalarInput($post->get('_entries_delete_confirm')) === '1') {
 			if (!$entries->can($blueprint, 'delete') || !$entries->canMutateItem($item, 'delete')) {
 				return [
 					'action' => 'error',

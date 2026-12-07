@@ -135,6 +135,7 @@ Overview,"Genel Bakış",,site/modules/Navigation/ProcessNavigation.module.php,3
 "Upload target does not belong to the active navigation menu.","Yükleme hedefi etkin gezinme menüsüne ait değil.",,site/modules/Navigation/ProcessNavigation.module.php,942dc68b6494c9ccb617588abb7d7cb6
 "You do not have permission to view this navigation workspace.","Bu navigasyon çalışma alanını görüntüleme izniniz yok.",,site/modules/Navigation/ProcessNavigation.module.php,7a9262761d0fe02f59fa15da707ae150
 "You do not have permission to manage navigation schemas.","Navigasyon şemalarını yönetme izniniz yok.",,site/modules/Navigation/ProcessNavigation.module.php,94175df1c8ad20a2c9f4cfd536537e05
+Home,"Ana Sayfa",,site/modules/Navigation/examples/real-world/render-navigation.php,8cf04a9734132302f96da8e113e80ce5
 "Menu handle cannot be empty when creating a navigation node.","Gezinme düğümü oluşturulurken menü tanımlayıcısı boş olamaz.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,4a32540ce4fd15749b15fe0d00fc63a9
 "Parent navigation node '%s' does not exist in menu '%s'.","Üst gezinme düğümü '%s', '%s' menüsünde mevcut değil.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,7d010dcbb7dc673d14d4d5ec1c2a511a
 "Divider navigation items cannot have child items.","Ayırıcı gezinme öğelerinin alt öğesi olamaz.",,site/modules/Navigation/src/Hierarchy/NodeHierarchyManager.php,f59f483c99dfeefbbce365da7c7f0f53
@@ -200,7 +201,7 @@ Description,Açıklama,,site/modules/Navigation/src/Schema/NavigationBlueprints.
 "Optional icon displayed for this menu.","Bu menü için görüntülenen isteğe bağlı simge.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,e1438b3ba548e38ad523deb22b8e3a7f
 "Max Depth","Maksimum Derinlik",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,6ac4d2091ebe9091c93250b6b104d6e5
 "Maximum submenu levels allowed (1 = flat, up to 10).","İzin verilen maksimum alt menü seviyesi (1 = düz, en fazla 10).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,1ce3d31c676214577bd299a30b6af5d2
-"Cache (sec)","Önbellek (sn)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,ee6e8b33d81e1ec1dfaf64e15f97c131
+"Cache Duration","Önbellek Süresi",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,44f276327495af18f307f52fd15edc3a
 "Cache duration in seconds (0 = disabled).","Saniye cinsinden önbellek süresi (0 = devre dışı).",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,31ca134cf83e2c835c5450de101db234
 "Include Hidden Pages","Gizli Sayfaları Dahil Et",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,38f3ec4d778fc0dc70e89b861dbd78ba
 "Show links to hidden pages in this menu.","Bu menüde gizli sayfalara giden bağlantıları göster.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,7302282f8e7fac02f677653ba03627a6
@@ -236,7 +237,7 @@ Label,Etiket,,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b021df
 "Target Entry","Hedef Kayıt",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,b0b3e0364fea6d5654e3cc6737a914b5
 "Select or enter the name of the target content entry.","Hedef içerik kaydının adını seçin veya girin.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8a9b87512b4b2442959f873d77b9de89
 "Supports https://, /relative-path, #anchor, mailto:, and tel:.","https://, /goreceli-yol, #capa, mailto: ve tel: biçimlerini destekler.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,8fc9f13215bdcae56692240ef25e6aaa
-"URL Suffix (Query / Hash)","URL Son Eki (Sorgu / Çapa)",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,17aed2be836c5a95542d8f22e602182a
+"URL Suffix","URL Eki",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,693571f33c9dae4e26de35ce3d68be23
 "Optional ?query=1#section appended to the resolved Page or Entry URL.","Çözümlenen Sayfa veya Kayıt URL adresinin sonuna eklenecek isteğe bağlı ?query=1#section ifadesi.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,450868257a2a3d2f376f46497e77cd8d
 "Passive Style","Pasif Stil",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,5327a9d56e31cc74603de49f1bc420eb
 "Choose how non-link items render in the menu.","Bağlantı olmayan öğelerin menüde nasıl görüneceğini seçin.",,site/modules/Navigation/src/Schema/NavigationBlueprints.php,97f934af40661d2e02134c723c717598

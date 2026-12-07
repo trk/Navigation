@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Totoglu\Navigation\Schema;
 
 use ProcessWire\Entries;
+use ProcessWire\Inertia;
 use Totoglu\Entries\Entity\EntryItem;
 use Totoglu\Entries\Schema\Blueprint;
 use Totoglu\Navigation\Entity\MenuDefinition;
@@ -88,6 +89,13 @@ final class NavigationBlueprints
 	 */
 	public static function register(Entries $entries, bool $force = false): void
 	{
+		Inertia::withoutEntityEncoding(static function () use ($entries, $force): void {
+			self::registerSchemas($entries, $force);
+		});
+	}
+
+	private static function registerSchemas(Entries $entries, bool $force = false): void
+	{
 		$registry = $entries->registry();
 
 		if ($force || !$registry->get(self::TYPE_MENUS) instanceof Blueprint) {
@@ -120,11 +128,13 @@ final class NavigationBlueprints
 			return self::TYPE_NODES;
 		}
 
-		$registry = $entries->registry();
-		if ($force || !$registry->get($bpName) instanceof Blueprint) {
-			$definition = self::nodesBlueprintDefinition($menu->fields, $menu->title);
-			$registry->register($bpName, $definition, 'collection', true);
-		}
+		Inertia::withoutEntityEncoding(static function () use ($entries, $menu, $bpName, $force): void {
+			$registry = $entries->registry();
+			if ($force || !$registry->get($bpName) instanceof Blueprint) {
+				$definition = self::nodesBlueprintDefinition($menu->fields, $menu->title);
+				$registry->register($bpName, $definition, 'collection', true);
+			}
+		});
 
 		return $bpName;
 	}
@@ -216,7 +226,7 @@ final class NavigationBlueprints
 				],
 				'cache_ttl' => [
 					'type' => 'integer',
-					'label' => __('Cache (sec)', __FILE__),
+					'label' => __('Cache Duration', __FILE__),
 					'description' => __('Cache duration in seconds (0 = disabled).', __FILE__),
 					'icon' => 'clock',
 					'default' => 3600,
@@ -405,7 +415,7 @@ final class NavigationBlueprints
 			],
 			'url_suffix' => [
 				'type' => 'text',
-				'label' => __('URL Suffix (Query / Hash)', __FILE__),
+				'label' => __('URL Suffix', __FILE__),
 				'description' => __('Optional ?query=1#section appended to the resolved Page or Entry URL.', __FILE__),
 				'showIf' => 'node_type=page|entry',
 				'columnWidth' => 100,

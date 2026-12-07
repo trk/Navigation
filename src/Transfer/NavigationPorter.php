@@ -126,6 +126,19 @@ final class NavigationPorter extends Wire
 						$val = $entryIds;
 					} elseif ($val instanceof EntryLanguageValue) {
 						$val = $val->jsonSerialize();
+					} elseif (is_object($val)) {
+						$resolvedMedia = $node->resolveMedia($fieldKey);
+						$extMedia = array_values(array_filter(
+							$resolvedMedia,
+							static fn(array $m): bool => $m['source'] !== 'local' && $m['id'] !== ''
+						));
+						if ($extMedia !== []) {
+							$serialized = array_map(
+								static fn(array $m): array => ['media_id' => $m['id'], 'url' => $m['url']],
+								$extMedia
+							);
+							$val = is_iterable($val) ? $serialized : $serialized[0];
+						}
 					}
 					$fieldsData[$fieldKey] = $val;
 				}
