@@ -6,7 +6,7 @@ Developer API reference for `ProcessWire\Navigation` (`$wire->navigation` / `$th
 
 `Navigation` (`singular => true`, `autoload => true`) binds to `$wire->navigation` while `MarkupNavigation` and `ProcessNavigation` remain `autoload => false`. `MenuRegistry`, blueprint compilation, and optional `Headless` integration stay lazy until requested.
 
-### Module Metadata & Pull-Discovery Declarations (`getModuleInfo()`)
+### Module Metadata & Pull-Discovery Declarations (`Navigation.info.php`)
 
 - **Constants:** `Navigation::CACHE_NAMESPACE` (`'navigation'`), `Navigation::ADMIN_ICONS` (`list<string>`, 50 icon names registered into `IconManager`).
 - **Pull-Discovery Keys:**
@@ -14,6 +14,8 @@ Developer API reference for `ProcessWire\Navigation` (`$wire->navigation` / `$th
   - `entriesBlueprints`: `['navigation-']`
   - `entriesHooks`: `['Entries::save', 'Entries::saved', 'Entries::saveMany', 'Entries::updateMany', 'Entries::publishDraft', 'Entries::restoreRevision', 'Entries::restoreRevisionFields', 'Entries::processScheduledPublications', 'Entries::trash', 'Entries::restore', 'Entries::delete', 'Entries::deleteMany', 'Entries::emptyTrash']`
   - `headlessProviders`: `['navigation']`
+  - `aiCapabilities`: `['navigation']`
+  - `aiHooks`: `['collectEligibleBlueprints']`
 - **External `navigationHooks` Pull-Discovery:** External modules hooking `Navigation::*` (`tree`, `render`, `breadcrumbs`, `renderBreadcrumbs`, `renderJsonLd`, `panelOptions`, `export`, `exportJson`, `dispatchEvent`) declare `'navigationHooks'` (`true | string | list<string>`) in `getModuleInfo()`. `Navigation::__call()` lazily loads matching listeners before `WireHooks::runHooks()` runs.
 
 ### Menu & Tree Resolution Methods
@@ -58,6 +60,7 @@ Developer API reference for `ProcessWire\Navigation` (`$wire->navigation` / `$th
 | `___deleteNode` | `$navigation->deleteNode(string $nodeId, bool $cascadeChildren = true)` | `int` | Delete a node and either cascade-delete its descendants or promote them to its parent. |
 | `___clearCache` | `$navigation->clearCache(?string $menuHandle = null)` | `void` | Clear in-memory, `WireCache`, and registry caches for `$menuHandle` or all menus. |
 | `invalidateForPage` | `$navigation->invalidateForPage(int $pageId, int $parentPageId = 0)` | `void` | Invalidate cached menus referencing `$pageId` or tracking child branches. |
+| `invalidateForAncestorPage` | `$navigation->invalidateForAncestorPage(int $ancestorPageId)` | `void` | Invalidate cached menus referencing any descendant of `$ancestorPageId` (triggered on ancestor rename, move, trash, or restore). |
 | `invalidateForEntry` | `$navigation->invalidateForEntry(EntryItem $entry)` | `void` | Invalidate cached menus whose `entry` nodes reference `$entry`. |
 | `___export` | `$navigation->export(?string $menuHandle = null)` | `array<string, mixed>` | Export one or all menus and their node trees as an associative array. |
 | `___exportJson` | `$navigation->exportJson(?string $menuHandle = null)` | `string` | Export one or all menus and their node trees to portable JSON (`JSON_HEX_*` hardened). |

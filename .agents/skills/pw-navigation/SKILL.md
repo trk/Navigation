@@ -92,6 +92,7 @@ $navigation->saveNode($node);
 ### Optional Sibling Integrations (`src/Integration/*`)
 
 - **`Headless` (`src/Integration/Headless/`):** Declares `'headlessProviders' => ['navigation']` for lazy pull-discovery and mounts `GET /api/v1/navigation`, `GET /api/v1/navigation/breadcrumbs`, `GET /api/v1/navigation/{handle}`, `GET /api/v1/navigation/{handle}/breadcrumbs`, and `POST /api/v1/navigation/{handle}/reorder` (flat `nodes` array with authenticated principal, `navigation:write` scope, and `canEditMenu()`).
+- **`Ai` (`src/Integration/Ai/`):** Declares `'aiCapabilities' => ['navigation']` and `'aiHooks' => ['collectEligibleBlueprints']` to register the read-only `NavigationCapabilityProvider` (`navigation_list_menus`, `navigation_get_tree` with `navigation` / `navigation-admin` RBAC), opt editorial node blueprints (`navigation-nodes`, `navigation-node-{handle}`) into AI Studio while keeping `navigation-menus` closed, and sync `Ai`'s eligible-blueprint cache on `navigation.saved` / `navigation.deleted`.
 
 ## Anti-Patterns & Loophole Closing
 

@@ -7,7 +7,7 @@
 - **Allowed Modules (`ALLOWED_MODULES`):** `["Navigation", "Entries", "React", "Inertia"]`
 - **Direct Module Dependencies (`REQUIRED_DIRECT`):** `["Inertia", "React", "Entries"]`
 - **Scoped CSS/`data-*` Prefixes (`ALLOWED_PREFIXES`):** `["nav-", "entries-", "rw-"]`. React admin views use scoped classes only with zero UIkit `uk-*` classes, while `MarkupNavigation` optionally emits `'uikit'` CSS classes strictly for frontend HTML templates when configured.
-- **Sibling Isolation (`ALLOW_SIBLING_INTEGRATIONS = true`):** Only `src/Integration/Headless/` may reference `Headless`. Core classes (`Navigation`, `ProcessNavigation`, `MarkupNavigation`, `TreeBuilder`, `NodeHierarchyManager`) have zero sibling module references.
+- **Sibling Isolation (`ALLOW_SIBLING_INTEGRATIONS = true`):** Only `src/Integration/Headless/` may reference `Headless`, and only `src/Integration/Ai/` may reference `Ai`. Core classes (`Navigation`, `ProcessNavigation`, `MarkupNavigation`, `TreeBuilder`, `NodeHierarchyManager`) have zero sibling module references.
 
 ```mermaid
 flowchart TD
@@ -29,17 +29,19 @@ flowchart TD
 
 ## 2. Boot, Pull-Discovery & Lifecycle Sequence
 
-1. **`Navigation::__construct()`:** Registers `Totoglu\Navigation` (`src/`) and `Totoglu\Navigation\Commands` (`commands/`) once via `WireClassLoader`. `getModuleInfo()` exposes literal metadata only, including pull-discovery keys:
+1. **`Navigation::__construct()` & `Navigation.info.php`:** Registers `Totoglu\Navigation` (`src/`) and `Totoglu\Navigation\Commands` (`commands/`) once via `WireClassLoader`. `Navigation.info.php` exposes literal metadata only, including pull-discovery keys:
    - `reactCapabilities`: `['workspace', 'icons', 'commandSearch']`
    - `entriesBlueprints`: `['navigation-']`
    - `entriesHooks`: 13 `Entries::*` mutation hooks (including `Entries::save`)
    - `headlessProviders`: `['navigation']`
+   - `aiCapabilities`: `['navigation']`
+   - `aiHooks`: `['collectEligibleBlueprints']`
    - `MarkupNavigation` and `ProcessNavigation` remain `autoload => false`.
 2. **`Navigation::wired()`:** Binds the service instance to `$wire->navigation`.
 3. **`Navigation::init()` (`autoload => true`, zero-query cold boot):**
    - Resolves `React` via fuel to register `IconManager` admin icons when `$react->shouldRegisterFieldHooks()` is true, and inspects `$wire->fuel->get('entries')` to attach the lazy blueprint prefix `'navigation-'` (owner `'navigation'`) without triggering `MenuRegistry` or `Headless` on cold frontend requests.
    - Defers workspace registration (`ProcessReactWorkspace` hub `'navigation'`), overview widget `'navigation-overview'`, and command search.
-   - Attaches `PageSyncManager` lifecycle hooks on `Pages::savedPageOrField|sorted|statusChanged|moved|trashed|restored|deleteReady|deleted` and `Entries::save|saved|saveMany|updateMany|publishDraft|restoreRevision|restoreRevisionFields|processScheduledPublications|trash|restore|delete|deleteMany|emptyTrash` to invalidate affected menu caches automatically.
+   - Attaches `PageSyncManager` lifecycle hooks on `Pages::savedPageOrField|renamed|sorted|statusChanged|moved|trashed|restored|deleteReady|deleted` (including ancestor-page invalidation via `invalidateForAncestorPage()`) and `Entries::save|saved|saveMany|updateMany|publishDraft|restoreRevision|restoreRevisionFields|processScheduledPublications|trash|restore|delete|deleteMany|emptyTrash` to invalidate affected menu caches automatically.
    - Attaches `registerLifecycleHooks()` on `Modules::refresh` and `Modules::uninstall` (resets `'navigationHooks'` pull-discovery caches) and `ProcessWire::finished` (flushes deferred `PageSyncManager`, `NavigationTreeCache`, and `MenuRegistry` `WireCache` updates).
    - Invokes `bootIntegrations()`, loading `src/Integration/*/Integration.php` under `!is_link()`, `realpath()` containment, and concrete `ReflectionClass` checks.
 4. **External `navigationHooks` Pull-Discovery:** `Navigation::__call()` intercepts hookable `Navigation::*` calls (`tree`, `render`, `breadcrumbs`, `renderBreadcrumbs`, `renderJsonLd`, `panelOptions`, `export`, `exportJson`, `dispatchEvent`) and lazily pulls installed modules declaring `'navigationHooks'` before `WireHooks::runHooks()` executes.
