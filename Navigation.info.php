@@ -6,7 +6,7 @@ namespace ProcessWire;
 
 return [
 	'title' => 'Navigation',
-	'version' => 19,
+	'version' => 20,
 	'summary' => 'Multi-menu, hierarchical navigation tree, and breadcrumb management service.',
 	'href' => 'https://github.com/trk/Navigation',
 	'author' => 'Iskender TOTOGLU @trk @ukyo',
