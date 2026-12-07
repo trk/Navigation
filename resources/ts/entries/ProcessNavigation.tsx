@@ -90,6 +90,8 @@ interface NodeDrawerState {
 	title?: string;
 	subtitle?: string;
 	form?: SchemaFormPayload | null;
+	scriptAssets?: string[];
+	styleAssets?: string[];
 }
 
 interface NavigationWorkspaceProps {
@@ -633,6 +635,46 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 	};
 
 	const activeServerDrawer = props.nodeDrawer?.open && !serverDrawerDismissed ? props.nodeDrawer : null;
+	useEffect(() => {
+		if (!activeServerDrawer?.open || typeof window === 'undefined') {
+			return;
+		}
+		const rt = window.ReactWorkspaceRuntime;
+		if (!rt) {
+			return;
+		}
+		for (const href of activeServerDrawer.styleAssets ?? []) {
+			if (typeof href === 'string' && href.trim() !== '') {
+				rt.loadRuntimeStyle?.(href);
+			}
+		}
+		for (const src of activeServerDrawer.scriptAssets ?? []) {
+			if (typeof src === 'string' && src.trim() !== '') {
+				void rt.loadRuntimeScript?.(src);
+			}
+		}
+	}, [activeServerDrawer?.open, activeServerDrawer?.styleAssets, activeServerDrawer?.scriptAssets]);
+	useEffect(() => {
+		const nodeId = activeServerDrawer?.nodeId;
+		if (!activeServerDrawer?.open || !nodeId) {
+			return;
+		}
+		const handleStudioApplied = (rawEvent: Event) => {
+			const detail = (rawEvent as CustomEvent<{ targetId?: string; templateOrType?: string }>).detail ?? {};
+			if (detail.targetId && detail.targetId !== nodeId) {
+				return;
+			}
+			if (detail.templateOrType && !detail.templateOrType.startsWith('navigation-node')) {
+				return;
+			}
+			rawEvent.preventDefault();
+			dispatchAction(`openEditNode:${nodeId}`);
+		};
+		window.addEventListener('ai:studio-applied', handleStudioApplied);
+		return () => {
+			window.removeEventListener('ai:studio-applied', handleStudioApplied);
+		};
+	}, [activeServerDrawer?.open, activeServerDrawer?.nodeId, activeMenu?.actionUrl]);
 	const activeCreateSchema = useMemo(() => {
 		if (!localCreateDrawer.open || !props.createNodeForm) {
 			return null;
@@ -806,7 +848,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 								key: 'menu-settings',
 								label: t('actions.menuSettings', 'Menu Settings'),
 								icon: 'pencil',
-								href: sanitizeSameOriginUrl(activeMenu.editMenuUrl) || activeMenu.editMenuUrl,
+								href: sanitizeSameOriginUrl(activeMenu.editMenuUrl) || undefined,
 							},
 						]
 					: []),

@@ -31,6 +31,8 @@ use Totoglu\React\Inertia\ProcessReact;
  */
 class ProcessNavigation extends ProcessReact implements Module
 {
+	/** @var array<string, mixed> */
+	private array $drawerExtraI18nProps = [];
 	/**
 	 * ProcessWire `permissionMethod` callback allowing users with either `navigation` or `navigation-admin`.
 	 *
@@ -212,6 +214,7 @@ class ProcessNavigation extends ProcessReact implements Module
 
 		$nav = $this->navigationService();
 		$entries = $nav->entries();
+		$this->drawerExtraI18nProps = [];
 		$input = $this->wire()->input;
 		$rootUrl = $this->resolveAdminProcessRootUrl();
 		$isDemo = (bool) $this->wire()->config->demo;
@@ -261,6 +264,7 @@ class ProcessNavigation extends ProcessReact implements Module
 			&& NavigationSelectorGuard::scalarInput($input->get('import')) === '1';
 		$nodeDrawer = null;
 
+		$isModal = $this->isModalRequest($input);
 		if ($input->requestMethod('POST')) {
 			$action = trim(NavigationSelectorGuard::scalarInput($input->post('nav_action')));
 			if ($action !== '') {
@@ -275,7 +279,7 @@ class ProcessNavigation extends ProcessReact implements Module
 					'savedKeys' => [],
 					'reloadMenus' => false,
 				];
-				$this->dispatchWorkspaceAction($action, $activeMenuDef, $rootUrl, $isDemo, $state);
+				$this->dispatchWorkspaceAction($action, $activeMenuDef, $rootUrl, $isDemo, $state, $isModal);
 				$flashMessage = $state['flashMessage'];
 				$flashError = $state['flashError'];
 				$importError = $state['importError'];
@@ -324,18 +328,25 @@ class ProcessNavigation extends ProcessReact implements Module
 				]);
 				$formBuilder = new NodeEditorFormBuilder($nav);
 				$this->wire($formBuilder);
-				$createFormAction = $rootUrl . '?menu=' . rawurlencode($activeMenuDef->handle);
+				$createFormAction = self::appendModalQuery($rootUrl . '?menu=' . rawurlencode($activeMenuDef->handle), $isModal);
 				$builtCreateForm = $formBuilder->buildForm($newItem, $blueprint, $activeMenuDef, true, '', [
 					'includeDelete' => false,
 					'actionUrl' => $createFormAction,
 					'uploadBaseUrl' => $createFormAction,
 					'tree' => $resolvedTree,
 				]);
+				$createIslandAssets = $entries->formPipeline()->collectIslandAssets($builtCreateForm);
+				$config = $this->wire()->config;
+				foreach ($this->react()->resolveInertiaScriptAssets($createIslandAssets['scriptAssets']) as $createJsUrl) {
+					$config->scripts->add($createJsUrl);
+				}
+				foreach ($this->react()->resolveInertiaStyleAssets($createIslandAssets['styleAssets']) as $createCssUrl) {
+					$config->styles->add($createCssUrl);
+				}
 				$createNodeForm = $formBuilder->serializeForm($builtCreateForm, $blueprint, $newItem, true);
 			}
 		}
 
-		$isModal = $this->isModalRequest($input);
 		$menuTabs = NavigationTreePresenter::buildMenuTabs($nav, $rootUrl, $menus);
 		if ($isModal) {
 			foreach ($menuTabs as &$menuTab) {
@@ -381,6 +392,10 @@ class ProcessNavigation extends ProcessReact implements Module
 				'exportAll' => $rootUrl . 'export/',
 			],
 		];
+
+		if ($this->drawerExtraI18nProps !== []) {
+			$props = array_merge($this->drawerExtraI18nProps, $props);
+		}
 
 		return (string) $this->inertiaRender('Navigation/Workspace', $props);
 	}
@@ -769,14 +784,26 @@ class ProcessNavigation extends ProcessReact implements Module
 			$this->message($result->message);
 		}
 
-		$props = $result->inertiaProps ?? [];
+		$props = array_merge($entries->companionI18nProps(), $result->inertiaProps ?? []);
 		$props['inlineSingle'] = true;
 		$props['modal'] = true;
 		unset($props['workspace']);
 
 		$config = $this->wire()->config;
 		$react = $this->react();
-		foreach ($react->resolveInertiaStyleAssets($entries->getEditorStyleAssets()) as $cssUrl) {
+		$styles = $entries->getEditorStyleAssets();
+		$extraStyles = isset($props['styleAssets']) && is_array($props['styleAssets'])
+			? $props['styleAssets']
+			: [];
+		foreach ($extraStyles as $extraStyle) {
+			if (is_string($extraStyle)) {
+				$cleanStyle = trim($extraStyle);
+				if ($cleanStyle !== '' && !in_array($cleanStyle, $styles, true)) {
+					$styles[] = $cleanStyle;
+				}
+			}
+		}
+		foreach ($react->resolveInertiaStyleAssets($styles) as $cssUrl) {
 			$config->styles->add($cssUrl);
 		}
 		$scripts = $entries->getEditorScriptAssets();
@@ -800,7 +827,7 @@ class ProcessNavigation extends ProcessReact implements Module
 
 	private function isModalRequest(WireInput $input): bool
 	{
-		return (int) $input->get('modal') === 1
+		return NavigationSelectorGuard::scalarInput($input->get('modal')) === '1'
 			|| NavigationSelectorGuard::scalarInput($input->post('_rw_modal')) === '1';
 	}
 
@@ -868,7 +895,7 @@ class ProcessNavigation extends ProcessReact implements Module
 				$items[] = [
 					'url' => '',
 					'label' => $this->_('Overview'),
-					'icon' => 'menu-2',
+					'icon' => 'layout-dashboard',
 				];
 			}
 
@@ -915,6 +942,7 @@ class ProcessNavigation extends ProcessReact implements Module
 		string $rootUrl,
 		bool $isDemo,
 		array &$state,
+		bool $isModal = false,
 	): void {
 		$nav = $this->navigationService();
 		$entries = $nav->entries();
@@ -988,7 +1016,7 @@ class ProcessNavigation extends ProcessReact implements Module
 			$rawParentSuffix = str_contains($action, ':') ? substr($action, strlen('openCreateNode:')) : '';
 			$parentId = strtolower(trim($rawParentSuffix !== '' ? $rawParentSuffix : NavigationSelectorGuard::scalarInput($input->post('nav_parent_id'))));
 			$mode = strtolower(trim(NavigationSelectorGuard::scalarInput($input->post('nav_drawer_mode'))));
-			$state['nodeDrawer'] = $this->buildCreateDrawerState($activeMenuDef, $rootUrl, $mode, $parentId);
+			$state['nodeDrawer'] = $this->buildCreateDrawerState($activeMenuDef, $rootUrl, $mode, $parentId, $isModal);
 			return;
 		}
 
@@ -999,7 +1027,8 @@ class ProcessNavigation extends ProcessReact implements Module
 				$state['flashError'] = $this->_('Target navigation item was not found in this menu.');
 				return;
 			}
-			$state['nodeDrawer'] = $this->buildEditDrawerState($activeMenuDef, $item, $rootUrl);
+			$state['noCache'] = true;
+			$state['nodeDrawer'] = $this->buildEditDrawerState($activeMenuDef, $item, $rootUrl, $isModal);
 			return;
 		}
 
@@ -1016,7 +1045,7 @@ class ProcessNavigation extends ProcessReact implements Module
 		}
 
 		if ($action === 'saveDrawerNode') {
-			$this->handleSaveDrawerNodeAction($activeMenuDef, $rootUrl, $state);
+			$this->handleSaveDrawerNodeAction($activeMenuDef, $rootUrl, $state, $isModal);
 			return;
 		}
 
@@ -1189,7 +1218,7 @@ class ProcessNavigation extends ProcessReact implements Module
 	 *   reloadMenus: bool
 	 * } $state
 	 */
-	private function handleSaveDrawerNodeAction(MenuDefinition $menu, string $rootUrl, array &$state): void
+	private function handleSaveDrawerNodeAction(MenuDefinition $menu, string $rootUrl, array &$state, bool $isModal = false): void
 	{
 		$nav = $this->navigationService();
 		$entries = $nav->entries();
@@ -1221,7 +1250,7 @@ class ProcessNavigation extends ProcessReact implements Module
 
 		$formBuilder = new NodeEditorFormBuilder($nav);
 		$this->wire($formBuilder);
-		$actionUrl = $rootUrl . '?menu=' . rawurlencode($menu->handle);
+		$actionUrl = self::appendModalQuery($rootUrl . '?menu=' . rawurlencode($menu->handle), $isModal);
 		$form = $formBuilder->buildForm($item, $blueprint, $menu, $isNew, '', [
 			'actionUrl' => $actionUrl,
 			'uploadBaseUrl' => $actionUrl,
@@ -1251,7 +1280,7 @@ class ProcessNavigation extends ProcessReact implements Module
 		if ($result['action'] === 'unlocked') {
 			$state['noCache'] = true;
 			$state['flashMessage'] = $result['message'];
-			$state['nodeDrawer'] = $this->buildEditDrawerState($menu, $item, $rootUrl);
+			$state['nodeDrawer'] = $this->buildEditDrawerState($menu, $item, $rootUrl, $isModal);
 			$state['savedKeys'][] = 'navigation:tree:' . $menu->handle;
 			$state['savedKeys'][] = 'entry:' . $blueprint->name . ':' . $item->id;
 			return;
@@ -1278,7 +1307,7 @@ class ProcessNavigation extends ProcessReact implements Module
 	/**
 	 * @return array<string, mixed>
 	 */
-	private function buildCreateDrawerState(MenuDefinition $menu, string $rootUrl, string $mode, string $parentId): array
+	private function buildCreateDrawerState(MenuDefinition $menu, string $rootUrl, string $mode, string $parentId, bool $isModal = false): array
 	{
 		$nav = $this->navigationService();
 		$entries = $nav->entries();
@@ -1307,12 +1336,20 @@ class ProcessNavigation extends ProcessReact implements Module
 		$item = $entries->create($bpName, $seed);
 		$formBuilder = new NodeEditorFormBuilder($nav);
 		$this->wire($formBuilder);
-		$actionUrl = $rootUrl . '?menu=' . rawurlencode($menu->handle);
+		$actionUrl = self::appendModalQuery($rootUrl . '?menu=' . rawurlencode($menu->handle), $isModal);
 		$form = $formBuilder->buildForm($item, $blueprint, $menu, true, $validParentId, [
 			'includeDelete' => false,
 			'actionUrl' => $actionUrl,
 			'uploadBaseUrl' => $actionUrl,
 		]);
+		$islandAssets = $entries->formPipeline()->collectIslandAssets($form);
+		$config = $this->wire()->config;
+		foreach ($this->react()->resolveInertiaScriptAssets($islandAssets['scriptAssets']) as $extJsUrl) {
+			$config->scripts->add($extJsUrl);
+		}
+		foreach ($this->react()->resolveInertiaStyleAssets($islandAssets['styleAssets']) as $extCssUrl) {
+			$config->styles->add($extCssUrl);
+		}
 
 		return [
 			'open' => true,
@@ -1321,13 +1358,15 @@ class ProcessNavigation extends ProcessReact implements Module
 			'title' => sprintf($this->_('Add Item to %s'), $menu->title),
 			'subtitle' => sprintf($this->_('Menu: %s (%s)'), $menu->title, $menu->handle),
 			'form' => $formBuilder->serializeForm($form, $blueprint, $item, true),
+			'scriptAssets' => $islandAssets['scriptAssets'],
+			'styleAssets' => $islandAssets['styleAssets'],
 		];
 	}
 
 	/**
 	 * @return array<string, mixed>
 	 */
-	private function buildEditDrawerState(MenuDefinition $menu, EntryItem $item, string $rootUrl): array
+	private function buildEditDrawerState(MenuDefinition $menu, EntryItem $item, string $rootUrl, bool $isModal = false): array
 	{
 		$nav = $this->navigationService();
 		$entries = $nav->entries();
@@ -1339,11 +1378,51 @@ class ProcessNavigation extends ProcessReact implements Module
 
 		$formBuilder = new NodeEditorFormBuilder($nav);
 		$this->wire($formBuilder);
-		$actionUrl = $rootUrl . '?menu=' . rawurlencode($menu->handle);
+		$actionUrl = self::appendModalQuery($rootUrl . '?menu=' . rawurlencode($menu->handle), $isModal);
 		$form = $formBuilder->buildForm($item, $blueprint, $menu, false, '', [
 			'actionUrl' => $actionUrl,
 			'uploadBaseUrl' => $actionUrl,
 		]);
+		$serializedForm = $formBuilder->serializeForm($form, $blueprint, $item, false);
+
+		$pipeline = $entries->formPipeline();
+		$islandAssets = $pipeline->collectIslandAssets($form);
+		$extSpec = new \Totoglu\Entries\Bridge\DualSourceEditorSpec(
+			source: new \Totoglu\Entries\Bridge\RecordSourceConfig(mode: 'entry', entryBlueprint: $bpName),
+			recordId: $item->id,
+			isCreate: false,
+			baseUrl: $actionUrl,
+			returnUrl: $actionUrl,
+			entryEditUrlPattern: $actionUrl,
+			entryCreateUrl: $actionUrl,
+			modal: $isModal,
+		);
+		$config = $this->wire()->config;
+		$extResolved = $pipeline->resolveEditorExtensions($extSpec, [
+			'mode' => 'entry',
+			'isCreate' => false,
+			'item' => $item,
+			'blueprint' => $blueprint,
+			'readOnly' => !$nav->canEditMenu($menu),
+		]);
+		$jsAfter = $config->js('InertiaShared');
+		if (is_array($jsAfter)) {
+			foreach ($jsAfter as $sharedKey => $sharedValue) {
+				if (is_string($sharedKey) && str_starts_with($sharedKey, 'i18n.') && $sharedKey !== 'i18n.core') {
+					$this->drawerExtraI18nProps[$sharedKey] = $sharedValue;
+				}
+			}
+		}
+		$pipeline->mergeExtensionTabs($serializedForm, $extResolved['extensions']);
+
+		$mergedScripts = array_values(array_unique(array_merge($islandAssets['scriptAssets'], $extResolved['scriptAssets'])));
+		$mergedStyles = array_values(array_unique(array_merge($islandAssets['styleAssets'], $extResolved['styleAssets'])));
+		foreach ($this->react()->resolveInertiaScriptAssets($mergedScripts) as $extJsUrl) {
+			$config->scripts->add($extJsUrl);
+		}
+		foreach ($this->react()->resolveInertiaStyleAssets($mergedStyles) as $extCssUrl) {
+			$config->styles->add($extCssUrl);
+		}
 
 		return [
 			'open' => true,
@@ -1351,7 +1430,9 @@ class ProcessNavigation extends ProcessReact implements Module
 			'nodeId' => $item->id,
 			'title' => $this->_('Edit Navigation Item'),
 			'subtitle' => sprintf($this->_('Menu: %s (%s)'), $menu->title, $menu->handle),
-			'form' => $formBuilder->serializeForm($form, $blueprint, $item, false),
+			'form' => $serializedForm,
+			'scriptAssets' => $mergedScripts,
+			'styleAssets' => $mergedStyles,
 		];
 	}
 
