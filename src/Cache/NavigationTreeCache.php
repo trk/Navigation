@@ -412,6 +412,109 @@ final class NavigationTreeCache extends Wire
 	}
 
 	/**
+	 * Invalidate cached menus whose tracked page IDs or children-parent IDs include any descendant of `$ancestorPageId`.
+	 */
+	public function invalidateForAncestorPage(int $ancestorPageId): void
+	{
+		if ($ancestorPageId <= 0) {
+			return;
+		}
+
+		if (!$this->wire()->database->inTransaction()) {
+			$this->flushPendingWireCache();
+		}
+
+		/** @var array<string, array<int, true>> $menuTrackedIds */
+		$menuTrackedIds = [];
+		$addTracked = static function (string $handle, array $ids) use (&$menuTrackedIds): void {
+			if ($handle === '') {
+				return;
+			}
+			foreach ($ids as $rawId) {
+				$pid = (int) $rawId;
+				if ($pid > 0) {
+					$menuTrackedIds[$handle][$pid] = true;
+				}
+			}
+		};
+
+		foreach ($this->cachedMenuPageIds as $handle => $pageIds) {
+			$addTracked($handle, $pageIds);
+		}
+		foreach ($this->cachedMenuChildrenParentIds as $handle => $parentIds) {
+			$addTracked($handle, $parentIds);
+		}
+		foreach ($this->resolvedTreeCache as $tree) {
+			$handle = $tree->menu->handle;
+			$addTracked($handle, $tree->referencedPageIds());
+			$addTracked($handle, $tree->childrenParentIds());
+		}
+
+		$cache = $this->wire()->cache;
+		$pageIndexRows = $cache->getFor(Navigation::CACHE_NAMESPACE, '__menu_page_index:*');
+		if (is_array($pageIndexRows)) {
+			$prefix = Navigation::CACHE_NAMESPACE . '____menu_page_index:';
+			foreach ($pageIndexRows as $fullKey => $pageIds) {
+				if (is_string($fullKey) && str_starts_with($fullKey, $prefix) && is_array($pageIds)) {
+					$addTracked(substr($fullKey, strlen($prefix)), $pageIds);
+				}
+			}
+		}
+
+		$childrenIndexRows = $cache->getFor(Navigation::CACHE_NAMESPACE, '__menu_children_parent_index:*');
+		if (is_array($childrenIndexRows)) {
+			$prefix = Navigation::CACHE_NAMESPACE . '____menu_children_parent_index:';
+			foreach ($childrenIndexRows as $fullKey => $parentIds) {
+				if (is_string($fullKey) && str_starts_with($fullKey, $prefix) && is_array($parentIds)) {
+					$addTracked(substr($fullKey, strlen($prefix)), $parentIds);
+				}
+			}
+		}
+
+		if ($menuTrackedIds === []) {
+			return;
+		}
+
+		if ($ancestorPageId === 1) {
+			foreach (array_keys($menuTrackedIds) as $handle) {
+				$this->clearMenu($handle);
+			}
+			return;
+		}
+
+		/** @var array<int, true> $allTracked */
+		$allTracked = [];
+		foreach ($menuTrackedIds as $idsMap) {
+			foreach ($idsMap as $pid => $_) {
+				$allTracked[$pid] = true;
+			}
+		}
+
+		/** @var array<int, true> $matchedDescendants */
+		$matchedDescendants = [];
+		$pagesApi = $this->wire()->pages;
+		foreach (array_chunk(array_keys($allTracked), 200) as $chunk) {
+			$foundIds = $pagesApi->findIDs("has_parent={$ancestorPageId}, id=" . implode('|', $chunk) . ', include=all, limit=' . count($chunk));
+			foreach ($foundIds as $foundId) {
+				$matchedDescendants[(int) $foundId] = true;
+			}
+		}
+
+		if ($matchedDescendants === []) {
+			return;
+		}
+
+		foreach ($menuTrackedIds as $handle => $idsMap) {
+			foreach ($idsMap as $pid => $_) {
+				if (isset($matchedDescendants[$pid])) {
+					$this->clearMenu($handle);
+					break;
+				}
+			}
+		}
+	}
+
+	/**
 	 * Invalidate cached menus whose `entry` nodes reference `$entry`.
 	 */
 	public function invalidateForEntry(EntryItem $entry): void

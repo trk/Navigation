@@ -138,9 +138,27 @@ final class PageSyncManager extends Wire
 			if ($prevParent instanceof Page && $prevParent->id > 0 && (int) $prevParent->id !== $parentId) {
 				$this->navigation->invalidateForPage($pageId, (int) $prevParent->id);
 			}
+
+			$method = (string) $event->method;
+			$isAncestorImpact = in_array($method, ['renamed', 'moved', 'trashed', 'restored'], true);
+			if (!$isAncestorImpact && $method === 'savedPageOrField') {
+				$changes = $event->arguments(1);
+				if (is_array($changes)) {
+					foreach ($changes as $changedField) {
+						if (is_string($changedField) && ($changedField === 'name' || preg_match('/^name\d+$/', $changedField) === 1)) {
+							$isAncestorImpact = true;
+							break;
+						}
+					}
+				}
+			}
+			if ($isAncestorImpact && $page->numChildren(true) > 0) {
+				$this->navigation->invalidateForAncestorPage($pageId);
+			}
 		};
 
 		$this->hookIds[] = $this->addHookAfter('Pages::savedPageOrField', $invalidate);
+		$this->hookIds[] = $this->addHookAfter('Pages::renamed', $invalidate);
 		$this->hookIds[] = $this->addHookAfter('Pages::sorted', $invalidate);
 		$this->hookIds[] = $this->addHookAfter('Pages::statusChanged', $invalidate);
 		$this->hookIds[] = $this->addHookAfter('Pages::moved', $invalidate);

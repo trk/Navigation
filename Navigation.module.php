@@ -1100,6 +1100,14 @@ class Navigation extends WireData implements Module
 	}
 
 	/**
+	 * Targeted ancestor cache invalidation: invalidate cached menus referencing any descendant of `$ancestorPageId`.
+	 */
+	public function invalidateForAncestorPage(int $ancestorPageId): void
+	{
+		$this->treeCache()->invalidateForAncestorPage($ancestorPageId);
+	}
+
+	/**
 	 * Targeted cache invalidation: invalidate cached menus whose `entry` nodes reference `$entry`.
 	 */
 	public function invalidateForEntry(EntryItem $entry): void
