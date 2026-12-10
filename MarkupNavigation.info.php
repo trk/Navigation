@@ -6,7 +6,7 @@ namespace ProcessWire;
 
 return [
 	'title' => 'Navigation Renderer',
-	'version' => 20,
+	'version' => 21,
 	'summary' => 'Accessible HTML and Schema.org JSON-LD renderer for navigation menus and breadcrumbs.',
 	'href' => 'https://github.com/trk/Navigation',
 	'author' => 'Iskender TOTOGLU @trk @ukyo',
