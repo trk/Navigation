@@ -153,6 +153,8 @@ test('Core features end-to-end: multi-language default/tr, all 5 node types, all
 				->and($html)->toContain('https://example.org/docs')
 				->and($html)->toContain('rel="noopener noreferrer"')
 				->and($html)->toContain('role="separator"')
+				->and($html)->toContain('aria-hidden="true"><span role="separator"></span></li>')
+				->and(preg_match('/<li\b[^>]*\brole="separator"/', $html))->toBe(0)
 				->and($html)->toContain('<svg');
 		}
 
