@@ -11,6 +11,7 @@ use Totoglu\Ai\Capability\ToolExecutionContext;
 use Totoglu\Ai\Capability\ToolResult;
 use Totoglu\Ai\Contract\AiCapabilityProviderInterface;
 use Totoglu\Navigation\Entity\MenuDefinition;
+use Totoglu\Navigation\Security\NavigationSelectorGuard;
 
 /**
  * Read-only `navigation` capability provider exposing menu definitions and resolved
@@ -111,7 +112,7 @@ final class NavigationCapabilityProvider implements AiCapabilityProviderInterfac
 			return ToolResult::error('Permission denied to inspect Navigation trees.');
 		}
 
-		$handle = MenuDefinition::normalizeHandle(trim((string) ($args['handle'] ?? '')));
+		$handle = MenuDefinition::normalizeHandle(trim(NavigationSelectorGuard::scalarInput($args['handle'] ?? '')));
 		if ($handle === '') {
 			return ToolResult::error('Menu handle is required.');
 		}
@@ -123,13 +124,16 @@ final class NavigationCapabilityProvider implements AiCapabilityProviderInterfac
 			return ToolResult::error('Permission denied to inspect this Navigation menu.');
 		}
 
-		$opts = [];
-		$locale = trim((string) ($args['locale'] ?? ''));
+		$wire = $this->navigation->wire();
+		$opts = [
+			'currentPage' => $wire->pages->newNullPage(),
+			'currentUrl' => '',
+		];
+		$locale = trim(NavigationSelectorGuard::scalarInput($args['locale'] ?? ''));
 		if ($locale !== '') {
 			$opts['language'] = $locale;
 		}
 
-		$wire = $this->navigation->wire();
 		$users = $wire->users;
 		$prevUser = $wire->user;
 		$switched = $prevUser->id !== $ctx->actor->id;

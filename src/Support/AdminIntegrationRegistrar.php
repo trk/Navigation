@@ -98,7 +98,7 @@ final class AdminIntegrationRegistrar extends Wire
 						$actions = [
 							['label' => $this->_('Manage Menus'), 'href' => $baseUrl, 'icon' => 'sitemap', 'variant' => 'primary'],
 						];
-						if ($this->navigation->canAdminister($user)) {
+						if ($this->navigation->canAdminister($user) && !(bool) $this->wire()->config->demo) {
 							$actions[] = ['label' => $this->_('New Menu'), 'href' => $baseUrl . 'edit-menu/', 'icon' => 'plus', 'variant' => 'outline'];
 						}
 

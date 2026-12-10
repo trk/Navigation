@@ -87,7 +87,9 @@ final class MenuRegistry extends Wire
 		}
 
 		$this->pendingWireCacheClear = false;
-		$this->wire()->cache->deleteFor(Navigation::CACHE_NAMESPACE, '__file_discovery:*');
+		if (!(bool) $this->wire()->config->demo) {
+			$this->wire()->cache->deleteFor(Navigation::CACHE_NAMESPACE, '__file_discovery:*');
+		}
 	}
 
 	/**
@@ -100,7 +102,9 @@ final class MenuRegistry extends Wire
 		}
 
 		$this->pendingWireCacheClear = false;
-		$this->wire()->cache->deleteFor(Navigation::CACHE_NAMESPACE, '__file_discovery:*');
+		if (!(bool) $this->wire()->config->demo) {
+			$this->wire()->cache->deleteFor(Navigation::CACHE_NAMESPACE, '__file_discovery:*');
+		}
 	}
 
 	/**
@@ -150,9 +154,11 @@ final class MenuRegistry extends Wire
 				// Benign fail-safe: database table or blueprint not yet created during initial install/bootstrap
 			} else {
 				$logMessage = sprintf('MenuRegistry discovery error: [%s] %s in %s:%d', $e::class, $e->getMessage(), $e->getFile(), $e->getLine());
-				$log = $this->wire()->log;
-				$log->save('exceptions', $logMessage);
-				$log->error($logMessage);
+				if (!(bool) $this->wire()->config->demo) {
+					$log = $this->wire()->log;
+					$log->save('exceptions', $logMessage);
+					$log->error($logMessage);
+				}
 				$this->resolvedMenus = null;
 				throw $e;
 			}
@@ -245,7 +251,7 @@ final class MenuRegistry extends Wire
 				'sourceFile' => $menu->sourceFile,
 			];
 		}
-		if (!$inTransaction) {
+		if (!$inTransaction && !(bool) $this->wire()->config->demo) {
 			$cache->saveFor(Navigation::CACHE_NAMESPACE, $cacheKey, [
 				'signature' => $filesSignature,
 				'menus' => $serialized,

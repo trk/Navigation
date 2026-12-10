@@ -580,12 +580,14 @@ final class NodeHierarchyManager extends Wire
 			} catch (WireException) {
 				$menu = null;
 			} catch (\Throwable $e) {
-				$this->wire()->log->error(sprintf(
-					"Navigation: Unexpected error resolving menu '%s' during deleteNode: [%s] %s",
-					$menuHandle,
-					$e::class,
-					$e->getMessage()
-				));
+				if (!(bool) $this->wire()->config->demo) {
+					$this->wire()->log->error(sprintf(
+						"Navigation: Unexpected error resolving menu '%s' during deleteNode: [%s] %s",
+						$menuHandle,
+						$e::class,
+						$e->getMessage()
+					));
+				}
 				$menu = null;
 			}
 
@@ -831,12 +833,14 @@ final class NodeHierarchyManager extends Wire
 					$byParent[$pid][] = $item;
 				}
 			} catch (\Throwable $e) {
-				$this->wire()->log->error(sprintf(
-					"Navigation: Failed to index orphaned nodes for '%s': [%s] %s",
-					$type,
-					$e::class,
-					$e->getMessage()
-				));
+				if (!(bool) $this->wire()->config->demo) {
+					$this->wire()->log->error(sprintf(
+						"Navigation: Failed to index orphaned nodes for '%s': [%s] %s",
+						$type,
+						$e::class,
+						$e->getMessage()
+					));
+				}
 			}
 		}
 

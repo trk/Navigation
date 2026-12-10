@@ -83,6 +83,7 @@ class Navigation extends WireData implements Module
 		'eye-off',
 		'file-import',
 		'file-text',
+		'folder-open',
 		'hash',
 		'heading',
 		'home',
@@ -91,6 +92,7 @@ class Navigation extends WireData implements Module
 		'layout-grid',
 		'link',
 		'list',
+		'list-details',
 		'list-tree',
 		'lock',
 		'menu-2',
@@ -102,6 +104,7 @@ class Navigation extends WireData implements Module
 		'sitemap',
 		'sparkles',
 		'stack-2',
+		'tag',
 		'trash',
 		'typography',
 		'upload',
@@ -180,7 +183,7 @@ class Navigation extends WireData implements Module
 	{
 		$this->uninstalling = false;
 		$wire = $this->wire();
-		$react = $this->wire('react');
+		$react = $wire->fuel->get('react');
 		if ($react instanceof React && $react->shouldRegisterFieldHooks()) {
 			IconManager::registerAdminIcons(self::ADMIN_ICONS);
 			$registrar = new AdminIntegrationRegistrar($this);
@@ -547,7 +550,7 @@ class Navigation extends WireData implements Module
 	{
 		$wire = $context?->wire() ?? ProcessWire::getCurrentInstance();
 		if ($wire !== null) {
-			$nav = $wire->wire('navigation');
+			$nav = $wire->fuel->get('navigation');
 			if ($nav instanceof self) {
 				return $nav;
 			}
@@ -913,6 +916,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___saveMenu(MenuDefinition|array $menu, array $saveMeta = []): EntryItem
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation changes are disabled in demo mode.');
+		}
 		$saved = $this->menuRegistry()->saveMenu($menu, $saveMeta);
 		$this->clearCache();
 		$this->dispatchEvent('navigation.saved', [
@@ -928,6 +934,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___deleteMenu(string $handle, bool $deleteNodes = true): bool
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation changes are disabled in demo mode.');
+		}
 		$normalized = MenuDefinition::normalizeHandle($handle);
 		$deleted = $this->menuRegistry()->deleteMenu($normalized, $deleteNodes);
 		$this->clearCache($normalized);
@@ -957,6 +966,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___saveNode(EntryItem $node): bool
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation changes are disabled in demo mode.');
+		}
 		$saved = $this->hierarchyManager()->saveNode($node);
 		if ($saved) {
 			$menuHandle = MenuDefinition::normalizeHandle((string) $node->get('menu_handle'));
@@ -976,6 +988,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___moveNode(string $nodeId, ?string $newParentId, ?int $newSort = null): bool
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation changes are disabled in demo mode.');
+		}
 		return $this->finalizeNodeReorder($this->hierarchyManager()->moveNode($nodeId, $newParentId, $newSort), $nodeId);
 	}
 
@@ -984,6 +999,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___indentNode(string $nodeId): bool
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation changes are disabled in demo mode.');
+		}
 		return $this->finalizeNodeReorder($this->hierarchyManager()->indentNode($nodeId), $nodeId);
 	}
 
@@ -992,6 +1010,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___outdentNode(string $nodeId): bool
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation changes are disabled in demo mode.');
+		}
 		return $this->finalizeNodeReorder($this->hierarchyManager()->outdentNode($nodeId), $nodeId);
 	}
 
@@ -1000,6 +1021,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___moveNodeSibling(string $nodeId, int $direction): bool
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation changes are disabled in demo mode.');
+		}
 		return $this->finalizeNodeReorder($this->hierarchyManager()->moveNodeSibling($nodeId, $direction), $nodeId);
 	}
 
@@ -1024,6 +1048,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___reorderTree(string $menuHandle, array $treeOrder): int
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation changes are disabled in demo mode.');
+		}
 		$normalized = MenuDefinition::normalizeHandle($menuHandle);
 		$savedCount = $this->hierarchyManager()->reorderTree($normalized, $treeOrder);
 		if ($savedCount > 0) {
@@ -1042,6 +1069,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___duplicateNode(string $nodeId): ?EntryItem
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation changes are disabled in demo mode.');
+		}
 		$cloned = $this->hierarchyManager()->duplicateNode($nodeId);
 		if ($cloned instanceof EntryItem) {
 			$menuHandle = MenuDefinition::normalizeHandle((string) $cloned->get('menu_handle'));
@@ -1061,6 +1091,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___deleteNode(string $nodeId, bool $cascadeChildren = true): int
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation changes are disabled in demo mode.');
+		}
 		$targetId = strtolower(trim($nodeId));
 		$result = $this->hierarchyManager()->deleteNode($targetId, $cascadeChildren);
 		$deletedCount = $result['deletedCount'];
@@ -1086,6 +1119,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___clearCache(?string $menuHandle = null): void
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation cache clear is disabled in demo mode.');
+		}
 		$this->treeCache()->clear($menuHandle);
 		$this->menuRegistry()->clearCache();
 	}
@@ -1122,6 +1158,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___export(?string $menuHandle = null): array
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation export is disabled in demo mode.');
+		}
 		return $this->porter()->export($menuHandle);
 	}
 
@@ -1130,6 +1169,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___exportJson(?string $menuHandle = null): string
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation export is disabled in demo mode.');
+		}
 		return $this->porter()->exportJson($menuHandle);
 	}
 
@@ -1141,6 +1183,9 @@ class Navigation extends WireData implements Module
 	 */
 	public function ___import(array|string $payload, string $mode = 'upsert', bool $dryRun = false): array
 	{
+		if (!$dryRun && (bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Navigation import is disabled in demo mode.');
+		}
 		$stats = $this->porter()->import($payload, $mode, $dryRun);
 		if ($dryRun) {
 			return $stats;

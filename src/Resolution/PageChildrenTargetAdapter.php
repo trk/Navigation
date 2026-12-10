@@ -144,12 +144,14 @@ final class PageChildrenTargetAdapter implements NodeTargetResolverInterface
 						);
 					}
 				} catch (\Throwable $e) {
-					$context->entries->wire()->log->error(sprintf(
-						'Navigation PageChildrenTargetAdapter failed on menu "%s" (node %s): %s',
-						$context->menu->handle,
-						$rawNode->id,
-						$e->getMessage()
-					));
+					if (!(bool) $context->entries->wire()->config->demo) {
+						$context->entries->wire()->log->error(sprintf(
+							'Navigation PageChildrenTargetAdapter failed on menu "%s" (node %s): %s',
+							$context->menu->handle,
+							$rawNode->id,
+							$e->getMessage()
+						));
+					}
 				}
 			}
 		}

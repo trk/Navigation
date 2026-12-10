@@ -260,6 +260,7 @@ class ProcessNavigation extends ProcessReact implements Module
 		$importError = '';
 		$forceNoCache = false;
 		$importDialogOpen = !$input->requestMethod('POST')
+			&& !$isDemo
 			&& $nav->canAdminister()
 			&& NavigationSelectorGuard::scalarInput($input->get('import')) === '1';
 		$nodeDrawer = null;
@@ -303,8 +304,9 @@ class ProcessNavigation extends ProcessReact implements Module
 			}
 		}
 
-		$canAdmin = $nav->canAdminister();
-		$canEdit = $activeMenuDef !== null && $nav->canEditMenu($activeMenuDef);
+		$isDemo = (bool) $this->wire()->config->demo;
+		$canAdmin = !$isDemo && $nav->canAdminister();
+		$canEdit = !$isDemo && $activeMenuDef !== null && $nav->canEditMenu($activeMenuDef);
 		$resolvedTree = $activeMenuDef !== null
 			? $nav->tree($activeMenuDef->handle, [
 				'includeHiddenNodes' => true,
@@ -484,6 +486,9 @@ class ProcessNavigation extends ProcessReact implements Module
 
 		$isPersisted = $item->id !== '' && $item->created > 0;
 		$isNew = !$isPersisted && $existingDef === null;
+		if ($isNew && $isDemo) {
+			throw new WirePermissionException('Creating navigation menus is disabled in demo mode.');
+		}
 		$activeHandle = $existingDef->handle ?? '';
 
 		$headline = $isNew
@@ -529,7 +534,7 @@ class ProcessNavigation extends ProcessReact implements Module
 				$rootUrl,
 				$menus,
 				$activeHandle !== '' ? $activeHandle : 'edit-menu',
-				true,
+				!$isDemo,
 				$menuCounts
 			),
 			'navItems' => NavigationTreePresenter::buildAppShellNavItems(
@@ -537,7 +542,7 @@ class ProcessNavigation extends ProcessReact implements Module
 				$rootUrl,
 				$menus,
 				$activeHandle !== '' ? $activeHandle : 'edit-menu',
-				true,
+				!$isDemo,
 				$menuCounts
 			),
 			'activeNav' => $activeHandle !== '' ? ('menu:' . $activeHandle) : 'edit-menu',
@@ -598,10 +603,10 @@ class ProcessNavigation extends ProcessReact implements Module
 					'sluggable' => false,
 					'settings' => true,
 					'revisions' => $revisionsEnabled,
-					'deletable' => $menuDeletable,
+					'deletable' => $menuDeletable && !$isDemo,
 					'canEdit' => !$isDemo,
 					'canDelete' => !$isDemo && $menuDeletable,
-					'canPublish' => true,
+					'canPublish' => !$isDemo,
 					'showReferences' => false,
 					'contentTitle' => $this->_('Menu Configuration'),
 					'extraInfo' => $menuExtraInfo,
@@ -846,6 +851,9 @@ class ProcessNavigation extends ProcessReact implements Module
 	public function ___executeExport(): string
 	{
 		$this->assertAdminPermission();
+		if ((bool) $this->wire()->config->demo) {
+			throw new WirePermissionException('Export operations are disabled in demo mode.');
+		}
 		$nav = $this->navigationService();
 		$menuHandle = MenuDefinition::normalizeHandle(NavigationSelectorGuard::scalarInput($this->wire()->input->get('menu')));
 
@@ -899,7 +907,7 @@ class ProcessNavigation extends ProcessReact implements Module
 				];
 			}
 
-			$canAdmin = $nav->canAdminister();
+			$canAdmin = $nav->canAdminister() && !(bool) $this->wire()->config->demo;
 			if ($canAdmin) {
 				$items[] = [
 					'url' => '?import=1',
@@ -1013,6 +1021,10 @@ class ProcessNavigation extends ProcessReact implements Module
 		}
 
 		if ($action === 'openCreateNode' || str_starts_with($action, 'openCreateNode:')) {
+			if ($isDemo) {
+				$state['flashError'] = $this->_('State-changing actions are disabled in demo mode.');
+				return;
+			}
 			$rawParentSuffix = str_contains($action, ':') ? substr($action, strlen('openCreateNode:')) : '';
 			$parentId = strtolower(trim($rawParentSuffix !== '' ? $rawParentSuffix : NavigationSelectorGuard::scalarInput($input->post('nav_parent_id'))));
 			$mode = strtolower(trim(NavigationSelectorGuard::scalarInput($input->post('nav_drawer_mode'))));
@@ -1403,7 +1415,7 @@ class ProcessNavigation extends ProcessReact implements Module
 			'isCreate' => false,
 			'item' => $item,
 			'blueprint' => $blueprint,
-			'readOnly' => !$nav->canEditMenu($menu),
+			'readOnly' => (bool) $config->demo || !$nav->canEditMenu($menu),
 		]);
 		$jsAfter = $config->js('InertiaShared');
 		if (is_array($jsAfter)) {
@@ -1592,12 +1604,14 @@ class ProcessNavigation extends ProcessReact implements Module
 	private function formatActionError(\Throwable $e, string $action, string $fallback): string
 	{
 		if (NavigationSelectorGuard::isInternalException($e)) {
-			$this->wire()->log->save('navigation', sprintf(
-				'Action %s failed: [%s] %s',
-				$action,
-				$e::class,
-				$e->getMessage()
-			));
+			if (!(bool) $this->wire()->config->demo) {
+				$this->wire()->log->save('navigation', sprintf(
+					'Action %s failed: [%s] %s',
+					$action,
+					$e::class,
+					$e->getMessage()
+				));
+			}
 			if (!(bool) $this->wire()->config->debug) {
 				return $fallback;
 			}

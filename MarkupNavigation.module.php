@@ -212,7 +212,7 @@ class MarkupNavigation extends WireData implements Module
 				...$node->itemClasses,
 			]))));
 			$divClassAttr = $divClass !== '' ? " class=\"{$divClass}\"" : '';
-			return "<li{$divClassAttr} role=\"separator\"></li>";
+			return "<li{$divClassAttr} aria-hidden=\"true\"><span role=\"separator\"></span></li>";
 		}
 
 		$hasChildren = ($depth + 1 < $maxDepth) && $this->hasVisibleChild($node);

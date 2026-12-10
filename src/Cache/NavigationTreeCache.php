@@ -199,7 +199,7 @@ final class NavigationTreeCache extends Wire
 
 		$tree = $treeBuilder->build($menu, $options);
 		$persistedWireCache = false;
-		if ($canUseWireCache && !$bypassedStaleEntryL2 && $wireCacheKey !== '') {
+		if ($canUseWireCache && !$bypassedStaleEntryL2 && $wireCacheKey !== '' && !(bool) $this->wire()->config->demo) {
 			$cache->saveFor(Navigation::CACHE_NAMESPACE, $wireCacheKey, $tree->toCachePayload(), $menu->cacheTtl);
 			$persistedWireCache = true;
 		}
@@ -244,7 +244,9 @@ final class NavigationTreeCache extends Wire
 		$this->memoryInvalidatedHandles = [];
 		$this->memoryInvalidatedEntryKeys = [];
 		$this->pendingWireCacheEntryKeys = [];
-		$this->wire()->cache->deleteFor(Navigation::CACHE_NAMESPACE);
+		if (!(bool) $this->wire()->config->demo) {
+			$this->wire()->cache->deleteFor(Navigation::CACHE_NAMESPACE);
+		}
 	}
 
 	/**
@@ -719,6 +721,9 @@ final class NavigationTreeCache extends Wire
 
 	private function deleteMenuWireCache(string $normalizedHandle): void
 	{
+		if ((bool) $this->wire()->config->demo) {
+			return;
+		}
 		$cache = $this->wire()->cache;
 		$cache->deleteFor(Navigation::CACHE_NAMESPACE, $normalizedHandle . ':*');
 		foreach (['__menu_page_index', '__menu_entry_index', '__menu_children_parent_index'] as $indexName) {
@@ -742,7 +747,9 @@ final class NavigationTreeCache extends Wire
 			$this->memoryInvalidatedHandles = [];
 			$this->memoryInvalidatedEntryKeys = [];
 			$this->pendingWireCacheEntryKeys = [];
-			$this->wire()->cache->deleteFor(Navigation::CACHE_NAMESPACE);
+			if (!(bool) $this->wire()->config->demo) {
+				$this->wire()->cache->deleteFor(Navigation::CACHE_NAMESPACE);
+			}
 			return;
 		}
 
@@ -788,7 +795,7 @@ final class NavigationTreeCache extends Wire
 		sort($mergedChildrenParents);
 		$this->cachedMenuChildrenParentIds[$menuHandle] = $mergedChildrenParents;
 
-		if ($persistWireCache) {
+		if ($persistWireCache && !(bool) $this->wire()->config->demo) {
 			$cache = $this->wire()->cache;
 			if ($mergedPages !== []) {
 				$this->persistIndex($cache, '__menu_page_index', $menuHandle, $mergedPages, true);

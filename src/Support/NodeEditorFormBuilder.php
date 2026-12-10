@@ -136,7 +136,7 @@ final class NodeEditorFormBuilder extends Wire
 		$nodeTypeRadios->set('rwControl', 'segmented');
 		$nodeTypeRadios->label = $this->_('Item Type');
 		$nodeTypeRadios->description = $this->_('Choose whether this item links to a destination, lists child pages, or displays a static label or divider.');
-		$nodeTypeRadios->icon = 'category';
+		$nodeTypeRadios->icon = 'list-details';
 		$nodeTypeRadios->required = true;
 		$nodeTypeRadios->columnWidth = 100;
 		$builtInUiModes = ['link', 'children', 'heading', 'divider', 'text'];
@@ -957,12 +957,14 @@ final class NodeEditorFormBuilder extends Wire
 	private function formatPersistenceError(\Throwable $e, string $action, string $fallback): string
 	{
 		if (NavigationSelectorGuard::isInternalException($e)) {
-			$this->wire()->log->save('navigation', sprintf(
-				'NodeEditorFormBuilder %s failed: [%s] %s',
-				$action,
-				$e::class,
-				$e->getMessage()
-			));
+			if (!(bool) $this->wire()->config->demo) {
+				$this->wire()->log->save('navigation', sprintf(
+					'NodeEditorFormBuilder %s failed: [%s] %s',
+					$action,
+					$e::class,
+					$e->getMessage()
+				));
+			}
 			if (!(bool) $this->wire()->config->debug) {
 				return $fallback;
 			}

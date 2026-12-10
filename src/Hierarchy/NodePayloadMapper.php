@@ -426,12 +426,14 @@ final class NodePayloadMapper extends Wire
 					$candidateEntry = $this->entries->findOne("type={$safeType}, name={$safeRef}, status!=trash, include=all");
 				}
 			} catch (\Throwable $e) {
-				$this->wire()->log->error(sprintf(
-					"Navigation: Entry lookup failed for '%s:%s': %s",
-					$targetEntryType,
-					$targetEntryId,
-					$e->getMessage()
-				));
+				if (!(bool) $this->wire()->config->demo) {
+					$this->wire()->log->error(sprintf(
+						"Navigation: Entry lookup failed for '%s:%s': %s",
+						$targetEntryType,
+						$targetEntryId,
+						$e->getMessage()
+					));
+				}
 				$candidateEntry = null;
 			}
 		}

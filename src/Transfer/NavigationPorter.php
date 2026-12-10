@@ -54,6 +54,9 @@ final class NavigationPorter extends Wire
 	 */
 	public function export(?string $menuHandle = null): array
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new \ProcessWire\WirePermissionException('Navigation export is disabled in demo mode.');
+		}
 		$allMenus = $this->menuRegistry->all();
 		if ($menuHandle !== null && trim($menuHandle) !== '') {
 			$normalized = MenuDefinition::normalizeHandle($menuHandle);
@@ -180,6 +183,9 @@ final class NavigationPorter extends Wire
 	 */
 	public function exportJson(?string $menuHandle = null): string
 	{
+		if ((bool) $this->wire()->config->demo) {
+			throw new \ProcessWire\WirePermissionException('Navigation export is disabled in demo mode.');
+		}
 		return json_encode(
 			$this->export($menuHandle),
 			JSON_PRETTY_PRINT | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
@@ -194,6 +200,9 @@ final class NavigationPorter extends Wire
 	 */
 	public function import(array|string $payload, string $mode = 'upsert', bool $dryRun = false): array
 	{
+		if (!$dryRun && (bool) $this->wire()->config->demo) {
+			throw new \ProcessWire\WirePermissionException('Navigation import is disabled in demo mode.');
+		}
 		if (is_string($payload)) {
 			if (strlen($payload) > self::MAX_IMPORT_BYTES) {
 				throw new WireException($this->_('Import JSON payload exceeds the 10 MB maximum size limit.'));

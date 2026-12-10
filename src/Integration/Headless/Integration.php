@@ -34,7 +34,7 @@ final class Integration
 		$wire = $navigation->wire();
 		$modules = $wire->modules;
 		$isInstalled = $modules->isInstalled('Headless')
-			|| $wire->wire('headless') instanceof Headless;
+			|| $wire->fuel->get('headless') instanceof Headless;
 		if (!$isInstalled) {
 			return;
 		}
@@ -58,8 +58,11 @@ final class Integration
 				return;
 			}
 			$eventWire = $event->wire();
+			if ((bool) $eventWire->config->demo) {
+				return;
+			}
 			$eventModules = $eventWire->modules;
-			$headless = $eventWire->wire('headless');
+			$headless = $eventWire->fuel->get('headless');
 			if (!$headless instanceof Headless && $eventModules->isInstalled('Headless')) {
 				$headless = $eventModules->get('Headless');
 			}

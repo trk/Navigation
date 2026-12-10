@@ -179,6 +179,9 @@ final class PageSyncManager extends Wire
 		});
 
 		$this->hookIds[] = $this->addHookAfter('Pages::deleted', function (HookEvent $event): void {
+			if ((bool) $event->wire()->config->demo) {
+				return;
+			}
 			if ($this->navigation !== Navigation::instance($event->wire())) {
 				return;
 			}
@@ -870,7 +873,7 @@ final class PageSyncManager extends Wire
 	 */
 	public function handlePageDeleted(int $deletedPageId, int $parentPageId = 0): int
 	{
-		if ($deletedPageId <= 0) {
+		if ((bool) $this->wire()->config->demo || $deletedPageId <= 0) {
 			return 0;
 		}
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Totoglu\Navigation\Commands;
 
+use Laravel\Prompts\Prompt;
 use ProcessWire\Navigation;
 use ProcessWire\ProcessWire;
 use Symfony\Component\Console\Command\Command;
@@ -32,15 +33,18 @@ final class NavigationExportCommand extends Command
 
 	protected function execute(InputInterface $input, OutputInterface $output): int
 	{
-		\Laravel\Prompts\Prompt::setOutput($output);
+		Prompt::setOutput($output);
 
 		$asJson = (bool) $input->getOption('json');
 		$pw = ProcessWire::getCurrentInstance();
-		$nav = ($pw instanceof ProcessWire && ($pw->modules->isInstalled('Navigation') || $pw->wire('navigation') instanceof Navigation))
+		$nav = ($pw instanceof ProcessWire && ($pw->modules->isInstalled('Navigation') || $pw->fuel->get('navigation') instanceof Navigation))
 			? Navigation::instance($pw)
 			: null;
 		if (!$nav instanceof Navigation) {
 			return $this->failCommand($output, $asJson, 'module_not_installed', 'Navigation module must be installed.');
+		}
+		if ((bool) $pw->config->demo) {
+			return $this->failCommand($output, $asJson, 'DEMO_MODE', 'Export operations are disabled in demo mode.');
 		}
 
 		$menuOpt = $input->getOption('menu');
