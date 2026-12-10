@@ -9,7 +9,10 @@ import {
 	useState,
 } from '@pw/react/core';
 import {
+	FileFieldControl,
+	SchemaField,
 	SchemaForm,
+	SegmentedFieldControl,
 	type SchemaFieldDefinition,
 	type SchemaFormPayload,
 	type SchemaTabPaneDefinition,
@@ -34,12 +37,9 @@ import {
 	DropdownMenu,
 	EmptyState,
 	Label,
-	RadioGroup,
-	RadioGroupItem,
 	Sheet,
 	SortableHandle,
 	SortableStatusRegion,
-	Textarea,
 	useSortableList,
 } from '@pw/react/ui';
 
@@ -239,8 +239,6 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 	const [importJson, setImportJson] = useState<string>('');
 	const [localImportError, setLocalImportError] = useState<string>('');
 	const [dismissedServerImportError, setDismissedServerImportError] = useState<boolean>(false);
-	const importFileInputRef = useRef<HTMLInputElement | null>(null);
-	const importTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 	const importReadSeqRef = useRef<number>(0);
 	const returnFocusSelectorRef = useRef<string | null>(null);
 	const lastReorderedHandleIdRef = useRef<string | null>(null);
@@ -341,6 +339,14 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 	}, [serverFlatNodes]);
 
 	const baseUrl: string = props.baseUrl || './';
+
+	useEffect(() => {
+		if (typeof window === 'undefined') {
+			return;
+		}
+		const rt = window.ReactWorkspaceRuntime as { ensureIconsLoaded?: () => Promise<void> } | undefined;
+		void rt?.ensureIconsLoaded?.();
+	}, []);
 
 	useEffect(() => {
 		setPendingDeleteNode(null);
@@ -571,9 +577,8 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		}
 	}, [importDialogOpen]);
 
-	const handleImportFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-		const file = event.target.files?.[0];
-		event.target.value = '';
+	const handleImportQueuedFiles = (files: File[]) => {
+		const file = files[0];
 		if (!file) {
 			return;
 		}
@@ -603,7 +608,6 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		const trimmed = importJson.trim();
 		if (trimmed === '') {
 			setLocalImportError(t('dialogs.importEmptyError', 'Please paste a JSON payload to import.'));
-			importTextareaRef.current?.focus();
 			return;
 		}
 		setLocalImportError('');
@@ -927,7 +931,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		{
 			key: 'heading',
 			label: t('actions.addHeading', 'Add Heading'),
-			icon: 'typography',
+			icon: 'heading',
 			onSelect: () => openCreateDrawer('heading', '', '[data-rw-row-actions-trigger="nav-add-item"]'),
 		},
 		{
@@ -939,7 +943,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 		{
 			key: 'text',
 			label: t('actions.addText', 'Add Text'),
-			icon: 'align-left',
+			icon: 'file-text',
 			onSelect: () => openCreateDrawer('text', '', '[data-rw-row-actions-trigger="nav-add-item"]'),
 		},
 	];
@@ -1262,9 +1266,9 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 												data-nav-node-depth={depthIndex}
 												{...treeSortable.getItemProps(node)}
 												style={{ paddingInlineStart: `calc(1rem + min(${depthIndex * TREE_INDENT_PX}px, 42%))` }}
-												className="flex flex-wrap items-center justify-between gap-3 py-2.5 pe-4 hover:bg-muted/30"
+												className="flex items-start justify-between gap-3 py-2.5 pe-4 hover:bg-muted/30 sm:items-center"
 											>
-												<div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+												<div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
 													{props.canEdit && node.draggable !== false && (
 														<SortableHandle
 															size="xs"
@@ -1354,7 +1358,7 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 												</div>
 
 												{props.canEdit && (
-													<div className="flex items-center gap-1">
+													<div className="flex shrink-0 items-center gap-1">
 														{node.canOutdent && (
 															<Button
 																type="button"
@@ -1597,61 +1601,63 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 							</Alert>
 						) : null}
 
-						<div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-3">
+						<div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
 							<div className="min-w-0">
-								<span className="text-xs font-medium text-foreground">
+								<Label htmlFor="nav-import-file-input" className="text-xs font-medium text-foreground">
 									{t('editor.loadJsonFile', 'Load JSON File')}
-								</span>
+								</Label>
 								<p className="text-xs text-muted-foreground">
 									{t('editor.loadJsonDescription', 'Select an exported .json file to fill the import data automatically.')}
 								</p>
 							</div>
-							<input
+							<FileFieldControl
 								id="nav-import-file-input"
-								ref={importFileInputRef}
-								type="file"
-								accept=".json,application/json"
-								className="hidden"
-								onChange={handleImportFileChange}
+								name="nav_import_file"
+								controlType="file"
+								maxFiles={1}
+								extensions={['json']}
+								onQueuedFilesChange={handleImportQueuedFiles}
 							/>
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								onClick={() => importFileInputRef.current?.click()}
-							>
-								<DynamicIcon name="file-import" className="size-3.5" />
-								<span>{t('editor.loadJsonFile', 'Load JSON File')}</span>
-							</Button>
 						</div>
 
 						<div className="space-y-2">
 							<span className="block text-xs font-medium leading-none text-foreground">
 								{t('dialogs.importStrategyLabel', 'Import Strategy')}
 							</span>
-							<RadioGroup
+							<SegmentedFieldControl
+								id="nav-import-mode"
 								name="import_mode"
+								controlType="segmented"
+								label={t('dialogs.importStrategyLabel', 'Import Strategy')}
+								fullWidth
 								value={importMode}
-								onValueChange={(nextValue: string) => {
+								onValueChange={(_name: string, nextValue: unknown) => {
 									setImportMode(
 										nextValue === 'replace' || nextValue === 'skip' ? nextValue : 'upsert'
 									);
 								}}
-								aria-label={t('dialogs.importStrategyLabel', 'Import Strategy')}
-							>
-								<RadioGroupItem
-									value="upsert"
-									label={t('dialogs.importStrategyUpsert', 'Upsert: Merge and update matching items without deleting existing ones')}
-								/>
-								<RadioGroupItem
-									value="replace"
-									label={t('dialogs.importStrategyReplace', 'Replace: Clear existing items in imported menus before importing')}
-								/>
-								<RadioGroupItem
-									value="skip"
-									label={t('dialogs.importStrategySkip', 'Skip: Import only new menus and items, keeping existing ones unchanged')}
-								/>
-							</RadioGroup>
+								options={[
+									{
+										value: 'upsert',
+										label: t('dialogs.importStrategyUpsert', 'Upsert: Merge and update matching items without deleting existing ones').split(':')[0] ?? 'Upsert',
+									},
+									{
+										value: 'replace',
+										label: t('dialogs.importStrategyReplace', 'Replace: Clear existing items in imported menus before importing').split(':')[0] ?? 'Replace',
+									},
+									{
+										value: 'skip',
+										label: t('dialogs.importStrategySkip', 'Skip: Import only new menus and items, keeping existing ones unchanged').split(':')[0] ?? 'Skip',
+									},
+								]}
+							/>
+							<p className="text-xs text-muted-foreground">
+								{importMode === 'replace'
+									? t('dialogs.importStrategyReplace', 'Replace: Clear existing items in imported menus before importing')
+									: importMode === 'skip'
+										? t('dialogs.importStrategySkip', 'Skip: Import only new menus and items, keeping existing ones unchanged')
+										: t('dialogs.importStrategyUpsert', 'Upsert: Merge and update matching items without deleting existing ones')}
+							</p>
 						</div>
 
 						<div className="space-y-1.5">
@@ -1661,18 +1667,25 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 							<p id="nav-import-json-desc" className="text-xs text-muted-foreground">
 								{t('dialogs.importJsonDescription', 'Paste exported Navigation JSON or select a .json file from disk.')}
 							</p>
-							<Textarea
-								id="nav-import-json-input"
-								ref={importTextareaRef}
-								name="import_json"
-								rows={10}
-								spellCheck={false}
-								autoComplete="off"
+							<SchemaField
+								field={{
+									id: 'nav-import-json-input',
+									name: 'import_json',
+									type: 'json',
+									editorMode: 'json',
+									monospace: true,
+									label: '',
+									rows: 10,
+									placeholder: t('dialogs.importJsonPlaceholder', '{"version":1,"menus":[...]}'),
+								}}
 								value={importJson}
-								aria-describedby="nav-import-json-desc"
-								aria-invalid={Boolean(activeImportError) || undefined}
-								onChange={(e) => {
-									setImportJson(e.target.value);
+								suppressInlineSettings={true}
+								onChange={(nextVal: unknown) => {
+									setImportJson(
+										typeof nextVal === 'string'
+											? nextVal
+											: JSON.stringify(nextVal ?? {}, null, 2)
+									);
 									if (localImportError) {
 										setLocalImportError('');
 									}
@@ -1680,8 +1693,6 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 										setDismissedServerImportError(true);
 									}
 								}}
-								placeholder={t('dialogs.importJsonPlaceholder', '{"version":1,"menus":[...]}')}
-								className="font-mono text-xs"
 							/>
 						</div>
 					</div>
@@ -1692,7 +1703,11 @@ export function NavigationWorkspacePage(props: NavigationWorkspaceProps) {
 
 	if (props.isModal) {
 		return (
-			<div className="space-y-5 p-4 text-foreground sm:p-5" data-nav-modal-workspace="">
+			<div
+				className="space-y-5 bg-background p-4 text-foreground sm:p-5"
+				data-nav-modal-workspace=""
+				data-rw-surface="elevated"
+			>
 				{recordHeader ? (
 					<div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
 						<div className="min-w-0">
