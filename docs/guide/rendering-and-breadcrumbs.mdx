@@ -56,7 +56,7 @@ Pass `'preset'` as one of four built-in class maps:
 | `activeLinkClass` | `'is-current'` | Class added to the active `<a>` (alongside `aria-current="page"`). |
 | `parentClass` | `'has-children'` | Class added to `<li>` items that have child nodes. |
 | `headingClass` | Preset | Class added to passive heading/text `<span>` elements. |
-| `dividerClass` | Preset | Class added to passive `<li role="separator">` dividers. |
+| `dividerClass` | Preset | Class added to passive `<li aria-hidden="true"><span role="separator"></span></li>` dividers. |
 | `dropdownAria` | `true` | Emit `aria-haspopup="true"` and `aria-expanded` on parent links. |
 | `renderIcons` | `false` | Prepend sanitized inline vector `<svg>` via `$node->iconSvg()`. |
 | `iconSize` | `16` | Pixel size for inline SVG icons. |

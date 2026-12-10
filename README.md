@@ -126,7 +126,7 @@ Nodes support multi-language `title` and `description` fields, an optional root-
 - **`page` (`PageTargetAdapter`):** Links to a ProcessWire `Page` with localized title inheritance, optional `override_title`, `?query#hash` URL suffix, and automatic `sync_status` visibility tracking.
 - **`url` (`UrlTargetAdapter`):** Custom internal, external, `#anchor`, `mailto:`, or `tel:` links sanitized by `NavigationSelectorGuard` (blocking dangerous schemes, protocol-relative URLs, `@` userinfo, backslashes, and missing hosts).
 - **`entry` (`EntryTargetAdapter`):** Links to a standalone collection `Entries` `EntryItem` (`kind === 'collection'`, `page_id === 0`, `depth === 0`), failing closed on internal, unregistered, or unviewable blueprints and resolving `Blueprint::formatPreviewUrl()` or localized `slug` values.
-- **`passive` (`PassiveTargetAdapter`):** Non-clickable section headings (`heading`), `<li role="separator">` dividers (`divider`, cannot have children), or plain text items (`text`).
+- **`passive` (`PassiveTargetAdapter`):** Non-clickable section headings (`heading`), `<li aria-hidden="true"><span role="separator"></span></li>` dividers (`divider`, cannot have children), or plain text items (`text`).
 - **`children` (`PageChildrenTargetAdapter`):** Dynamically expands child `Page` items under `target_page` (or splices siblings inline when `children_inline=true`), enforcing `FieldtypePassword` and `Field::$useRoles` sort-field checks, `children_sort_dir` (`asc` or `desc`), and `children_limit` (`1..100`).
 
 ## Hooks & Events

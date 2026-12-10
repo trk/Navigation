@@ -97,7 +97,7 @@ $navigation->saveNode($node);
 ## Anti-Patterns & Loophole Closing
 
 - **Setting `entries_items.parent_id` on navigation nodes:** `Entries` caps native `parent_id` nesting at 2 levels on collections. Always use `parent_node_id` (UUID string) or call `$navigation->moveNode($id, $newParentId)`.
-- **Passing legacy `entryType`/`entryId` inside `target_link`:** `InputfieldReactLink` uses canonical `resourceType` and `resourceId` keys for `'type' => 'entry'`.
+- **Passing non-canonical `entryType`/`entryId` inside `target_link`:** `InputfieldReactLink` uses canonical `resourceType` and `resourceId` keys for `'type' => 'entry'`.
 - **Assigning `$node->title = 'Label'` directly on `EntryItem`:** Overwrites multi-language `EntryLanguageValue` objects via magic `__set`. Always read via `$node->get('title')` and mutate via `$node->set('title', ...)`.
 - **Saving navigation nodes via raw `$entries->save()` when mutating hierarchy:** Bypasses `maxDepth`, cycle detection, divider parent checks, and `target_link` projection. Persist via `$navigation->saveNode($node)` or `$navigation->reorderTree($handle, $order)`.
 - **Passing `snake_case` keys (`max_depth`, `cache_ttl`, `include_hidden_pages`) to `$navigation->saveMenu(array)`:** Pass canonical `camelCase` keys (`maxDepth`, `cacheTtl`, `includeHiddenPages`) matching `MenuDefinition::fromArray()`.

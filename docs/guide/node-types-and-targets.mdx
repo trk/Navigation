@@ -16,7 +16,7 @@ Every item in a navigation tree is backed by a `NodeType` enum value (`page`, `u
 | **`url`** | `UrlTargetAdapter` | `custom_url` *(multi-language)*, `open_new_tab` | Links to any sanitized `https://`, `/relative`, `#anchor`, `mailto:`, or `tel:` target. External URLs set `$node->isExternal = true`. |
 | **`entry`** | `EntryTargetAdapter` | `target_entry_type`, `target_entry_id`, `url_suffix` | Links to a standalone `Entries` collection item (`kind === 'collection'`, `page_id === 0`, `depth === 0`). Fails closed on internal or unviewable blueprints. |
 | **`children`** | `PageChildrenTargetAdapter` | `target_page`, `children_sort_field`, `children_sort_dir`, `children_limit`, `children_inline` | Dynamically expands child pages of `target_page` (1 to 100 items) ordered by `sort`, `title`, `name`, `created`, `modified`, `published`, `id`, `random`, or any validated custom field. Set `children_inline = true` to splice children directly into the current level as siblings. |
-| **`passive`** | `PassiveTargetAdapter` | `passive_kind` (`heading`, `divider`, `text`) | Renders a non-clickable structural element (`<span>` for `heading`/`text`, `<li role="separator">` for `divider`). Divider nodes cannot have children. |
+| **`passive`** | `PassiveTargetAdapter` | `passive_kind` (`heading`, `divider`, `text`) | Renders a non-clickable structural element (`<span>` for `heading`/`text`, `<li aria-hidden="true"><span role="separator"></span></li>` for `divider`). Divider nodes cannot have children. |
 
 ## Canonical `target_link` Structure
 

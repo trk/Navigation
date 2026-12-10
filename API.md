@@ -112,7 +112,7 @@ Developer API reference for `ProcessWire\Navigation` (`$wire->navigation` / `$th
 | `activeLinkClass` | `string` | `'is-current'` | CSS class added to active `<a>`. |
 | `parentClass` | `string` | `'has-children'` | CSS class added to parent `<li>`. |
 | `headingClass` | `string` | Preset value | CSS class added to passive heading/text `<span>`. |
-| `dividerClass` | `string` | Preset value | CSS class added to passive `<li role="separator">`. |
+| `dividerClass` | `string` | Preset value | CSS class added to passive `<li aria-hidden="true"><span role="separator"></span></li>` dividers. |
 | `dropdownAria` | `bool` | `true` | Emit `aria-haspopup="true"` and `aria-expanded` on parent links. |
 | `renderIcons` | `bool` | `false` | Prepend sanitized inline vector `<svg>` (`$node->iconSvg()`). |
 | `iconSize` | `int` | `16` | Pixel size for rendered icons. |
